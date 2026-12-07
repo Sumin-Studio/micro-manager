@@ -1,0 +1,6 @@
+.DS_Store
+.build/
+reference/
+*.xcuserstate
+.env.local
+01-desk-cleaner/Octopus.app/

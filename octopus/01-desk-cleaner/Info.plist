@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>studio.sumins.octopus</string>
+    <key>CFBundleName</key>
+    <string>Octopus</string>
+    <key>CFBundleDisplayName</key>
+    <string>Octopus</string>
+    <key>CFBundleExecutable</key>
+    <string>Octopus</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Octopus listens while you tell him how to tidy up.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Octopus turns what you say into text.</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>Octopus tidies the files on your Desktop the way you tell him to.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>Octopus looks for the folders you name and moves files there when you tell him to.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Octopus looks for the folders you name and moves files there when you tell him to.</string>
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>Octopus looks for the folders you name and moves files there when you tell him to.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Octopus asks Finder where your Desktop icons sit, so he can walk over to them.</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+</dict>
+</plist>
