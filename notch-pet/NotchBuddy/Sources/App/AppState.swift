@@ -17,6 +17,8 @@ final class AppState: ObservableObject {
 
     // Bot state override
     @Published var stateOverride: BotState? = nil
+    /// What the manager makes of what you are doing (ManagerHost sets it). nil: he is not watching.
+    @Published var managerState: BotState? = nil
 
     // Real notch dimensions (set by IslandWindowController on launch)
     var notchWidth:  CGFloat = IslandConst.notchWidth
@@ -442,7 +444,12 @@ final class AppState: ObservableObject {
     }
 
     var effectiveState: BotState {
-        stateOverride ?? focusTask?.state ?? .idle
+        if let stateOverride { return stateOverride }
+        // Cross beats busy: a side-eye or a telling-off shows even while an agent works.
+        if let managerState, managerState.keepsOwnColour { return managerState }
+        if let agent = focusTask?.state, agent != .idle { return agent }
+        // Calmly on duty shows only when nothing else is going on.
+        return managerState ?? .idle
     }
 
     // MARK: - Task management

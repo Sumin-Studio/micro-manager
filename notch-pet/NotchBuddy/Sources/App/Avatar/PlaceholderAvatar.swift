@@ -15,6 +15,7 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
     static let alert    = CGColor(red: 1.00, green: 0.36, blue: 0.36, alpha: 1)
     static let happy    = CGColor(red: 0.49, green: 0.85, blue: 0.34, alpha: 1)
     static let listen   = CGColor(red: 0.73, green: 0.55, blue: 1.00, alpha: 1)
+    static let suspicious = CGColor(red: 1.00, green: 0.50, blue: 0.12, alpha: 1)
     static let visor    = CGColor(red: 0.067, green: 0.067, blue: 0.067, alpha: 1)
 
     // MARK: Simulation
@@ -56,6 +57,8 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
     private var dancing = false
     private var chewT: CGFloat = -1
     private var asleep = false
+    private var scoldT: CGFloat = 0           // time since the last jolt while scolding
+    private var slamT: CGFloat = 0            // time since the last slam while closing
 
     var morph: CGFloat { morphS.v }
 
@@ -72,15 +75,21 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         case .error:    shake = 1
         case .approval, .question: hop(0.45); shake = 0.6
         case .dizzy:    dizzy = 1
+        case .scolding: hop(0.35); shake = 0.8; scoldT = 0
+        case .marching: shake = 0.3
+        case .closing:  syTarget = 0.7; sxTarget = 1.22; slamT = 0
+        case .watching, .suspicious: break   // he is staring: no blink
         default:        if old != .idle { blink() }
         }
     }
     private func retint(for s: BotState) {
         let c: CGColor
         switch s {
-        case .working, .searching: c = Self.working
+        case .working, .searching, .carrying: c = Self.working
         case .thinking:            c = Self.thinking
         case .approval, .question, .error, .ratelimit: c = Self.alert
+        case .scolding, .marching, .closing: c = Self.alert
+        case .suspicious:          c = Self.suspicious
         case .finished:            c = Self.happy
         case .dizzy:               c = Self.thinking
         default:                   c = listening ? Self.listen : Self.amber
@@ -148,7 +157,9 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         mouth.step(to: max(mouthTarget, emoteMouth), response: 0.3, damping: 0.8, dt: d)
         if emote == .yawn && time > emoteUntil { emoteMouth = 0 }
         morphS.step(to: morphTarget, response: 0.5, damping: 0.85, dt: d)
-        let leanTarget = (listening ? 0.07 : 0) + lookX * 0.10
+        // He leans further toward what he is eyeing, or toward where he is marching.
+        let stateLean: CGFloat = (state == .suspicious ? 0.10 : state == .marching ? 0.12 : 0) * lookX
+        let leanTarget = (listening ? 0.07 : 0) + lookX * 0.10 + stateLean
         lean.step(to: leanTarget, response: 0.45, damping: 0.75, dt: d)
         tintMix.step(to: 1, response: 0.6, damping: 1, dt: d)
         shake = max(0, shake - d * 2.2)
@@ -157,11 +168,20 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
             chewT += d
             if chewT > 0.9 { chewT = -1 }
         }
+        // Telling off repeats its jolt, and closing repeats its slam, for as long as they last.
+        if state == .scolding {
+            scoldT += d
+            if scoldT > 0.75 { scoldT = 0; shake = 0.7; hop(0.16) }
+        }
+        if state == .closing {
+            slamT += d
+            if slamT > 0.95 { slamT = 0; syTarget = 0.72; sxTarget = 1.2 }
+        }
         // Blinks
         if blinkT >= 0 {
             blinkT += d / 0.16
             if blinkT >= 1 { blinkT = -1; nextBlink = time + CGFloat.random(in: 2.5...6) }
-        } else if time > nextBlink && !asleep {
+        } else if time > nextBlink && !asleep && state != .watching && state != .suspicious {
             blinkT = 0
         }
         if emote != nil && time > emoteUntil { emote = nil }
@@ -188,14 +208,24 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         var pose = AvatarPose(x: c.x, y: c.y, radius: R)
         pose.morph = morphS.v
         pose.mouth = mouth.v
-        pose.lookX = lookX
+        // On duty his eyes sweep from side to side on their own.
+        pose.lookX = max(-1, min(1, lookX + (state == .watching ? sin(time * 0.9) * 0.5 : 0)))
         pose.lookY = lookY
         pose.scaleX = sx.v
         // Two chews after a gulp: a quick jaw pulse on the vertical scale.
         let chew: CGFloat = chewT >= 0 ? 1 + 0.07 * sin(chewT / 0.9 * .pi * 4) * (1 - chewT / 0.9) : 1
-        pose.scaleY = sy.v * chew
-        pose.tilt = lean.v
-        pose.hop = hopS.v * R
+        // Steps: a bounce and a rock while he is on the move. Carrying is slower and heavier.
+        let (rate, bounce, rock): (CGFloat, CGFloat, CGFloat) = {
+            switch state {
+            case .walking:  return (7, 0.10, 0.05)
+            case .carrying: return (5.5, 0.06, 0.03)
+            case .marching: return (9, 0.16, 0.07)
+            default:        return (0, 0, 0)
+            }
+        }()
+        pose.scaleY = sy.v * chew * (state == .carrying ? 0.95 : 1)
+        pose.tilt = lean.v + sin(time * rate) * rock
+        pose.hop = hopS.v * R - abs(sin(time * rate)) * bounce * R
         pose.state = state
         var ctx = context
         drawBody(context: &ctx, pose: pose, live: true)
@@ -223,7 +253,8 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         let radius = R * (0.9 - 0.55 * m)
         let bodyRect = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
         let body = Path(roundedRect: bodyRect, cornerRadius: radius)
-        let tint = Color(cgColor: bodyColor ?? (live ? currentTint() : Self.amber))
+        let pillColour = live && state.keepsOwnColour ? nil : bodyColor
+        let tint = Color(cgColor: pillColour ?? (live ? currentTint() : Self.amber))
         ctx.fill(body, with: .linearGradient(
             Gradient(colors: [tint.opacity(1), tint.opacity(0.82)]),
             startPoint: CGPoint(x: 0, y: -h / 2), endPoint: CGPoint(x: 0, y: h / 2)))
@@ -262,7 +293,9 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
             guard live, blinkT >= 0 else { return asleep && live ? 0.12 : 1 }
             return abs(cos(blinkT * .pi))
         }()
-        let ew = vh * 0.26, eh = vh * 0.62 * blinkScale
+        // Narrowed eyes: a lot when he doubts you, a little when he is angry.
+        let squint: CGFloat = !live ? 1 : (state == .suspicious ? 0.42 : state.isAngry ? 0.6 : 1)
+        let ew = vh * 0.26, eh = vh * 0.62 * blinkScale * squint
         let sep = vw * 0.22
         let lx = pose.lookX * vw * 0.12, ly = pose.lookY * vh * 0.14
         let ey = visorRect.midY + ly
@@ -292,9 +325,39 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
             }
         }
 
+        // Brows: both slant down to the middle when he is angry. One low and one high when he doubts you.
+        if live, state.isAngry || state == .suspicious {
+            for side: CGFloat in [-1, 1] {
+                let ex = side * sep + lx
+                let outer: CGFloat = state.isAngry ? 0.41 : (side < 0 ? 0.23 : 0.40)
+                let inner: CGFloat = state.isAngry ? 0.27 : outer
+                var brow = Path()
+                brow.move(to: CGPoint(x: ex + side * ew * 1.15, y: ey - vh * outer))
+                brow.addLine(to: CGPoint(x: ex - side * ew * 0.95, y: ey - vh * inner))
+                vctx.stroke(brow, with: .color(eyeColor), style: StrokeStyle(lineWidth: ew * 0.42, lineCap: .round))
+            }
+        }
+
         // State props (the office vocabulary): hand up = needs you; Z = asleep; glint = finished.
+        // The manager's: a blinking light = on duty; ! = telling you off; × = closing; arms up = carrying.
         if live {
             switch state {
+            case .watching:
+                let on = (time * 1.2).truncatingRemainder(dividingBy: 1) < 0.6
+                ctx.fill(Path(ellipseIn: CGRect(x: w * 0.34, y: -h * 0.5 - R * 0.08, width: R * 0.24, height: R * 0.24)),
+                         with: .color(Color(cgColor: Self.alert).opacity(on ? 1 : 0.25)))
+            case .scolding:
+                let bob = sin(time * 10) * R * 0.05
+                let mark = Text("!").font(.system(size: R * 0.8, weight: .heavy)).foregroundColor(Color(cgColor: Self.alert))
+                ctx.draw(mark, at: CGPoint(x: w * 0.42, y: -h * 0.5 - R * 0.1 + bob))
+            case .closing:
+                let mark = Text("×").font(.system(size: R * 0.8, weight: .heavy)).foregroundColor(Color(cgColor: Self.alert))
+                ctx.draw(mark, at: CGPoint(x: w * 0.40, y: -h * 0.5 - R * 0.1))
+            case .carrying:
+                for side: CGFloat in [-1, 1] {
+                    ctx.fill(Path(roundedRect: CGRect(x: side * w * 0.34 - R * 0.1, y: -h * 0.5 - R * 0.3, width: R * 0.2, height: R * 0.42), cornerRadius: R * 0.1),
+                             with: .color(tint))
+                }
             case .approval, .question:
                 let wave = sin(time * 9) * 0.12
                 var hand = ctx
@@ -342,9 +405,11 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         }
     }
 
+    /// States with their own motion or a held stare: the idle breath is off.
     private var isActiveState: Bool {
         switch state {
         case .working, .thinking, .searching: return true
+        case .walking, .carrying, .watching, .scolding, .marching, .closing: return true
         default: return false
         }
     }
@@ -363,6 +428,7 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         case .dizzy: return .spiral
         case .finished: return .happy
         case .sleeping: return .closed
+        case .watching: return .wide
         case .thinking, .searching: return .pill
         default: return .pill
         }

@@ -12,7 +12,7 @@ struct HubSidebar: View {
             HStack(spacing: 10) {
                 IdleAvatarView(colorHex: "#F5F6F8", active: visible)
                     .frame(width: 40, height: 40)
-                Text(verbatim: "Notch Pet")
+                Text(verbatim: "Micro Manager")
                     .font(.plex(size: 14, weight: .semibold))
                     .foregroundColor(NotchTheme.ink)
             }

@@ -154,8 +154,22 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         case .error: return "error"
         case .finished: return "celebrate"
         case .dizzy: return "dizzy"
+        case .walking: return "walk"
+        case .carrying: return "carry"
+        case .watching: return "watch"
+        case .suspicious: return "suspicious"
+        case .scolding: return "scold"
+        case .marching: return "march"
+        case .closing: return "close"
         }
     }
+
+    /// What plays when a model has no clip of that name. Anything not listed falls back to `idle`.
+    static let fallbackClip: [String: String] = [
+        "carry": "walk", "march": "walk", "walk": "work",
+        "suspicious": "watch",
+        "scold": "alert", "close": "alert",
+    ]
 
     private func playClip(_ name: String) {
         guard !clipNodes.isEmpty, name != currentClip else { return }
@@ -171,7 +185,7 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
             }
         }
         currentClip = found ? name : currentClip
-        if !found && name != "idle" { playClip("idle") }
+        if !found && name != "idle" { playClip(Self.fallbackClip[name] ?? "idle") }
     }
 
     private func playOneShot(_ name: String) {
@@ -182,9 +196,11 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
 
     private func tint(for s: BotState) -> CGColor {
         switch s {
-        case .working, .searching: return PlaceholderAvatar.working
+        case .working, .searching, .carrying: return PlaceholderAvatar.working
         case .thinking, .dizzy:    return PlaceholderAvatar.thinking
         case .approval, .question, .error, .ratelimit: return PlaceholderAvatar.alert
+        case .scolding, .marching, .closing: return PlaceholderAvatar.alert
+        case .suspicious:          return PlaceholderAvatar.suspicious
         case .finished:            return PlaceholderAvatar.happy
         default:                   return listening ? PlaceholderAvatar.listen : PlaceholderAvatar.amber
         }
@@ -193,7 +209,7 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     private func applyTint() {
         guard let m = fallbackMaterial else { return }
         SCNTransaction.begin(); SCNTransaction.animationDuration = 0.35
-        m.diffuse.contents = NSColor(cgColor: bodyColor ?? tint(for: state))
+        m.diffuse.contents = NSColor(cgColor: (state.keepsOwnColour ? nil : bodyColor) ?? tint(for: state))
         SCNTransaction.commit()
     }
 
@@ -207,7 +223,8 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         switch s {
         case .finished: hop(0.35)
         case .approval, .question: hop(0.2); shake()
-        case .error: shake()
+        case .error, .scolding, .marching: shake()
+        case .closing: squash(sx: 1.2, sy: 0.75)
         case .dizzy:
             dizzySpinning = true
             root.runAction(.sequence([.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 1.2), .run { [weak self] _ in Task { @MainActor in self?.dizzySpinning = false } }]), forKey: "dizzy")

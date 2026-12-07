@@ -1,5 +1,7 @@
 # Coucou — guide for AI coding agents
 
+> This is now the Micro Manager app. Read `../CLAUDE.md` first: it has the current names, layout, build command and bundle id (`studio.sumin.micromanager`). The Windows, Linux, Android, iPhone and relay parts described below were removed. The rules below about secrets, settings files and clicks still hold.
+
 Coucou is a native macOS app (`NotchBuddy/`); `windows/` is the Tauri version for Windows and Linux. Mochi, a small animated character living in the MacBook notch, shows AI coding agent sessions (Claude Code, Gemini CLI, Antigravity and more) and a few integrations, and lets the user approve, answer, chat and drop files from the notch.
 
 ## Where things are

@@ -61,7 +61,7 @@ final class LegacyMochiAvatar: AvatarRenderer {
     }
     func setEyeScaleTarget(_ v: CGFloat) { engine.tgEs = v }
 
-    func setState(_ state: BotState, force: Bool) { engine.setState(state, force: force) }
+    func setState(_ state: BotState, force: Bool) { engine.setState(state.nearestForMochi, force: force) }
     func setPermanentEmote(_ emote: BotEmote?) { engine.setPermanentEmote(emote) }
     func setPermanentEye(_ eye: EyeShape?) {
         engine.permanentEye = eye
@@ -116,4 +116,17 @@ final class LegacyMochiAvatar: AvatarRenderer {
     /// (`UploadCanvasView.drawMochi`, `GreetingCanvasView`); nothing to do here.
     func drawStill(context: inout GraphicsContext, pose: AvatarPose) {}
     func makeNativeView() -> NSView? { nil }
+}
+
+private extension BotState {
+    /// Mochi was drawn before the desk and manager states existed.
+    var nearestForMochi: BotState {
+        switch self {
+        case .walking, .carrying: return .working
+        case .watching:           return .idle
+        case .suspicious:         return .searching
+        case .scolding, .marching, .closing: return .error
+        default:                  return self
+        }
+    }
 }

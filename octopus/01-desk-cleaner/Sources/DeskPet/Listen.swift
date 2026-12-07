@@ -33,7 +33,11 @@ final class Listen {
     }
 
     /// Shows the two macOS prompts (once each). The user has to click them.
-    static func ask() async -> Bool {
+    ///
+    /// Not tied to the main thread on purpose: macOS calls back with the answer on a
+    /// thread of its own, and a callback that claims to be on the main thread stops
+    /// the app there.
+    nonisolated static func ask() async -> Bool {
         let speech = await withCheckedContinuation { answer in
             SFSpeechRecognizer.requestAuthorization { answer.resume(returning: $0 == .authorized) }
         }

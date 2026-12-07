@@ -2,7 +2,7 @@ import Foundation
 import OctopusKit
 
 /// Prints a line right away, also when the output goes to a file.
-func out(_ line: String) {
+public func out(_ line: String) {
     FileHandle.standardOutput.write(Data((line + "\n").utf8))
 }
 
@@ -11,11 +11,11 @@ func out(_ line: String) {
 ///   Octopus --plan "words"   ask Claude for a plan for the real Desktop and print it. Nothing moves.
 ///   Octopus --tidy "words"   plan it and carry it out.
 ///   Octopus --undo           put the last tidy back.
-struct DevTool {
-    enum Job { case plan(String), tidy(String), undo }
+public struct DevTool: Sendable {
+    enum Job: Sendable { case plan(String), tidy(String), undo }
     let job: Job
 
-    init?(_ arguments: [String]) {
+    public init?(_ arguments: [String]) {
         func value(after flag: String) -> String? {
             guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
             return arguments[index + 1]
@@ -26,7 +26,7 @@ struct DevTool {
         else { return nil }
     }
 
-    func run() async {
+    public func run() async {
         let tidy = Tidy()
         let started = Date()
         switch job {

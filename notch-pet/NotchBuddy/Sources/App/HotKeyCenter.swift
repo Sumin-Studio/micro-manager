@@ -10,6 +10,8 @@ import Carbon.HIToolbox
 private nonisolated(unsafe) var gHotKeyHandler: EventHandlerRef? = nil
 private nonisolated(unsafe) var gHotKeyTable: [UInt32: ShortcutAction] = [:]
 private nonisolated(unsafe) var gOnAction: ((ShortcutAction) -> Void)? = nil
+// Micro Manager: the keys coming back up, for shortcuts that are held (hold to talk).
+private nonisolated(unsafe) var gOnRelease: ((ShortcutAction) -> Void)? = nil
 
 private func coucouHotKeyEventHandler(
     _: EventHandlerCallRef?,
@@ -30,8 +32,11 @@ private func coucouHotKeyEventHandler(
     guard err == noErr, let action = gHotKeyTable[hkid.id] else {
         return OSStatus(eventNotHandledErr)
     }
+    let released = GetEventKind(event) == UInt32(kEventHotKeyReleased)
     // Carbon events are dispatched on the main thread.
-    MainActor.assumeIsolated { gOnAction?(action) }
+    MainActor.assumeIsolated {
+        if released { gOnRelease?(action) } else { gOnAction?(action) }
+    }
     return noErr
 }
 
@@ -60,18 +65,21 @@ final class HotKeyCenter {
 
     /// Start the hot-key engine and fire `onAction` whenever the user presses a registered shortcut.
     /// Safe to call more than once — the handler is installed only once.
-    func start(onAction: @escaping @MainActor (ShortcutAction) -> Void) {
+    /// `onRelease` fires when the keys come back up. Most shortcuts ignore it.
+    func start(onAction: @escaping @MainActor (ShortcutAction) -> Void,
+               onRelease: (@MainActor (ShortcutAction) -> Void)? = nil) {
         gOnAction = onAction
+        gOnRelease = onRelease
 
         if gHotKeyHandler == nil {
-            var spec = EventTypeSpec(
-                eventClass: OSType(kEventClassKeyboard),
-                eventKind:  UInt32(kEventHotKeyPressed)
-            )
+            var specs = [
+                EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+                EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased)),
+            ]
             InstallEventHandler(
                 GetApplicationEventTarget(),
                 coucouHotKeyEventHandler,
-                1, &spec,
+                specs.count, &specs,
                 nil, &gHotKeyHandler
             )
         }

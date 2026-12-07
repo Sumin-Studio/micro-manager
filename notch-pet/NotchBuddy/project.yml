@@ -10,6 +10,15 @@ configs:
   Debug: debug
   Release: release
 
+# Micro Manager: the desk pet (the planner, the file mover, the stage he walks on)
+# is a Swift package next door. The app links it.
+packages:
+  Octopus:
+    path: ../../octopus/01-desk-cleaner
+  # The manager's rules: the block list and the telling-off ladder. No window, all tested.
+  Manager:
+    path: ../../manager
+
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -45,6 +54,13 @@ targets:
   NotchBuddy:
     type: application
     platform: macOS
+    dependencies:
+      - package: Octopus
+        product: DeskPet
+      - package: Octopus
+        product: OctopusKit
+      - package: Manager
+        product: ManagerKit
     sources:
       - path: Sources
         type: group
@@ -62,9 +78,9 @@ targets:
     info:
       path: Resources/Info.plist
       properties:
-        CFBundleName: Notch Pet
-        CFBundleDisplayName: Notch Pet
-        CFBundleIdentifier: studio.sumin.notchpet
+        CFBundleName: Micro Manager
+        CFBundleDisplayName: Micro Manager
+        CFBundleIdentifier: studio.sumin.micromanager
         CFBundleVersion: "1"
         CFBundleShortVersionString: "0.1.0"
         CFBundlePackageType: APPL
@@ -72,68 +88,73 @@ targets:
         ATSApplicationFontsPath: Fonts
         NSHighResolutionCapable: YES
         NSSupportsAutomaticGraphicsSwitching: YES
-        NSAppleEventsUsageDescription: "To jump to your terminal, send mail, and read the front browser's address"
-        NSMicrophoneUsageDescription: "Coucou uses the microphone when you dictate a chat message."
-        NSSpeechRecognitionUsageDescription: "Coucou turns your voice into the text of a chat message."
-        NSAccessibilityUsageDescription: "Pour lire le titre de la fenêtre active et l'attacher comme contexte."
-        # Notch Pet: accept any file via Open With / `open -a` (runs the drop sequence).
+        NSAppleEventsUsageDescription: "Micro Manager asks Finder where your Desktop icons sit, jumps to your terminal, sends mail you approve, and reads the front browser's address."
+        NSMicrophoneUsageDescription: "Micro Manager listens while you tell him what to do."
+        NSSpeechRecognitionUsageDescription: "Micro Manager turns what you say into text."
+        NSAccessibilityUsageDescription: "Micro Manager pastes fixed text back for you, reads the front window's title, and finds the Trash on the Dock."
+        NSDesktopFolderUsageDescription: "Micro Manager tidies the files on your Desktop the way you tell him to."
+        NSDocumentsFolderUsageDescription: "Micro Manager looks for the folders you name and moves files there when you tell him to."
+        NSDownloadsFolderUsageDescription: "Micro Manager looks for the folders you name and moves files there when you tell him to."
+        NSRemovableVolumesUsageDescription: "Micro Manager looks for the folders you name and moves files there when you tell him to."
+        # Accept any file via Open With / `open -a` (runs the drop sequence).
         CFBundleDocumentTypes:
           - CFBundleTypeName: Any file
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - public.item
-        # Notch Pet: notchpet://text/<action>?text=…&source=<bundle id> runs a text action (Shortcuts, scripts).
+        # micromanager://text/<action>?text=…&source=<bundle id> runs a text action (Shortcuts, scripts).
+        # micromanager://desk calls the desk pet. The older notchpet:// still works.
         CFBundleURLTypes:
-          - CFBundleURLName: studio.sumin.notchpet
-            CFBundleURLSchemes: [notchpet]
-        # Notch Pet: right-click on selected text in any app → Services. Handlers in TextServicesProvider.
+          - CFBundleURLName: studio.sumin.micromanager
+            CFBundleURLSchemes: [micromanager, notchpet]
+        # Right-click on selected text in any app → Services. Handlers in TextServicesProvider.
         NSServices:
-          - NSMenuItem: { default: "Notch Pet: Fix spelling" }
+          - NSMenuItem: { default: "Micro Manager: Fix spelling" }
             NSMessage: fixSpelling
-            NSPortName: Notch Pet
+            NSPortName: Micro Manager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Notch Pet: Improve" }
+          - NSMenuItem: { default: "Micro Manager: Improve" }
             NSMessage: improve
-            NSPortName: Notch Pet
+            NSPortName: Micro Manager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Notch Pet: Make shorter" }
+          - NSMenuItem: { default: "Micro Manager: Make shorter" }
             NSMessage: shorter
-            NSPortName: Notch Pet
+            NSPortName: Micro Manager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Notch Pet: Make friendlier" }
+          - NSMenuItem: { default: "Micro Manager: Make friendlier" }
             NSMessage: friendlier
-            NSPortName: Notch Pet
+            NSPortName: Micro Manager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Notch Pet: Draft a reply" }
+          - NSMenuItem: { default: "Micro Manager: Draft a reply" }
             NSMessage: draftReply
-            NSPortName: Notch Pet
+            NSPortName: Micro Manager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Notch Pet: Explain this error" }
+          - NSMenuItem: { default: "Micro Manager: Explain this error" }
             NSMessage: explainError
-            NSPortName: Notch Pet
+            NSPortName: Micro Manager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Notch Pet: Summarise" }
+          - NSMenuItem: { default: "Micro Manager: Summarise" }
             NSMessage: summarise
-            NSPortName: Notch Pet
+            NSPortName: Micro Manager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Notch Pet: Translate" }
+          - NSMenuItem: { default: "Micro Manager: Translate" }
             NSMessage: translate
-            NSPortName: Notch Pet
+            NSPortName: Micro Manager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
@@ -156,8 +177,8 @@ targets:
           - zh-Hant
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: studio.sumin.notchpet
-        PRODUCT_NAME: NotchPet
+        PRODUCT_BUNDLE_IDENTIFIER: studio.sumin.micromanager
+        PRODUCT_NAME: MicroManager
         INFOPLIST_FILE: Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MACOSX_DEPLOYMENT_TARGET: "15.0"

@@ -23,6 +23,26 @@ enum BotState: String, CaseIterable {
     case idle, working, thinking, searching
     case approval, question, error, finished
     case ratelimit, sleeping, dizzy
+    // On the desk: going somewhere, and bringing a file back.
+    case walking, carrying
+    // The manager: on duty, has noticed something, telling you off, coming over to
+    // your window, shutting the tab.
+    case watching, suspicious, scolding, marching, closing
+}
+
+extension BotState {
+    /// The states by who uses them, in the order they are shown and documented.
+    static let agentStates: [BotState] = [.idle, .working, .thinking, .searching, .approval, .question, .finished, .error, .ratelimit, .dizzy, .sleeping]
+    static let deskStates: [BotState] = [.walking, .carrying]
+    static let managerStates: [BotState] = [.watching, .suspicious, .scolding, .marching, .closing]
+
+    /// True for the telling-off states, which share the angry look.
+    var isAngry: Bool { self == .scolding || self == .marching || self == .closing }
+    /// In these states his own colour shows even where a pill's colour would cover it,
+    /// because doubt and anger have to read at a glance.
+    var keepsOwnColour: Bool { isAngry || self == .suspicious }
+    /// True while he is moving across the screen.
+    var isOnTheMove: Bool { self == .walking || self == .carrying || self == .marching }
 }
 
 // MARK: - Bot Emote

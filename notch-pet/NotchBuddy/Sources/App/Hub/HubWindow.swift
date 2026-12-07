@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The pages of the hub window, in sidebar order.
 enum HubPage: String, CaseIterable, Identifiable {
-    case chat, files, text, screen, agents, avatar, settings
+    case chat, files, text, screen, desk, manager, agents, avatar, permissions, settings
 
     var id: String { rawValue }
 
@@ -15,8 +15,11 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .files:    return "Files"
         case .text:     return "Text"
         case .screen:   return "Screen"
+        case .desk:     return "Desk"
+        case .manager:  return "Manager"
         case .agents:   return "Agents"
         case .avatar:   return "Avatar"
+        case .permissions: return "Permissions"
         case .settings: return "Settings"
         }
     }
@@ -28,8 +31,11 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .files:    return "Drop a file, pick a format."
         case .text:     return "Paste, pick an action, copy the result."
         case .screen:   return "Ask about what's on screen."
+        case .desk:     return "He tidies your Desktop the way you say."
+        case .manager:  return "He keeps you on the task you said you would do."
         case .agents:   return "The office: every live session."
-        case .avatar:   return "The character in the notch."
+        case .avatar:   return "The character in the notch and on the desk."
+        case .permissions: return "What macOS has to allow, in one place."
         case .settings: return "General, Claude, shortcuts."
         }
     }
@@ -40,6 +46,9 @@ enum HubPage: String, CaseIterable, Identifiable {
         switch section {
         case "avatar": return .avatar
         case "agents": return .agents
+        case "desk":   return .desk
+        case "manager": return .manager
+        case "permissions": return .permissions
         default:       return .settings
         }
     }
@@ -140,7 +149,7 @@ final class HubController {
         let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 640),
                            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                            backing: .buffered, defer: false)
-        win.title = "Notch Pet"
+        win.title = "Micro Manager"
         win.titlebarAppearsTransparent = true
         win.titleVisibility = .hidden
         win.appearance = NSAppearance(named: .aqua)
@@ -155,6 +164,39 @@ final class HubController {
         window = win
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+// MARK: - A picture of a page
+
+extension HubController {
+    /// Draws a whole page, however long, into a PNG in the temporary folder, and returns
+    /// where. Nothing shows on screen and the app does not come to the front, so a page
+    /// can be checked while you work. Only reached from a practice run (see AppDelegate).
+    @discardableResult
+    func snapshot(_ page: HubPage, height: CGFloat = 2200) -> URL {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("micromanager-\(page.rawValue).png")
+        let router = HubRouter()
+        router.page = page
+        let frame = NSRect(x: 0, y: 0, width: 960, height: height)
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .aqua)
+        window.backgroundColor = NSColor(NotchTheme.paperBack)
+        window.isReleasedWhenClosed = false
+        let view = NSHostingView(rootView: HubRootView(router: router, windowState: HubWindowState()))
+        view.frame = frame
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        // A moment for the page to look things up (permissions, browsers) before it is drawn.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            MainActor.assumeIsolated {
+                guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                view.cacheDisplay(in: view.bounds, to: picture)
+                try? picture.representation(using: .png, properties: [:])?.write(to: file)
+                window.contentView = nil
+            }
+        }
+        return file
     }
 }
 
@@ -190,8 +232,11 @@ struct HubRootView: View {
         case .files:    FilesPage()
         case .text:     TextPage()
         case .screen:   ScreenPage()
+        case .desk:     DeskPage()
+        case .manager:  ManagerPage(router: router)
         case .agents:   AgentsPage()
         case .avatar:   AvatarPage()
+        case .permissions: PermissionsPage()
         case .settings: SettingsPage(router: router)
         }
     }

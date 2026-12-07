@@ -345,13 +345,16 @@ struct BotPlacement: View {
         case .error:     return NotchTheme.accent
         case .finished:  return NotchTheme.ok
         case .ratelimit: return NotchTheme.warn
+        case .carrying:  return NotchTheme.info
+        case .suspicious: return NotchTheme.warn
+        case .scolding, .marching, .closing: return NotchTheme.accent
         default:         return Color.white
         }
     }
 
     private func botGlowOpacity(_ s: BotState) -> Double {
         switch s {
-        case .idle, .sleeping: return 0.15
+        case .idle, .sleeping, .watching, .walking: return 0.15
         case .dizzy:           return 0.0
         default:               return 0.65
         }

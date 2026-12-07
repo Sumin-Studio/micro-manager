@@ -15,35 +15,37 @@ final class TextBox: NSView, NSTextFieldDelegate {
     private let caption = NSTextField(labelWithString: "")
     private var placeholder = ""
 
-    private let font = NSFont.systemFont(ofSize: 13)
-    private let captionFont = NSFont.systemFont(ofSize: 11)
-    private let padX: CGFloat = 11
-    private let padY: CGFloat = 7
-    private let minWidth: CGFloat = 150
-    private let maxWidth: CGFloat = 340
+    // How it looks comes from DeskStyle, read once when the box is made.
+    private let style = DeskStyle.current
+    private var font: NSFont { style.font }
+    private var captionFont: NSFont { style.questionFont }
+    private var padX: CGFloat { style.boxPadX }
+    private var padY: CGFloat { style.boxPadY }
+    private var minWidth: CGFloat { style.boxMinWidth }
+    private var maxWidth: CGFloat { style.boxMaxWidth }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        appearance = NSAppearance(named: .darkAqua)
+        appearance = NSAppearance(named: style.boxIsDark ? .darkAqua : .aqua)
 
-        // A quiet dark pill. Plain on purpose: it should not pull the eye.
+        // A quiet pill. Plain on purpose: it should not pull the eye.
         back.wantsLayer = true
-        back.layer?.backgroundColor = NSColor(white: 0.08, alpha: 0.78).cgColor
-        back.layer?.cornerRadius = 10
-        back.layer?.borderWidth = 0.5
-        back.layer?.borderColor = NSColor(white: 1, alpha: 0.12).cgColor
+        back.layer?.backgroundColor = style.boxFill.cgColor
+        back.layer?.cornerRadius = style.boxCorner
+        back.layer?.borderWidth = style.boxBorderWidth
+        back.layer?.borderColor = style.boxBorder.cgColor
         addSubview(back)
 
         caption.font = captionFont
         caption.lineBreakMode = .byWordWrapping
         caption.maximumNumberOfLines = 3
         caption.cell?.wraps = true
-        caption.textColor = NSColor(white: 1, alpha: 0.55)
+        caption.textColor = style.textQuestion
         caption.isHidden = true
         addSubview(caption)
 
         field.font = font
-        field.textColor = NSColor(white: 1, alpha: 0.92)
+        field.textColor = style.text
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -67,7 +69,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
         self.placeholder = placeholder
         field.placeholderAttributedString = NSAttributedString(
             string: placeholder,
-            attributes: [.font: font, .foregroundColor: NSColor(white: 1, alpha: 0.4)]
+            attributes: [.font: font, .foregroundColor: style.textHint]
         )
         field.stringValue = ""
         field.isEditable = true

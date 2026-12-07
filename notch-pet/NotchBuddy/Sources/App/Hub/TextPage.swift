@@ -95,7 +95,7 @@ struct TextPage: View {
 
     private var servicesCard: some View {
         HubCard(wash: servicesOff ? NotchTheme.warn : nil) {
-            Text("Right-click selected text in any app → Services → Notch Pet: …")
+            Text("Right-click selected text in any app → Services → Micro Manager: …")
                 .font(.plex(size: 12, weight: .medium)).foregroundColor(NotchTheme.ink)
             Text(servicesOff
                  ? "Some of these entries are switched off. Turn them on in System Settings → Keyboard → Keyboard Shortcuts… → Services → Text."

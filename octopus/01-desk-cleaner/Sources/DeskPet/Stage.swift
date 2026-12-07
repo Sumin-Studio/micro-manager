@@ -12,13 +12,20 @@ final class StagePanel: NSPanel {
 @MainActor
 final class Stage: NSObject, NSMenuDelegate {
     let window: StagePanel
-    let sprite = Sprite()
+    /// The character. Named for the sprite sheet it started as.
+    let sprite: CharacterView
     let box = TextBox()
     private(set) var dock: Dock?
-    /// His spot on the Dock.
+    /// His spot on the Dock: the frame of his view when he is at home.
     private(set) var home = NSRect.zero
+    /// The line he stands on: the top of the Dock, in the window's coordinates.
+    private(set) var floor: CGFloat = 0
+    /// The name in his right-click menu.
+    private let appName: String
     /// True while he is out walking. His home spot still follows the Dock, but he is not pulled back to it.
     var isAway = false
+    /// True while the manager has him out on a window: the box sits beside him, not by the Dock.
+    var boxFollowsHim = false
     private var monitors: [Any] = []
 
     /// The right-click menu's "put it back".
@@ -26,7 +33,9 @@ final class Stage: NSObject, NSMenuDelegate {
     /// How many files the last tidy moved. 0 means nothing to put back.
     var lastTidyCount: () -> Int = { 0 }
 
-    override init() {
+    init(character: CharacterView? = nil, appName: String = "Octopus") {
+        sprite = character ?? RedCircle()
+        self.appName = appName
         window = StagePanel(
             contentRect: .zero,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -62,7 +71,7 @@ final class Stage: NSObject, NSMenuDelegate {
         menu.addItem(putBackItem)
         menu.addItem(trashItem)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Octopus", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "Quit \(appName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         sprite.menu = menu
 
         // Re-place when the screen or the Dock size changes.
@@ -114,11 +123,13 @@ final class Stage: NSObject, NSMenuDelegate {
     func appear() {
         place()
         window.orderFrontRegardless()
+        sprite.stageChanged(showing: true)
     }
 
     func disappear() {
         box.isHidden = true
         window.orderOut(nil)
+        sprite.stageChanged(showing: false)
     }
 
     /// Send typing to the text box.
@@ -147,11 +158,14 @@ final class Stage: NSObject, NSMenuDelegate {
             window.minSize = screen.frame.size
             window.maxSize = screen.frame.size
             window.setFrame(screen.frame, display: true)
+            // His body, not his whole view, stands on the Dock at its right end.
+            let size = sprite.size, body = sprite.bodyRect
+            floor = found.top - screen.frame.minY
             home = NSRect(
-                x: found.rightEnd - Sprite.size.width - screen.frame.minX,
-                y: found.top - screen.frame.minY,
-                width: Sprite.size.width,
-                height: Sprite.size.height
+                x: found.rightEnd - body.maxX - screen.frame.minX,
+                y: floor - body.minY,
+                width: size.width,
+                height: size.height
             )
         }
         if !isAway { sprite.frame = home }
@@ -159,12 +173,23 @@ final class Stage: NSObject, NSMenuDelegate {
     }
 
     /// The box sits just left of him, resting a little above the Dock.
-    private func placeBox() {
+    func placeBox() {
         let size = box.wantedSize
-        let lift = max(0, (home.height - size.height) / 2)
+        let body = sprite.bodyRect
+        if boxFollowsHim {
+            // Beside him wherever he stands: on his left, or on his right when there is no room.
+            let him = sprite.frame
+            let gap = DeskStyle.current.boxGap
+            var x = him.minX + body.minX - gap - size.width
+            if x < 8 { x = him.minX + body.maxX + gap }
+            box.frame = NSRect(x: x, y: him.minY + body.midY - size.height / 2, width: size.width, height: size.height)
+            updateMouse()
+            return
+        }
+        let lift = max(0, (body.height - size.height) / 2)
         box.frame = NSRect(
-            x: max(8, home.minX - 10 - size.width),
-            y: home.minY + lift,
+            x: max(8, home.minX + body.minX - DeskStyle.current.boxGap - size.width),
+            y: floor + lift,
             width: size.width,
             height: size.height
         )

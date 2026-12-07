@@ -1,0 +1,45 @@
+import AppKit
+
+/// Every colour, font and size the desk pet's own UI uses, in one place.
+///
+/// These are placeholder values. When the real design exists, change them here,
+/// or have the host app set `DeskStyle.current` before the pet starts. Nothing
+/// else in this package holds a colour or a font.
+@MainActor
+public struct DeskStyle {
+    public static var current = DeskStyle()
+
+    // The text box next to him.
+    public var boxFill = NSColor(white: 0.08, alpha: 0.78)
+    public var boxBorder = NSColor(white: 1, alpha: 0.12)
+    public var boxBorderWidth: CGFloat = 0.5
+    public var boxCorner: CGFloat = 10
+    public var boxPadX: CGFloat = 11
+    public var boxPadY: CGFloat = 7
+    public var boxMinWidth: CGFloat = 150
+    public var boxMaxWidth: CGFloat = 340
+    /// Gap between him and the box.
+    public var boxGap: CGFloat = 10
+    /// The box is drawn light-on-dark.
+    public var boxIsDark = true
+
+    // Words.
+    public var text = NSColor(white: 1, alpha: 0.92)
+    /// The grey hint in an empty box.
+    public var textHint = NSColor(white: 1, alpha: 0.4)
+    /// His question, shown small above what you type.
+    public var textQuestion = NSColor(white: 1, alpha: 0.55)
+    public var font = NSFont.systemFont(ofSize: 13)
+    public var questionFont = NSFont.systemFont(ofSize: 11)
+
+    // The name tag on a stand-in folder by the Dock.
+    public var tagFont = NSFont.systemFont(ofSize: 10, weight: .medium)
+    public var tagText = NSColor(white: 1, alpha: 0.92)
+    public var tagFill = NSColor(white: 0.08, alpha: 0.78)
+    public var tagCorner: CGFloat = 5
+
+    /// The stand-in character, until there is a real one.
+    public var standInBody = NSColor(srgbRed: 0.93, green: 0.11, blue: 0.14, alpha: 1)
+
+    public init() {}
+}

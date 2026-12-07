@@ -32,16 +32,18 @@ public struct Brain: Sendable {
     public init() {}
 
     /// Where `claude` usually lives. An app does not get the Terminal's PATH.
+    /// To use a different one, start the app with MICROMANAGER_CLAUDE set to its full path.
     public static func findClaude() -> String? {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return [
+        let chosen = ProcessInfo.processInfo.environment["MICROMANAGER_CLAUDE"].map { [$0] } ?? []
+        return (chosen + [
             "\(home)/.claude/local/claude",
             "\(home)/.local/bin/claude",
             "/opt/homebrew/bin/claude",
             "/usr/local/bin/claude",
             "\(home)/.npm-global/bin/claude",
             "\(home)/.bun/bin/claude",
-        ].first { FileManager.default.isExecutableFile(atPath: $0) }
+        ]).first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
     static let rules = """
@@ -128,6 +130,12 @@ public struct Brain: Sendable {
             "--no-session-persistence",
         ]
 
+        let output = try await Self.run(claude, arguments, in: workFolder, environment: Self.environment(for: claude), timeout: timeout)
+        return try Self.readPlan(from: output)
+    }
+
+    /// What the `claude` command is started with.
+    static func environment(for claude: String) -> [String: String] {
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = [
             URL(fileURLWithPath: claude).deletingLastPathComponent().path,
@@ -138,9 +146,49 @@ public struct Brain: Sendable {
         for key in environment.keys where key.hasPrefix("CLAUDE") || key.hasPrefix("ANTHROPIC_") {
             if key != "CLAUDE_CODE_OAUTH_TOKEN" && key != "ANTHROPIC_API_KEY" { environment[key] = nil }
         }
+        return environment
+    }
 
-        let output = try await Self.run(claude, arguments, in: workFolder, environment: environment, timeout: timeout)
-        return try Self.readPlan(from: output)
+    /// One small question, with no tools at all: Claude gets the words in `prompt` and can
+    /// look at nothing on this Mac. Returns the JSON that fits `schema`.
+    /// For quick judgements, so it uses a small model and gives up sooner than a plan does.
+    public func ask(
+        _ prompt: String, rules: String, schema: String, model: String = "haiku", timeout: TimeInterval = 45
+    ) async throws -> Data {
+        guard let claude = Self.findClaude() else { throw Problem.noClaude }
+        let workFolder = Mover.defaultLogFile.deletingLastPathComponent().appendingPathComponent("brain")
+        try? FileManager.default.createDirectory(at: workFolder, withIntermediateDirectories: true)
+        let arguments = [
+            "-p", prompt,
+            "--system-prompt", rules,
+            "--output-format", "json",
+            "--json-schema", schema,
+            "--model", model,
+            "--tools", "",
+            "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "",
+            "--no-session-persistence",
+        ]
+        let output = try await Self.run(claude, arguments, in: workFolder, environment: Self.environment(for: claude), timeout: timeout)
+        return try Self.readAnswer(from: output)
+    }
+
+    /// Pull the structured answer out of what the `claude` command printed.
+    static func readAnswer(from output: Data) throws -> Data {
+        guard let reply = try? JSONSerialization.jsonObject(with: output) as? [String: Any] else {
+            let text = String(data: output, encoding: .utf8) ?? ""
+            throw Problem.failed(text.isEmpty ? "Claude gave no answer." : "Claude said: \(text.prefix(200))")
+        }
+        if reply["is_error"] as? Bool == true {
+            throw Problem.failed((reply["result"] as? String).map { "Claude said: \($0.prefix(200))" } ?? "Claude ran into a problem.")
+        }
+        if let structured = reply["structured_output"], !(structured is NSNull),
+           let data = try? JSONSerialization.data(withJSONObject: structured) {
+            return data
+        }
+        guard let data = (reply["result"] as? String)?.data(using: .utf8) else {
+            throw Problem.failed("Claude's answer was not one I can read.")
+        }
+        return data
     }
 
     /// Pull the plan out of what the `claude` command printed.
@@ -195,7 +243,7 @@ public struct Brain: Sendable {
                         done.resume(throwing: Problem.failed("Claude would not start: \(error.localizedDescription)"))
                         return
                     }
-                    let deadline = DispatchWorkItem { if process.isRunning { process.terminate() } }
+                    let deadline = DispatchWorkItem { Self.stop(process) }
                     DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
                     // Drain the error pipe on the side so a chatty process cannot block.
                     DispatchQueue.global().async { _ = err.fileHandleForReading.readDataToEndOfFile() }
@@ -210,7 +258,19 @@ public struct Brain: Sendable {
                 }
             }
         } onCancel: {
-            if box.process.isRunning { box.process.terminate() }
+            Self.stop(box.process)
+        }
+    }
+
+    /// Stop a `claude` that is still going. Asked nicely first. It can sit on a request and
+    /// not act on that (seen: minutes), so a few seconds later it is stopped for good.
+    /// Without this a tidy, or a question, would wait for ever.
+    private static func stop(_ process: Process) {
+        guard process.isRunning else { return }
+        process.terminate()
+        let id = process.processIdentifier
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
+            if process.isRunning, process.processIdentifier == id { kill(id, SIGKILL) }
         }
     }
 }

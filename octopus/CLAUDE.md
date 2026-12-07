@@ -1,5 +1,7 @@
 # Octopus
 
+> This is now part of Micro Manager. Read `../CLAUDE.md` first. The desk cleaner here is linked into the one app as the `DeskPet` library, and the character is the shared placeholder, not the red circle. The rules below about files and Claude still hold.
+
 Claude as a Japanese salaryman octopus office on the Mac. Each Claude session is an employee. Three parts, built smallest first.
 
 Read `BRIEF.md` (what and why), then `PLAN.md` (Part 1 milestones), then `LOG.md` (what happened last). The project lives at `/Volumes/Satechi SSD/Work/Octopus` (Simon's call). It is its own project, not part of the FUN lab, so the lab's rules and `/fun-*` steps do not apply here.

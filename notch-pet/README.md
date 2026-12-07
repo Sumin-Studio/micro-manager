@@ -1,5 +1,7 @@
 # Notch Pet
 
+> Notch Pet is now the notch half of **Micro Manager**. The current README is [../README.md](../README.md). This page is kept for the detail on each feature, and where it says Notch Pet the app now says Micro Manager.
+
 Simon's small personal assistant for the small things, living in the Mac's notch. Built on the bones of [Coucou](https://github.com/Louis-CFM/coucou) by Louis Raillé (the island, the agent monitoring, the file-drop sequence) with Coucou's extras removed and our own chrome, avatar and brain.
 
 **Five things it does**

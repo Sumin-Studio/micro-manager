@@ -191,11 +191,12 @@ struct HubWorkerCard: View {
 
     private var stateColor: Color {
         switch task.state {
-        case .working, .thinking, .searching: return NotchTheme.info
-        case .approval, .question:            return NotchTheme.warn
+        case .working, .thinking, .searching, .carrying: return NotchTheme.info
+        case .approval, .question, .suspicious: return NotchTheme.warn
         case .error, .ratelimit, .dizzy:      return NotchTheme.accent
+        case .scolding, .marching, .closing:  return NotchTheme.accent
         case .finished:                       return NotchTheme.ok
-        case .idle, .sleeping:                return NotchTheme.muted
+        case .idle, .sleeping, .walking, .watching: return NotchTheme.muted
         }
     }
 

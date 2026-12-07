@@ -19,6 +19,7 @@ enum ShortcutAction: String, CaseIterable, Sendable {
     case desktopToggle     = "desktopToggle"      // ⌃⌥D — send Mochi to desktop / bring back
     case captureScreen     = "captureScreen"      // ⌘⇧S — capture a part of the screen for Claude (non-AppStore)
     case askAboutScreen    = "askAboutScreen"     // ⌃⌥S — Notch Pet: grab the front window and ask about it (non-AppStore)
+    case tidyDesktop       = "tidyDesktop"        // ⌃⌥C — Micro Manager: call the desk pet. Hold to talk, let go to send
 
     // MARK: UserDefaults keys
 
@@ -50,6 +51,7 @@ enum ShortcutAction: String, CaseIterable, Sendable {
         case .desktopToggle:     return String(localized: "shortcut.desktop-toggle")
         case .captureScreen:     return String(localized: "shortcut.capture")
         case .askAboutScreen:    return "Ask about what\'s on screen"
+        case .tidyDesktop:       return "Tidy the Desktop (hold to talk)"
         }
     }
 
@@ -107,6 +109,7 @@ enum ShortcutLogic {
         .desktopToggle:     ShortcutSpec(keyCode: 2,  nsFlags: ShortcutSpec.ctrlOpt),  // ⌃⌥D
         .captureScreen:     ShortcutSpec(keyCode: 1,  nsFlags: ShortcutSpec.cmdShift), // ⌘⇧S
         .askAboutScreen:    ShortcutSpec(keyCode: 1,  nsFlags: ShortcutSpec.ctrlOpt),  // ⌃⌥S
+        .tidyDesktop:       ShortcutSpec(keyCode: 8,  nsFlags: ShortcutSpec.ctrlOpt),  // ⌃⌥C
     ]
 
     // MARK: - Load / save (UserDefaults)
@@ -180,6 +183,11 @@ enum ShortcutLogic {
     }
 
     // MARK: - Display string
+
+    /// The keys an action is on right now, e.g. "⌃⌥C".
+    static func label(for action: ShortcutAction) -> String {
+        displayString(for: hotKey(for: action))
+    }
 
     /// Human-readable modifier+key string, e.g. "⌃⌥A" or "⌘⇧N".
     static func displayString(for spec: ShortcutSpec) -> String {

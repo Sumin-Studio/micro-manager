@@ -26,19 +26,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if HubController.openAtLaunch && !HubController.launchedAtLogin() {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(600))
-                HubController.shared.show()
+                // The very first time, open on Permissions so everything macOS has to
+                // allow is seen once, up front, and never pops up in the middle of something.
+                let seen = "permissionsPageSeen"
+                if UserDefaults.standard.bool(forKey: seen) {
+                    HubController.shared.show()
+                } else {
+                    UserDefaults.standard.set(true, forKey: seen)
+                    HubController.shared.show(.permissions)
+                }
             }
         }
     }
 
 
-    // MARK: - Notch Pet: open files from Finder ("Open With"), `open -a NotchPet file`, or a script.
+    /// micromanager://… and the older notchpet://… both reach this app.
+    static func isOurs(_ url: URL) -> Bool {
+        url.scheme == "micromanager" || url.scheme == "notchpet"
+    }
+
+    // MARK: - Open files from Finder ("Open With"), `open -a MicroManager file`, or a script.
     // Runs the same drop sequence as a drag onto the notch, so the flow can be tested without a mouse.
     func application(_ application: NSApplication, open urls: [URL]) {
         // notchpet://text/fixSpelling?text=…&source=com.apple.TextEdit
-        for url in urls where url.scheme == "notchpet" && url.host == "render" { IslandRenderer.handle(url: url) }
+        for url in urls where Self.isOurs(url) && url.host == "render" { IslandRenderer.handle(url: url) }
         // notchpet://screen grabs the front window and opens the chat with it attached.
-        for url in urls where url.scheme == "notchpet" && url.host == "screen" {
+        for url in urls where Self.isOurs(url) && url.host == "screen" {
             Task { @MainActor in
                 var tries = 0
                 while self.islandController == nil && tries < 40 { try? await Task.sleep(for: .milliseconds(100)); tries += 1 }
@@ -46,7 +59,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         // notchpet://chat?text=… opens the island chat and sends the text (Shortcuts, scripts, tests).
-        for url in urls where url.scheme == "notchpet" && url.host == "chat" {
+        // micromanager://desk calls the desk pet with his text box open. It only calls him:
+        // what he does next still has to be said or typed by you.
+        for url in urls where Self.isOurs(url) && url.host == "desk" {
+            Task { @MainActor in
+                var tries = 0
+                while self.islandController == nil && tries < 40 { try? await Task.sleep(for: .milliseconds(100)); tries += 1 }
+                // micromanager://desk/say?text=… runs a whole tidy, and only with a practice
+                // folder (see DeskPetHost.pretend). A link can never move your real files.
+                let words = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "text" }?.value
+                if url.path == "/say", let words, DeskPetHost.shared.practiceFolder != nil {
+                    DeskPetHost.shared.pretend(said: words)
+                } else {
+                    DeskPetHost.shared.call()
+                }
+            }
+        }
+        // micromanager://manager/… drives the manager, and only in practice (-managerPractice YES),
+        // where what is "in front" is made up and nothing real is closed. A link can never
+        // start him watching you or close a real tab.
+        //   /start?task=…&minutes=…   /end
+        //   /see?app=…&bundle=…&url=…&title=…   (/see alone: nothing in front)
+        //   /answer?say=five|work|reopen
+        for url in urls where Self.isOurs(url) && url.host == "manager" {
+            Task { @MainActor in
+                var tries = 0
+                while self.islandController == nil && tries < 40 { try? await Task.sleep(for: .milliseconds(100)); tries += 1 }
+                ManagerHost.shared.handle(link: url)
+            }
+        }
+        // micromanager://hub/permissions (or any other page name) opens the hub on that page.
+        // In a practice run, micromanager://hub/manager?picture=1 draws the whole page into a
+        // PNG instead (the log says where), without showing a window or coming to the front.
+        for url in urls where Self.isOurs(url) && url.host == "hub" {
+            let page = HubPage(rawValue: url.lastPathComponent) ?? .chat
+            let picture = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "picture" } ?? false
+            Task { @MainActor in
+                if picture, ManagerHost.shared.practice || DeskPetHost.shared.practiceFolder != nil {
+                    FileHandle.standardOutput.write(Data("picture: \(HubController.shared.snapshot(page).path)\n".utf8))
+                } else {
+                    HubController.shared.show(page)
+                }
+            }
+        }
+        // micromanager://avatar/scolding plays one state on the character in the notch.
+        for url in urls where Self.isOurs(url) && url.host == "avatar" {
+            guard let state = BotState(rawValue: url.lastPathComponent) else { continue }
+            Task { @MainActor in AvatarStatePlayer.play(state) }
+        }
+        for url in urls where Self.isOurs(url) && url.host == "chat" {
             let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "text" }?.value ?? ""
             Task { @MainActor in
                 var tries = 0
@@ -59,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await ClaudeService.shared.chat(query: text, context: state.promptContext, state: state)
             }
         }
-        let schemeURLs = urls.filter { $0.scheme == "notchpet" && $0.host != "render" && $0.host != "chat" && $0.host != "screen" }
+        let schemeURLs = urls.filter { Self.isOurs($0) && $0.host != "render" && $0.host != "chat" && $0.host != "screen" && $0.host != "desk" && $0.host != "hub" && $0.host != "avatar" && $0.host != "manager" }
         if !schemeURLs.isEmpty {
             Task { @MainActor in
                 // At cold launch this runs before the island exists: wait for it.
@@ -98,7 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.target = self
             menu.addItem(item)
         }
-        add(String(localized: "Open Notch Pet"), #selector(openIsland))
+        add("Open Micro Manager", #selector(openIsland))
         add(NSLocalizedString("Settings…", comment: ""), #selector(openSettings))
         return menu
     }
@@ -108,15 +169,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupMenuBarItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         guard let button = statusItem?.button else { return }
-        button.image = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Notch Pet")
+        button.image = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Micro Manager")
         button.image?.size = NSSize(width: 24, height: 18)
-        button.image?.accessibilityDescription = "Notch Pet"
+        button.image?.accessibilityDescription = "Micro Manager"
         button.image?.isTemplate = true
 
         let menu = NSMenu()
-        menu.addItem(withTitle: NSLocalizedString("Open Notch Pet", comment: ""), action: #selector(openIsland), keyEquivalent: "")
+        menu.addItem(withTitle: "Open Micro Manager", action: #selector(openIsland), keyEquivalent: "")
+        menu.addItem(withTitle: "Tidy the Desktop…", action: #selector(tidyDesktop), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Notch Pet Hub…", action: #selector(openHub), keyEquivalent: "")
+        menu.addItem(withTitle: "Micro Manager Hub…", action: #selector(openHub), keyEquivalent: "")
         menu.addItem(withTitle: NSLocalizedString("Settings…", comment: ""), action: #selector(openSettings), keyEquivalent: ",")
         menu.addItem(.separator())
         menu.addItem(withTitle: NSLocalizedString("Quit", comment: ""), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -129,6 +191,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openIsland() {
         islandController?.fsm.openedExternally()
         islandController?.expand(to: .overview)
+    }
+
+    @objc private func tidyDesktop() {
+        DeskPetHost.shared.call()
     }
 
     @objc private func openHub() {
@@ -166,5 +232,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         MailController.shared.start()
         ClaudeDesktopChatWatcher.shared.start()
+        // Micro Manager: the same character, out by the Dock when he is called.
+        DeskPetHost.shared.start()
+        // The manager: he watches only once you start a focus session or put him on duty.
+        ManagerHost.shared.start()
     }
 }

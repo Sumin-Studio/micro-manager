@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Notch Pet</string>
+	<string>Micro Manager</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -26,7 +26,7 @@
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>studio.sumin.notchpet</string>
+	<string>studio.sumin.micromanager</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleLocalizations</key>
@@ -47,7 +47,7 @@
 		<string>zh-Hant</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>Notch Pet</string>
+	<string>Micro Manager</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -56,9 +56,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>studio.sumin.notchpet</string>
+			<string>studio.sumin.micromanager</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>micromanager</string>
 				<string>notchpet</string>
 			</array>
 		</dict>
@@ -68,30 +69,38 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAccessibilityUsageDescription</key>
-	<string>Pour lire le titre de la fenêtre active et l'attacher comme contexte.</string>
+	<string>Micro Manager pastes fixed text back for you, reads the front window's title, and finds the Trash on the Dock.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>To jump to your terminal, send mail, and read the front browser's address</string>
+	<string>Micro Manager asks Finder where your Desktop icons sit, jumps to your terminal, sends mail you approve, and reads the front browser's address.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Micro Manager tidies the files on your Desktop the way you tell him to.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Micro Manager looks for the folders you name and moves files there when you tell him to.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Micro Manager looks for the folders you name and moves files there when you tell him to.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Coucou uses the microphone when you dictate a chat message.</string>
+	<string>Micro Manager listens while you tell him what to do.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Micro Manager looks for the folders you name and moves files there when you tell him to.</string>
 	<key>NSServices</key>
 	<array>
 		<dict>
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Notch Pet: Fix spelling</string>
+				<string>Micro Manager: Fix spelling</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>fixSpelling</string>
 			<key>NSPortName</key>
-			<string>Notch Pet</string>
+			<string>Micro Manager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -110,12 +119,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Notch Pet: Improve</string>
+				<string>Micro Manager: Improve</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>improve</string>
 			<key>NSPortName</key>
-			<string>Notch Pet</string>
+			<string>Micro Manager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -134,12 +143,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Notch Pet: Make shorter</string>
+				<string>Micro Manager: Make shorter</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>shorter</string>
 			<key>NSPortName</key>
-			<string>Notch Pet</string>
+			<string>Micro Manager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -158,12 +167,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Notch Pet: Make friendlier</string>
+				<string>Micro Manager: Make friendlier</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>friendlier</string>
 			<key>NSPortName</key>
-			<string>Notch Pet</string>
+			<string>Micro Manager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -182,12 +191,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Notch Pet: Draft a reply</string>
+				<string>Micro Manager: Draft a reply</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>draftReply</string>
 			<key>NSPortName</key>
-			<string>Notch Pet</string>
+			<string>Micro Manager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -206,12 +215,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Notch Pet: Explain this error</string>
+				<string>Micro Manager: Explain this error</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>explainError</string>
 			<key>NSPortName</key>
-			<string>Notch Pet</string>
+			<string>Micro Manager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -230,12 +239,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Notch Pet: Summarise</string>
+				<string>Micro Manager: Summarise</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>summarise</string>
 			<key>NSPortName</key>
-			<string>Notch Pet</string>
+			<string>Micro Manager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -254,12 +263,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Notch Pet: Translate</string>
+				<string>Micro Manager: Translate</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>translate</string>
 			<key>NSPortName</key>
-			<string>Notch Pet</string>
+			<string>Micro Manager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -276,7 +285,7 @@
 		</dict>
 	</array>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Coucou turns your voice into the text of a chat message.</string>
+	<string>Micro Manager turns what you say into text.</string>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
 	<true/>
 </dict>

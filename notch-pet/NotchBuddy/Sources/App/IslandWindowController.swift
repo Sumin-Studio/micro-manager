@@ -539,9 +539,12 @@ final class IslandWindowController: NSWindowController {
     // MARK: - Global hot keys (Carbon)
 
     private func startHotKeys() {
-        HotKeyCenter.shared.start { [weak self] action in
+        HotKeyCenter.shared.start(onAction: { [weak self] action in
             self?.handleHotKey(action)
-        }
+        }, onRelease: { action in
+            // Only the desk pet cares about the keys coming up: hold, talk, let go.
+            if action == .tidyDesktop { DeskPetHost.shared.shortcut(false) }
+        })
     }
 
     func handleHotKey(_ action: ShortcutAction) {
@@ -599,6 +602,9 @@ final class IslandWindowController: NSWindowController {
             ScreenCapture.shared.begin()
         case .askAboutScreen:
             ScreenCapture.shared.askAboutScreen()
+
+        case .tidyDesktop:
+            DeskPetHost.shared.shortcut(true)
         }
     }
 

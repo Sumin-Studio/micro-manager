@@ -7,6 +7,8 @@ import OctopusKit
 @MainActor
 final class Show {
     private let stage: Stage
+    /// Where each Desktop icon sits. Finder for the real Desktop, nothing for a practice folder.
+    private let iconSpots: () -> [String: NSPoint]
     private var carried: NSImageView?
     /// Stand-in folder icons by the Dock, for folders that are not on the Desktop.
     private var dropOffs: [String: NSView] = [:]
@@ -18,8 +20,9 @@ final class Show {
     /// Same size as a Desktop icon, so the pick-up lines up with the real one.
     private let iconSize: CGFloat = 64
 
-    init(stage: Stage) {
+    init(stage: Stage, iconSpots: @escaping () -> [String: NSPoint] = { DesktopIcons.positions() }) {
         self.stage = stage
+        self.iconSpots = iconSpots
     }
 
     private var content: NSView { stage.window.contentView! }
@@ -49,7 +52,7 @@ final class Show {
 
         for move in moves {
             // Ask Finder fresh each time: icons can shuffle when one leaves.
-            let icons = DesktopIcons.positions()
+            let icons = iconSpots()
             let file = mover.find(move.file)
             let picture = NSWorkspace.shared.icon(forFile: file?.path ?? mover.desktop.appendingPathComponent(move.file).path)
             let fileSpot = icons[Mover.looseName(move.file)] ?? unknownSpot
@@ -111,13 +114,13 @@ final class Show {
     private func dropPoint(for entry: Mover.Entry, mover: Mover) async -> NSPoint {
         if entry.kind == .trash {
             // The Trash is the last thing in the Dock, right under his home spot.
-            return NSPoint(x: stage.home.midX, y: stage.home.minY - 28)
+            return NSPoint(x: stage.home.midX, y: stage.floor - 28)
         }
         let folder = URL(fileURLWithPath: entry.to ?? "").deletingLastPathComponent().standardizedFileURL
         if folder.deletingLastPathComponent() == mover.desktop {
             // A folder that sits on the Desktop. A brand new one takes a moment to show up.
             for _ in 0..<4 {
-                if let spot = DesktopIcons.positions()[Mover.looseName(folder.lastPathComponent)] { return spot }
+                if let spot = iconSpots()[Mover.looseName(folder.lastPathComponent)] { return spot }
                 await pause(0.4)
             }
         }
@@ -132,8 +135,9 @@ final class Show {
         if let existing = dropOffs[folder.path] {
             view = existing
         } else {
-            let x = stage.home.minX - 70 - CGFloat(dropOffs.count) * (size.width + 6) - size.width / 2
-            view = NSView(frame: NSRect(x: max(8, x), y: stage.home.minY, width: size.width, height: size.height))
+            let left = stage.home.minX + stage.sprite.bodyRect.minX
+            let x = left - 70 - CGFloat(dropOffs.count) * (size.width + 6) - size.width / 2
+            view = NSView(frame: NSRect(x: max(8, x), y: stage.floor, width: size.width, height: size.height))
 
             let picture = NSImageView(frame: NSRect(x: (size.width - 48) / 2, y: 0, width: 48, height: 48))
             picture.image = FileManager.default.fileExists(atPath: folder.path)
@@ -143,13 +147,14 @@ final class Show {
             view.addSubview(picture)
 
             let label = NSTextField(labelWithString: folder.lastPathComponent)
-            label.font = .systemFont(ofSize: 10, weight: .medium)
-            label.textColor = NSColor(white: 1, alpha: 0.92)
+            let style = DeskStyle.current
+            label.font = style.tagFont
+            label.textColor = style.tagText
             label.alignment = .center
             label.lineBreakMode = .byTruncatingMiddle
             label.wantsLayer = true
-            label.layer?.backgroundColor = NSColor(white: 0.08, alpha: 0.78).cgColor
-            label.layer?.cornerRadius = 5
+            label.layer?.backgroundColor = style.tagFill.cgColor
+            label.layer?.cornerRadius = style.tagCorner
             label.sizeToFit()
             let width = min(label.frame.width + 10, size.width)
             label.frame = NSRect(x: (size.width - width) / 2, y: 52, width: width, height: 16)
@@ -169,13 +174,18 @@ final class Show {
         try? await Task.sleep(for: .milliseconds(Int(seconds * 1000)))
     }
 
+    /// Counts walks, so a walk that starts while another is under way takes over from it.
+    private var walkTurn = 0
+
     /// Walk in a straight line with a small hop per step.
-    private func walk(to target: NSPoint) async {
+    private func walk(to target: NSPoint, speed: CGFloat? = nil) async {
+        walkTurn += 1
+        let mine = walkTurn
         let start = spot
         let distance = hypot(target.x - start.x, target.y - start.y)
         guard distance > 1 else { return }
         stage.sprite.facesLeft = target.x < start.x
-        let duration = max(0.25, Double(distance / speed))
+        let duration = max(0.25, Double(distance / (speed ?? self.speed)))
         let hops = max(1, (distance / 48).rounded())
         let began = CACurrentMediaTime()
         while true {
@@ -188,8 +198,29 @@ final class Show {
             )
             if t >= 1 { break }
             try? await Task.sleep(for: .milliseconds(8))
+            if walkTurn != mine { return }
         }
         spot = target
+    }
+
+    // MARK: The manager's walk
+
+    /// He marches out to a point and stays there.
+    func march(to target: NSPoint) async {
+        stage.isAway = true
+        stage.box.isHidden = true
+        stage.sprite.pose = .march
+        await walk(to: clamp(target), speed: 760)
+    }
+
+    /// He walks back to his spot on the Dock.
+    func comeHome() async {
+        stage.box.isHidden = true
+        stage.sprite.pose = .walk
+        await walk(to: NSPoint(x: stage.home.midX, y: stage.home.midY))
+        stage.sprite.pose = .idle
+        stage.isAway = false
+        stage.place()
     }
 
     /// The file's picture appears on his head, right where the real icon was.

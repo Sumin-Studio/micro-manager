@@ -5,10 +5,13 @@ import Foundation
 public struct Tidy: Sendable {
     public var brain = Brain()
     public var mover = Mover()
+    /// The name of the app he lives in, for messages that send you to System Settings.
+    public var appName = "Octopus"
 
-    public init(brain: Brain = Brain(), mover: Mover = Mover()) {
+    public init(brain: Brain = Brain(), mover: Mover = Mover(), appName: String = "Octopus") {
         self.brain = brain
         self.mover = mover
+        self.appName = appName
     }
 
     public enum Decision: Equatable, Sendable {
@@ -27,7 +30,7 @@ public struct Tidy: Sendable {
         do {
             items = try DesktopList.items(in: mover.desktop)
         } catch {
-            throw Brain.Problem.failed("I'm not allowed to look at the Desktop. Allow Octopus in System Settings, Privacy & Security, Files and Folders.")
+            throw Brain.Problem.failed("I'm not allowed to look at the Desktop. Allow \(appName) in System Settings, Privacy & Security, Files and Folders.")
         }
         let plan = try await brain.plan(instruction: instruction, earlier: earlier, desktop: mover.desktop, items: items)
 
