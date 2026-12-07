@@ -1,0 +1,48 @@
+#if !APPSTORE
+import SwiftUI
+
+/// The island after ⌘⇧S: Mochi on the left (he just swallowed the capture), the image, and what
+/// to do with it.
+struct CaptureCardView: View {
+    @ObservedObject private var capture = ScreenCapture.shared
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            CardBackground(wash: nil)
+            HStack(alignment: .center, spacing: 14) {
+                thumbnail
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("capture.ready")
+                        .font(.plex(size: 14, weight: .semibold))
+                    Text(verbatim: hint)
+                        .font(.plex(size: 12))
+                        .foregroundColor(NotchTheme.muted)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    HStack(spacing: 7) {
+                        PrimaryButton(verbatim: String(localized: "capture.paste")) { capture.pasteIntoPrompt() }
+                        SecondaryButton(verbatim: String(localized: "capture.copy")) { capture.copy() }
+                        SecondaryButton(verbatim: String(localized: "capture.annotate")) { capture.annotate() }
+                        SecondaryButton(verbatim: String(localized: "capture.ask")) { capture.askClaude() }
+                    }
+                }
+            }
+            .padding(.leading, 98)
+            .padding(.trailing, 16)
+        }
+    }
+
+    @ViewBuilder private var thumbnail: some View {
+        if let image = capture.image {
+            Image(nsImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: 104, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(NotchTheme.faint, lineWidth: 1))
+        }
+    }
+
+    private var hint: String { String(localized: "capture.hint") }
+}
+#endif

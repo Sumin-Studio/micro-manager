@@ -1,0 +1,175 @@
+name: NotchBuddy
+options:
+  bundleIdPrefix: studio.sumin
+  deploymentTarget:
+    macOS: "15.0"
+  xcodeVersion: "27.0"
+  createIntermediateGroups: true
+
+configs:
+  Debug: debug
+  Release: release
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Manual
+    OTHER_SWIFT_FLAGS: "-strict-concurrency=complete"
+    # Prevent Xcode from scanning Swift source and rewriting Localizable.xcstrings.
+    SWIFT_EMIT_LOC_STRINGS: NO
+  configs:
+    Debug:
+      CODE_SIGNING_REQUIRED: NO
+      CODE_SIGNING_ALLOWED: NO
+    Release:
+      CODE_SIGNING_REQUIRED: YES
+      CODE_SIGNING_ALLOWED: YES
+      CODE_SIGN_IDENTITY: "Developer ID Application"
+      DEVELOPMENT_TEAM: 256AUJ9555
+      OTHER_CODE_SIGN_FLAGS: "--timestamp"
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+      CODE_SIGN_ENTITLEMENTS: Resources/Coucou.entitlements
+
+schemes:
+  NotchBuddy:
+    build:
+      targets:
+        NotchBuddy: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+
+targets:
+  NotchBuddy:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+        type: group
+      - path: Assets.xcassets
+        buildPhase: resources
+      - path: Resources/sounds
+        buildPhase: resources
+        type: folder
+      # Notch Pet: IBM Plex Mono (OFL) for the island chrome
+      - path: Resources/Fonts
+        buildPhase: resources
+        type: folder
+      - path: Resources/Localizable.xcstrings
+        buildPhase: resources
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleName: Notch Pet
+        CFBundleDisplayName: Notch Pet
+        CFBundleIdentifier: studio.sumin.notchpet
+        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.1.0"
+        CFBundlePackageType: APPL
+        LSUIElement: YES
+        ATSApplicationFontsPath: Fonts
+        NSHighResolutionCapable: YES
+        NSSupportsAutomaticGraphicsSwitching: YES
+        NSAppleEventsUsageDescription: "To jump to your terminal, send mail, and read the front browser's address"
+        NSMicrophoneUsageDescription: "Coucou uses the microphone when you dictate a chat message."
+        NSSpeechRecognitionUsageDescription: "Coucou turns your voice into the text of a chat message."
+        NSAccessibilityUsageDescription: "Pour lire le titre de la fenêtre active et l'attacher comme contexte."
+        # Notch Pet: accept any file via Open With / `open -a` (runs the drop sequence).
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Any file
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.item
+        # Notch Pet: notchpet://text/<action>?text=…&source=<bundle id> runs a text action (Shortcuts, scripts).
+        CFBundleURLTypes:
+          - CFBundleURLName: studio.sumin.notchpet
+            CFBundleURLSchemes: [notchpet]
+        # Notch Pet: right-click on selected text in any app → Services. Handlers in TextServicesProvider.
+        NSServices:
+          - NSMenuItem: { default: "Notch Pet: Fix spelling" }
+            NSMessage: fixSpelling
+            NSPortName: Notch Pet
+            NSSendTypes: [NSStringPboardType]
+            NSRequiredContext: { NSTextContent: ["Text"] }
+            NSTimeout: "30000"
+          - NSMenuItem: { default: "Notch Pet: Improve" }
+            NSMessage: improve
+            NSPortName: Notch Pet
+            NSSendTypes: [NSStringPboardType]
+            NSRequiredContext: { NSTextContent: ["Text"] }
+            NSTimeout: "30000"
+          - NSMenuItem: { default: "Notch Pet: Make shorter" }
+            NSMessage: shorter
+            NSPortName: Notch Pet
+            NSSendTypes: [NSStringPboardType]
+            NSRequiredContext: { NSTextContent: ["Text"] }
+            NSTimeout: "30000"
+          - NSMenuItem: { default: "Notch Pet: Make friendlier" }
+            NSMessage: friendlier
+            NSPortName: Notch Pet
+            NSSendTypes: [NSStringPboardType]
+            NSRequiredContext: { NSTextContent: ["Text"] }
+            NSTimeout: "30000"
+          - NSMenuItem: { default: "Notch Pet: Draft a reply" }
+            NSMessage: draftReply
+            NSPortName: Notch Pet
+            NSSendTypes: [NSStringPboardType]
+            NSRequiredContext: { NSTextContent: ["Text"] }
+            NSTimeout: "30000"
+          - NSMenuItem: { default: "Notch Pet: Explain this error" }
+            NSMessage: explainError
+            NSPortName: Notch Pet
+            NSSendTypes: [NSStringPboardType]
+            NSRequiredContext: { NSTextContent: ["Text"] }
+            NSTimeout: "30000"
+          - NSMenuItem: { default: "Notch Pet: Summarise" }
+            NSMessage: summarise
+            NSPortName: Notch Pet
+            NSSendTypes: [NSStringPboardType]
+            NSRequiredContext: { NSTextContent: ["Text"] }
+            NSTimeout: "30000"
+          - NSMenuItem: { default: "Notch Pet: Translate" }
+            NSMessage: translate
+            NSPortName: Notch Pet
+            NSSendTypes: [NSStringPboardType]
+            NSRequiredContext: { NSTextContent: ["Text"] }
+            NSTimeout: "30000"
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleLocalizations:
+          - en
+          - ar
+          - bn
+          - de
+          - es
+          - fr
+          - hi
+          - id
+          - pt-BR
+          - ru
+          - th
+          - tr
+          - zh-Hans
+          - zh-Hant
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: studio.sumin.notchpet
+        PRODUCT_NAME: NotchPet
+        INFOPLIST_FILE: Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MACOSX_DEPLOYMENT_TARGET: "15.0"
+        ENABLE_SANDBOX: NO
+      configs:
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Resources/Coucou.entitlements
+    postBuildScripts:
+      - name: "Write Git Hash to Info.plist"
+        script: |
+          HASH=$(git -C "${SRCROOT}/.." rev-parse --short HEAD 2>/dev/null || echo "unknown")
+          /usr/libexec/PlistBuddy -c "Set :CoucouGitHash ${HASH}" "${TARGET_BUILD_DIR}/${INFOPLIST_PATH}" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :CoucouGitHash string ${HASH}" "${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
+        showEnvVars: false
+
