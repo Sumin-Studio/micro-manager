@@ -22,6 +22,7 @@ final class DeskAvatarModel: ObservableObject {
 struct DeskAvatarView: View {
     @ObservedObject var model: DeskAvatarModel
     @ObservedObject private var registry = AvatarRegistry.shared
+    @ObservedObject private var marks = EffectBook.shared
 
     var body: some View {
         let renderer = model.box.renderer
@@ -36,6 +37,8 @@ struct DeskAvatarView: View {
                     if native == nil { renderer.draw(context: context, size: size) }
                 }
                 if let native { AvatarNativeView(view: native).allowsHitTesting(false) }
+                // The anger marks by his head while he is cross.
+                AngerMarksLayer(count: model.showing ? marks.marks.count(for: model.state) : 0)
             }
         }
         .onChange(of: registry.generation) { _, _ in

@@ -3,6 +3,10 @@ import AppKit
 
 /// Preloaded WAV players with near-zero latency.
 /// Volume default 0.12 (matches prototype: gain ×6 then vol=0.12).
+///
+/// No sound files ship with the app yet (Resources/sounds is empty), so every `play` is
+/// silent until a file of that name is there or in the custom folder. docs/SOUNDS.md
+/// lists every name and when it plays.
 @MainActor
 final class SoundEngine {
     static let shared = SoundEngine()
@@ -22,7 +26,9 @@ final class SoundEngine {
     static let soundNames = ["peek","open","close","hover","blip","slap","annoyed","dizzy","greet",
                              "work","finish","error","approval","question","approve","gulp","tick",
                              "send","love","pop","proud","wink","yawn","attach","think","search",
-                             "rate","sleep","greeting"]
+                             "rate","sleep","greeting","happy",
+                             // The manager's moments. See docs/SOUNDS.md.
+                             "suspicious","scold","march","shut","relief","session","review"]
 
     /// Your own sounds: a file named like a built-in sound (e.g. finish.wav, approval.mp3) in this
     /// folder replaces it. ~/Library/Application Support/NotchBuddy/Sounds (in the App Store build,

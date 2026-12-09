@@ -18,6 +18,9 @@ packages:
   # The manager's rules: the block list and the telling-off ladder. No window, all tested.
   Manager:
     path: ../../manager
+  # The 3D character: reads the model made in Blender and cuts it into named clips. Tested.
+  Avatar:
+    path: ../../avatar
 
 settings:
   base:
@@ -61,6 +64,8 @@ targets:
         product: OctopusKit
       - package: Manager
         product: ManagerKit
+      - package: Avatar
+        product: AvatarKit
     sources:
       - path: Sources
         type: group
@@ -74,6 +79,12 @@ targets:
         buildPhase: resources
         type: folder
       - path: Resources/Localizable.xcstrings
+        buildPhase: resources
+      # The 3D model built into the app: whatever was last exported from avatar/blender.
+      # Its tuning file goes in too once there is one (see docs/AVATAR.md).
+      - path: ../../avatar/blender/export/octopus.usdz
+        buildPhase: resources
+      - path: ../../avatar/blender/export/octopus.clips.json
         buildPhase: resources
     info:
       path: Resources/Info.plist

@@ -68,6 +68,21 @@ struct ManagerPage: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
+                HubLabel("How he tells you")
+                HubCard {
+                    HubRow(title: "Big effects",
+                           detail: "Bold words and focus lines over the screen when he catches you, then he speaks. Each one can be changed on the Studio page. With Reduce Motion on they do not flash or shake.") {
+                        HubToggle(on: Binding(get: { manager.bigEffects }, set: { manager.setBigEffects($0) }))
+                    }
+                    HubDivider()
+                    HubRow(title: "Say it out loud",
+                           detail: "He reads his lines in the Mac's own voice. Off unless you switch it on.") {
+                        HubToggle(on: Binding(get: { manager.speaks }, set: { manager.setSpeaks($0) }))
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
                 HubLabel("What is not on the block list")
                 HubCard {
                     HubRow(title: "Ask Claude",

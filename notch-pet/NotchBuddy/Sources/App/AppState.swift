@@ -502,8 +502,9 @@ final class AppState: ObservableObject {
     }
 
     func syncMode() {
-        // If no tasks and not expanded/peek, go hidden
-        if tasks.isEmpty && mode == .compact {
+        // If no tasks and not expanded/peek, go hidden. Not while the manager is cross:
+        // he is in the compact island, and the telling-off has to be seen.
+        if tasks.isEmpty && mode == .compact && managerState?.keepsOwnColour != true {
             mode = .hidden
         } else if !tasks.isEmpty && mode == .hidden && isPresent {
             mode = .compact

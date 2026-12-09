@@ -20,6 +20,10 @@ final class IslandStateMachine {
     /// When non-nil and returns true, timers and mouse-leave never auto-collapse or hide the island.
     var isHeldOpen: (() -> Bool)?
 
+    /// While this returns true the compact island does not hide itself: the manager is
+    /// cross, and he is in it. The timer starts over instead.
+    var staysPetit: (() -> Bool)?
+
     /// home → petit delay (seconds), kept in sync with the auto-close preference.
     var homeToPetitDelay: TimeInterval = 15 {
         didSet {
@@ -184,6 +188,7 @@ final class IslandStateMachine {
         petitHideWork?.cancel()
         let item = DispatchWorkItem { [weak self] in
             guard let self, self.state == .petit, !(self.isHeldOpen?() ?? false) else { return }
+            if self.staysPetit?() == true { self.schedulePetitHide(); return }
             self.transition(to: .hidden)
         }
         petitHideWork = item

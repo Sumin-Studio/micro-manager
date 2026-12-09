@@ -26,15 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if HubController.openAtLaunch && !HubController.launchedAtLogin() {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(600))
-                // The very first time, open on Permissions so everything macOS has to
-                // allow is seen once, up front, and never pops up in the middle of something.
-                let seen = "permissionsPageSeen"
-                if UserDefaults.standard.bool(forKey: seen) {
-                    HubController.shared.show()
-                } else {
-                    UserDefaults.standard.set(true, forKey: seen)
-                    HubController.shared.show(.permissions)
-                }
+                // The very first time it opens on Start here. See HubController.launchPage.
+                HubController.shared.show(HubController.launchPage())
             }
         }
     }
@@ -93,13 +86,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // PNG instead (the log says where), without showing a window or coming to the front.
         for url in urls where Self.isOurs(url) && url.host == "hub" {
             let page = HubPage(rawValue: url.lastPathComponent) ?? .chat
-            let picture = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "picture" } ?? false
+            let asked = Set(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.map(\.name) ?? [])
+            let picture = asked.contains("picture")
+            // ?picture=1&tall=6000 for a page that is longer than the usual picture.
+            let tall = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+                .first { $0.name == "tall" }?.value.flatMap(Double.init)
             Task { @MainActor in
-                if picture, ManagerHost.shared.practice || DeskPetHost.shared.practiceFolder != nil {
-                    FileHandle.standardOutput.write(Data("picture: \(HubController.shared.snapshot(page).path)\n".utf8))
+                let practice = ManagerHost.shared.practice || DeskPetHost.shared.practiceFolder != nil
+                if picture, practice {
+                    FileHandle.standardOutput.write(Data("picture: \(HubController.shared.snapshot(page, height: CGFloat(min(max(tall ?? 2200, 400), 9000))).path)\n".utf8))
+                } else if practice, url.lastPathComponent == "close" {
+                    HubController.shared.close()
+                } else if practice, asked.contains("behind") {
+                    // ?behind=1 opens the real window at the back, without coming to the front.
+                    HubController.shared.show(page, quietly: true)
                 } else {
                     HubController.shared.show(page)
                 }
+            }
+        }
+        // micromanager://studio/picture?clip=walk&at=0.3&facing=left&straight=1 draws the Studio's
+        // platform at that moment into a PNG (the log says where). Practice only, no window.
+        // &hit=1 draws him as he is on the frame a hit lands: white, and knocked aside.
+        for url in urls where Self.isOurs(url) && url.host == "studio" {
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+            Task { @MainActor in
+                guard ManagerHost.shared.practice || DeskPetHost.shared.practiceFolder != nil else { return }
+                // /tune changes the tuning and /numbers the numbers in Blender, as the page does.
+                if url.path == "/tune" { StudioPicture.tune(items); return }
+                if url.path == "/numbers" { await StudioPicture.numbers(items); return }
+                StudioPicture.take(clip: value("clip") ?? "idle", at: Double(value("at") ?? "") ?? 0,
+                                   facing: StudioFacing(rawValue: value("facing") ?? "") ?? .front,
+                                   gaze: StudioGaze(rawValue: value("eyes") ?? "") ?? .ahead,
+                                   straightOn: value("straight") != nil, struck: value("hit") != nil)
             }
         }
         // micromanager://avatar/scolding plays one state on the character in the notch.

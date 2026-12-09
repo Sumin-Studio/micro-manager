@@ -5,12 +5,13 @@ import SwiftUI
 
 /// The pages of the hub window, in sidebar order.
 enum HubPage: String, CaseIterable, Identifiable {
-    case chat, files, text, screen, desk, manager, agents, avatar, permissions, settings
+    case start, chat, files, text, screen, desk, manager, agents, avatar, studio, permissions, settings
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .start:    return "Start here"
         case .chat:     return "Chat"
         case .files:    return "Files"
         case .text:     return "Text"
@@ -19,6 +20,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .manager:  return "Manager"
         case .agents:   return "Agents"
         case .avatar:   return "Avatar"
+        case .studio:   return "Studio"
         case .permissions: return "Permissions"
         case .settings: return "Settings"
         }
@@ -27,6 +29,7 @@ enum HubPage: String, CaseIterable, Identifiable {
     /// The line under the title.
     var subtitle: String {
         switch self {
+        case .start:    return "What he does, and what each thing needs from you."
         case .chat:     return "The same conversation as the notch."
         case .files:    return "Drop a file, pick a format."
         case .text:     return "Paste, pick an action, copy the result."
@@ -35,6 +38,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .manager:  return "He keeps you on the task you said you would do."
         case .agents:   return "The office: every live session."
         case .avatar:   return "The character in the notch and on the desk."
+        case .studio:   return "His animations and his effects, one at a time, with the numbers to tune them."
         case .permissions: return "What macOS has to allow, in one place."
         case .settings: return "General, Claude, shortcuts."
         }
@@ -45,10 +49,12 @@ enum HubPage: String, CaseIterable, Identifiable {
     static func forSettings(_ section: String) -> HubPage {
         switch section {
         case "avatar": return .avatar
+        case "studio": return .studio
         case "agents": return .agents
         case "desk":   return .desk
         case "manager": return .manager
         case "permissions": return .permissions
+        case "start":  return .start
         default:       return .settings
         }
     }
@@ -128,6 +134,17 @@ final class HubController {
         set { UserDefaults.standard.set(newValue, forKey: openAtLaunchKey) }
     }
 
+    static let startSeenKey = "startPageSeen"
+
+    /// The page the window opens on when the app is opened by hand. The very first time
+    /// that is Start here, so what he needs is seen once, up front, and nothing pops up in
+    /// the middle of something. After that it is wherever you left it.
+    static func launchPage() -> HubPage? {
+        guard !UserDefaults.standard.bool(forKey: startSeenKey) else { return nil }
+        UserDefaults.standard.set(true, forKey: startSeenKey)
+        return .start
+    }
+
     /// Whether macOS opened the app at login, rather than you from the Finder, the Dock or Spotlight.
     static func launchedAtLogin() -> Bool {
         if let event = NSAppleEventManager.shared().currentAppleEvent,
@@ -139,11 +156,17 @@ final class HubController {
         return ProcessInfo.processInfo.systemUptime < 180
     }
 
-    func show(_ page: HubPage? = nil) {
+    /// `quietly` is for a practice run: the window opens behind everything else and the
+    /// app does not come to the front, so a page can be looked at without interrupting you.
+    func show(_ page: HubPage? = nil, quietly: Bool = false) {
         if let page { router.page = page }
         if let window {
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+            if quietly {
+                window.orderBack(nil)
+            } else {
+                window.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+            }
             return
         }
         let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 640),
@@ -162,9 +185,16 @@ final class HubController {
         win.setFrameAutosaveName("NotchPetHub")
         if !win.setFrameUsingName("NotchPetHub") { win.center() }
         window = win
-        win.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        if quietly {
+            win.orderBack(nil)
+        } else {
+            win.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
+
+    /// Closes the window. Practice only (micromanager://hub/close).
+    func close() { window?.close() }
 }
 
 // MARK: - A picture of a page
@@ -194,6 +224,7 @@ extension HubController {
                 view.cacheDisplay(in: view.bounds, to: picture)
                 try? picture.representation(using: .png, properties: [:])?.write(to: file)
                 window.contentView = nil
+                window.close()
             }
         }
         return file
@@ -228,6 +259,7 @@ struct HubRootView: View {
 
     @ViewBuilder private var page: some View {
         switch router.page {
+        case .start:    StartPage(router: router)
         case .chat:     ChatPage()
         case .files:    FilesPage()
         case .text:     TextPage()
@@ -236,6 +268,7 @@ struct HubRootView: View {
         case .manager:  ManagerPage(router: router)
         case .agents:   AgentsPage()
         case .avatar:   AvatarPage()
+        case .studio:   StudioPage(router: router)
         case .permissions: PermissionsPage()
         case .settings: SettingsPage(router: router)
         }

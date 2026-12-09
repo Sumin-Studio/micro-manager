@@ -1,38 +1,64 @@
 import AppKit
+import AvatarKit
+import Combine
 import SceneKit
 import SwiftUI
 
-/// The 3D renderer: a SceneKit view showing a USDZ model whose animation clips are named after
-/// the avatar states (see docs/AVATAR.md). Without a model it shows a lit sphere that still
-/// reacts to every state, so the boundary can be exercised before Simon's avatar arrives.
+/// The 3D renderer: a SceneKit view showing the model made in Blender.
 ///
-/// Model lookup order: the file picked in Settings → Avatar (`avatarModelPath`), then
-/// `NotchBuddy/Resources/avatar.usdz` in the bundle, then the fallback sphere.
+/// The model and its clips are read by AvatarKit (the `avatar/` package, tested on its own).
+/// This file only says which clip goes with which state, and adds the app's own stand-in
+/// motion (a hop, a shake, a squash) for whatever the model has no clip for. Without a
+/// model it shows a lit sphere that still reacts to every state.
+///
+/// Model lookup order: the file picked on the Avatar page (`avatarModelPath`), then the
+/// model built into the app (`octopus.usdz`, or `avatar.usdz`), then the sphere.
+/// See docs/AVATAR.md.
 @MainActor
 final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     let kind: AvatarKind = .scene
     static let modelPathKey = "avatarModelPath"
 
+    /// The numbers set by eye in the Studio: how big he is, how far he turns, how far his
+    /// eyes go. Without a model they are the plain ones, which match the placeholder.
+    private var tuning: Tuning { model?.tuning ?? Tuning() }
+    private var tuningSink: AnyCancellable?
+
     private var state: BotState = .idle
     private(set) var morph: CGFloat = 0
-    private var mouthOpen: CGFloat = 0
     private var listening = false
 
-    // Scene graph
-    private let scene = SCNScene()
-    private let root = SCNNode()            // the model or the fallback sphere, named "avatar"
-    private var eyeL: SCNNode?
-    private var eyeR: SCNNode?
+    // The scene: root takes the app's own motion, leaner leans him toward the pointer,
+    // turner faces him left and right.
+    private let stage = Stage()
+    private let root = SCNNode()
+    private let leaner = SCNNode()
+    private let turner = SCNNode()
+    private var model: AvatarModel?
+    private var built = false
     private var fallbackMaterial: SCNMaterial?
-    private var clipNodes: [SCNNode] = []   // nodes carrying animation players
-    private var currentClip: String? = nil
+    private var sphereEyes: [SCNNode] = []
     private var dizzySpinning = false
     private var morphScale: SCNVector3 { SCNVector3(1 + 0.12 * morph, 1 - 0.18 * morph, 1 + 0.12 * morph) }
-    private(set) var loadedModelURL: URL? = nil
+
+    // What was last sent to the scene, so a frame with nothing new costs nothing.
+    private var framed: (size: CGSize, overhang: CGFloat) = (.zero, -1)
+    private var looked: (yaw: Float, pitch: Float) = (9, 9)
+    private var headed: (yaw: Float, pitch: Float) = (9, 9)
+    private var leaned: (across: CGFloat, up: CGFloat) = (9, 9)
+    private var turned: CGFloat = 0
+    private var nextBlink = CACurrentMediaTime() + 3
+    /// When he was last poked, so that the thump that answers it can be told apart.
+    private var slapped = 0.0
+
+    /// How long after a clip starts its first big hit lands, for the model in use. The
+    /// manager waits this long to shut a tab, so the tab goes as his arms come down.
+    private(set) static var lands: [String: Double] = [:]
 
     private lazy var view: SCNView = {
         let v = SCNView(frame: .zero)
-        v.scene = scene
+        v.scene = stage.scene
+        v.pointOfView = stage.camera
         v.backgroundColor = .clear
         v.allowsCameraControl = false
         v.antialiasingMode = .multisampling4X
@@ -43,11 +69,6 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         return v
     }()
 
-    override init() {
-        super.init()
-        buildScene()
-    }
-
     // MARK: Scene
 
     static func modelURL() -> URL? {
@@ -55,65 +76,117 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
            FileManager.default.fileExists(atPath: path) {
             return URL(fileURLWithPath: path)
         }
-        return Bundle.main.url(forResource: "avatar", withExtension: "usdz")
+        return Bundle.main.url(forResource: "octopus", withExtension: "usdz")
+            ?? Bundle.main.url(forResource: "avatar", withExtension: "usdz")
     }
 
-    private func buildScene() {
-        scene.background.contents = NSColor.clear
-        scene.rootNode.addChildNode(root)
+    /// Where a model's tuning is kept: next to a model you picked. The built-in model's
+    /// is in Application Support, because the app itself is not to be written into.
+    static func tuningURL(for model: URL) -> URL {
+        let beside = Tuning.url(beside: model)
+        guard model.path.hasPrefix(Bundle.main.bundlePath) else { return beside }
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return base.appendingPathComponent("NotchBuddy", isDirectory: true).appendingPathComponent(beside.lastPathComponent)
+    }
+
+    /// The tuning in use for a model. A built-in model you have not tuned yet has the
+    /// numbers it was built with.
+    static func tuning(for model: URL) -> Tuning {
+        let kept = tuningURL(for: model)
+        return FileManager.default.fileExists(atPath: kept.path) ? Tuning.read(at: kept) : Tuning.read(beside: model)
+    }
+
+    /// The model is only read when somebody shows the 3D view. The small copies of him
+    /// (agent pills, the share image) draw a disc and never need it.
+    private func buildIfNeeded() {
+        guard !built else { return }
+        built = true
         root.name = "avatar"
+        stage.scene.rootNode.addChildNode(root)
+        root.addChildNode(leaner)
+        leaner.addChildNode(turner)
 
-        let camera = SCNNode()
-        camera.camera = SCNCamera()
-        camera.camera?.fieldOfView = 32
-        camera.position = SCNVector3(0, 0, 3.8)
-        scene.rootNode.addChildNode(camera)
-
-        let key = SCNNode()
-        key.light = SCNLight(); key.light?.type = .directional; key.light?.intensity = 900
-        key.eulerAngles = SCNVector3(-0.6, 0.5, 0)
-        scene.rootNode.addChildNode(key)
-        let fill = SCNNode()
-        fill.light = SCNLight(); fill.light?.type = .ambient; fill.light?.intensity = 350
-        scene.rootNode.addChildNode(fill)
-
-        if let url = Self.modelURL(), let model = try? SCNScene(url: url, options: [.checkConsistency: false]),
-           !model.rootNode.childNodes.isEmpty, model.rootNode.boundingBox.max.y - model.rootNode.boundingBox.min.y > 0 {
-            loadedModelURL = url
-            let holder = SCNNode()
-            for child in model.rootNode.childNodes { holder.addChildNode(child) }
-            // Normalise to about one unit tall, centred on the body.
-            let (minB, maxB) = holder.boundingBox
-            let h = max(0.001, CGFloat(maxB.y - minB.y))
-            let s = 1.0 / h
-            holder.scale = SCNVector3(s, s, s)
-            holder.position = SCNVector3(-CGFloat(minB.x + maxB.x) / 2 * s,
-                                         -CGFloat(minB.y + maxB.y) / 2 * s,
-                                         -CGFloat(minB.z + maxB.z) / 2 * s)
-            root.addChildNode(holder)
-            eyeL = holder.childNode(withName: "eyeL", recursively: true)
-            eyeR = holder.childNode(withName: "eyeR", recursively: true)
-            holder.enumerateHierarchy { node, _ in
-                if !node.animationKeys.isEmpty { clipNodes.append(node) }
-            }
-            // Attributes must be set before the players play: rebuild each player from its animation.
-            for node in clipNodes {
-                for k in node.animationKeys {
-                    guard let old = node.animationPlayer(forKey: k) else { continue }
-                    let anim = old.animation
-                    anim.blendInDuration = 0.25
-                    anim.blendOutDuration = 0.25
-                    anim.repeatCount = Self.oneShotClips.contains(k) ? 1 : .greatestFiniteMagnitude
-                    node.removeAnimation(forKey: k)
-                    let player = SCNAnimationPlayer(animation: anim)
-                    node.addAnimationPlayer(player, forKey: k)
-                    player.stop()
+        if let url = Self.modelURL() {
+            do {
+                let read = try AvatarModel(contentsOf: url, tuning: Self.tuning(for: url))
+                model = read
+                turner.addChildNode(read.node)
+                stage.light(read.tuning)
+                pace(read.tuning)
+                read.onMark = { [weak self] clip, kind in self?.landed(clip, kind) }
+                var lands: [String: Double] = [:]
+                for clip in read.clipNames {
+                    if let hit = read.marks(of: clip).first(where: { $0.kind == "hit" }) {
+                        lands[clip] = hit.at / read.tuning.speed(of: clip)
+                    }
                 }
+                Self.lands = lands
+                // A change in the Studio, or to the tuning file, shows at once.
+                tuningSink = AvatarRegistry.shared.tunings.sink { [weak self] new in
+                    MainActor.assumeIsolated { self?.retune(new) }
+                }
+                Self.log("\(url.lastPathComponent), \(read.coverage.found) of \(read.coverage.wanted) clips")
+            } catch {
+                // The Avatar page says why in full. Here the sphere stands in.
+                Self.log("\(url.lastPathComponent) could not be used: \(error.localizedDescription)")
             }
-            playClip(Self.clipName(for: .idle))
-        } else {
-            buildFallbackSphere()
         }
+        if model == nil { buildFallbackSphere() }
+        enter(state)
+    }
+
+    private func retune(_ new: Tuning) {
+        model?.apply(new)
+        stage.light(new)
+        pace(new)
+        // Sized, placed, looking and leaning again on the next frame.
+        framed = (.zero, -1)
+        looked = (9, 9)
+        headed = (9, 9)
+        leaned = (9, 9)
+    }
+
+    /// How often he is drawn: as smooth as the screen, or stepped like hand-drawn animation.
+    private func pace(_ tuning: Tuning) {
+        view.preferredFramesPerSecond = tuning.frames >= 4 ? Int(tuning.frames) : 60
+    }
+
+    // MARK: When something lands
+
+    /// A mark in the clip that is playing: he freezes for a moment, flashes white and
+    /// shakes, and the rest of the app is told (the manager's burst lands on it).
+    private func landed(_ clip: String, _ kind: String) {
+        let share = kind == "hit" ? 1 : kind == "tap" ? tuning.tapShare : 0
+        if share > 0, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let stop = tuning.hitStop * share
+            model?.freeze(for: stop)
+            model?.flash(tuning.hitFlash * share, for: max(stop, 1.0 / 24))
+            jolt(tuning.hitShake * share)
+        }
+        let poked = clip == "annoyed" && CACurrentMediaTime() - slapped < 2
+        Self.log("a \(kind) landed in \(clip)")
+        NotificationCenter.default.post(name: .avatarHit, object: nil,
+                                        userInfo: ["clip": clip, "kind": kind, "slap": poked])
+    }
+
+    /// A short hard shake, down first, a new place every 24th of a second, dying away.
+    /// Only moves, no blocks: SceneKit runs actions on its own thread.
+    private func jolt(_ amount: Double) {
+        guard amount > 0 else { return }
+        let far = CGFloat(amount) * 0.1
+        let places: [(CGFloat, CGFloat)] = [(0.15, -1), (-0.5, 0.7), (0.4, -0.45), (-0.25, 0.28), (0.12, -0.14), (0, 0)]
+        var steps: [SCNAction] = []
+        for (across, up) in places {
+            steps.append(.move(to: SCNVector3(across * far, up * far, 0), duration: 0.001))
+            steps.append(.wait(duration: 1.0 / 24))
+        }
+        leaner.runAction(.sequence(steps), forKey: "jolt")
+    }
+
+    /// One line in the log each time a model is read, so a practice run can tell.
+    private static func log(_ words: String) {
+        FileHandle.standardOutput.write(Data("avatar: \(words)\n".utf8))
     }
 
     private func buildFallbackSphere() {
@@ -127,7 +200,7 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         sphere.materials = [m]
         fallbackMaterial = m
         let body = SCNNode(geometry: sphere)
-        root.addChildNode(body)
+        turner.addChildNode(body)
         // Two dark eyes so the look direction reads.
         func eye(_ x: CGFloat) -> SCNNode {
             let g = SCNSphere(radius: 0.08)
@@ -137,13 +210,13 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
             n.position = SCNVector3(x, 0.12, 0.44)
             return n
         }
-        let l = eye(-0.17), r = eye(0.17)
-        body.addChildNode(l); body.addChildNode(r)
-        eyeL = l; eyeR = r
+        sphereEyes = [eye(-0.17), eye(0.17)]
+        sphereEyes.forEach(body.addChildNode)
     }
 
-    static let oneShotClips: Set<String> = ["gulp", "blink", "greet", "squash", "happy", "surprised", "annoyed", "love", "listening", "box"]
+    // MARK: Clips
 
+    /// The clip that goes with each state. docs/AVATAR.md and AvatarKit's ClipList have the same names.
     static func clipName(for s: BotState) -> String {
         switch s {
         case .idle: return "idle"
@@ -164,34 +237,12 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         }
     }
 
-    /// What plays when a model has no clip of that name. Anything not listed falls back to `idle`.
-    static let fallbackClip: [String: String] = [
-        "carry": "walk", "march": "walk", "walk": "work",
-        "suspicious": "watch",
-        "scold": "alert", "close": "alert",
-    ]
+    /// True when the model has a clip of exactly this name (not one standing in for it).
+    private func has(_ clip: String) -> Bool { model?.clipNames.contains(clip) ?? false }
 
-    private func playClip(_ name: String) {
-        guard !clipNodes.isEmpty, name != currentClip else { return }
-        var found = false
-        for node in clipNodes {
-            for k in node.animationKeys {
-                guard let p = node.animationPlayer(forKey: k) else { continue }
-                if k == name {
-                    p.play(); found = true
-                } else if k == currentClip || currentClip == nil {
-                    p.stop(withBlendOutDuration: 0.25)
-                }
-            }
-        }
-        currentClip = found ? name : currentClip
-        if !found && name != "idle" { playClip(Self.fallbackClip[name] ?? "idle") }
-    }
-
-    private func playOneShot(_ name: String) {
-        for node in clipNodes {
-            if let p = node.animationPlayer(forKey: name) { p.play() }
-        }
+    /// Plays the model's own clip once. When it has none, the app's stand-in motion plays.
+    private func once(_ clip: String, otherwise standIn: () -> Void) {
+        if model?.playOnce(clip) != true { standIn() }
     }
 
     private func tint(for s: BotState) -> CGColor {
@@ -218,8 +269,16 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     func setState(_ s: BotState, force: Bool) {
         guard force || s != state else { return }
         state = s
-        playClip(Self.clipName(for: s))
+        guard built else { return }
+        enter(s)
+    }
+
+    private func enter(_ s: BotState) {
+        let clip = Self.clipName(for: s)
+        model?.play(clip)
         applyTint()
+        // The app's own motion stands in only where the model has no clip of its own.
+        guard !has(clip) else { return }
         switch s {
         case .finished: hop(0.35)
         case .approval, .question: hop(0.2); shake()
@@ -231,35 +290,41 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         default: break
         }
     }
-    override func setMouthOpen(_ fraction: CGFloat) { mouthOpen = fraction }
+
     func animateMorph(to target: CGFloat, duration: CGFloat) {
         morph = target
         SCNTransaction.begin(); SCNTransaction.animationDuration = Double(duration) / 1000
-        // A box-ish squash: wider, shorter. A model may replace this with a "box" clip.
+        // A box-ish squash: wider, shorter. A model's "box" clip plays on top as he turns.
         root.scale = morphScale
         SCNTransaction.commit()
-        if target > 0.5 { playOneShot("box") }
+        if target > 0.5 { model?.playOnce("box") }
     }
     override func resetMorph() { animateMorph(to: 0, duration: 200) }
     func triggerEmote(_ emote: BotEmote, duration: Double, silent: Bool) {
         switch emote {
-        case .happy, .proud, .love: hop(0.25); playOneShot("happy")
-        case .surprised: squash(sx: 0.92, sy: 1.12); playOneShot("surprised")
-        case .annoyed: shake(); playOneShot("annoyed")
+        case .happy, .proud, .love: once("happy") { hop(0.25) }
+        case .surprised: once("surprised") { squash(sx: 0.92, sy: 1.12) }
+        case .annoyed: once("annoyed") { shake() }
         case .listening:
-            root.runAction(.sequence([.rotateTo(x: 0.08, y: 0, z: 0, duration: 0.2), .wait(duration: 0.6), .rotateTo(x: 0, y: 0, z: 0, duration: 0.3)]), forKey: "lean")
-            playOneShot("listening")
+            once("listening") {
+                root.runAction(.sequence([.rotateTo(x: 0.08, y: 0, z: 0, duration: 0.2), .wait(duration: 0.6), .rotateTo(x: 0, y: 0, z: 0, duration: 0.3)]), forKey: "lean")
+            }
         case .yawn, .wink: break
         }
     }
-    func gulp() {
-        squash(sx: 1.14, sy: 0.82)
-        playOneShot("gulp")
+    func gulp() { once("gulp") { squash(sx: 1.14, sy: 0.82) } }
+    /// One of the model's one-shot clips by name. "notice" is the start he gives when he
+    /// catches you: without a clip for it he jumps a little.
+    override func playClip(_ name: String) {
+        once(name) { if name == "notice" { hop(0.18); squash(sx: 0.9, sy: 1.14) } }
     }
-    override func blink() { playOneShot("blink") }
+    override func blink() { model?.playOnce("blink") }
     override func squash() { squash(sx: 1.1, sy: 0.9) }
-    override func slap() { shake() }
-    override func greet() { hop(0.4); playOneShot("greet") }
+    override func slap() {
+        slapped = CACurrentMediaTime()
+        once("annoyed") { shake() }
+    }
+    override func greet() { once("greet") { hop(0.4) } }
     override func enterListening() { listening = true; applyTint() }
     override func exitListening(hadCommand: Bool) { listening = false; applyTint(); if hadCommand { hop(0.2) } }
     override func enterVoiceCompact() { enterListening() }
@@ -297,14 +362,69 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     // MARK: Step
 
     func update(dt: Double) {
-        // Eyes follow the pointer; the whole body leans a little.
-        let yaw = CGFloat(lookX) * 0.45, pitch = -CGFloat(lookY) * 0.3
-        for e in [eyeL, eyeR].compactMap({ $0 }) {
-            e.eulerAngles = SCNVector3(pitch, yaw, 0)
+        guard built else { return }
+        frameCamera()
+
+        // On duty his eyes sweep from side to side on their own, as the placeholder's do.
+        let sweep = state == .watching
+            ? CGFloat(sin(CACurrentMediaTime() * 2 * .pi / tuning.sweepTime) * tuning.sweep) : 0
+        let lookAcross = max(-1, min(1, lookX + sweep))
+        let yaw = Float(lookAcross) * Float(tuning.lookAcross * .pi / 180)
+        let pitch = -Float(lookY) * Float(tuning.lookUp * .pi / 180)
+        if abs(yaw - looked.yaw) > 0.002 || abs(pitch - looked.pitch) > 0.002 {
+            looked = (yaw, pitch)
+            model?.look(yaw: yaw, pitch: pitch)
+            for eye in sphereEyes { eye.eulerAngles = SCNVector3(CGFloat(pitch), CGFloat(yaw), 0) }
         }
-        if clipNodes.isEmpty && !dizzySpinning && root.action(forKey: "lean") == nil {
-            root.eulerAngles = SCNVector3(pitch * 0.25, yaw * 0.5, 0)
+
+        // His head turns the same way, on top of the clip, as far as the tuning says.
+        let headYaw = Float(lookAcross) * Float(tuning.headAcross * .pi / 180)
+        let headPitch = -Float(lookY) * Float(tuning.headUp * .pi / 180)
+        if abs(headYaw - headed.yaw) > 0.002 || abs(headPitch - headed.pitch) > 0.002 {
+            headed = (headYaw, headPitch)
+            model?.turnHead(yaw: headYaw, pitch: headPitch)
         }
+
+        // And the whole of him leans that way.
+        let lean = (across: lookAcross * CGFloat(tuning.leanAcross * .pi / 180), up: -lookY * CGFloat(tuning.leanUp * .pi / 180))
+        if model != nil, abs(lean.across - leaned.across) > 0.002 || abs(lean.up - leaned.up) > 0.002 {
+            leaned = lean
+            leaner.eulerAngles = SCNVector3(lean.up, lean.across, 0)
+        }
+
+        // Walking, he faces where he is going. Otherwise he faces you.
+        let going = state == .walking || state == .carrying || state == .marching
+        let turn = CGFloat(tuning.turn * .pi / 180)
+        let target: CGFloat = going ? (lookX < 0 ? -turn : turn) : 0
+        if abs(target - turned) > 0.001 {
+            turned += (target - turned) * CGFloat(tuning.turnQuick)
+            turner.eulerAngles = SCNVector3(0, turned, 0)
+        }
+
+        // The sphere has no bones to lean with: the whole of it leans toward the pointer.
+        if model == nil && !dizzySpinning && root.action(forKey: "lean") == nil {
+            root.eulerAngles = SCNVector3(CGFloat(pitch) * 0.25, CGFloat(yaw) * 0.5, 0)
+        }
+
+        // A blink now and then. Not asleep, and not while he is staring at you.
+        let now = CACurrentMediaTime()
+        if now > nextBlink {
+            // Never quite regular: between about six tenths and one and four tenths of the time set.
+            nextBlink = now + tuning.blinkEvery * Double.random(in: 0.59...1.41)
+            if tuning.blinks && state != .sleeping && state != .watching && state != .suspicious { model?.playOnce("blink") }
+        }
+    }
+
+    /// The island's view is taller than what shows of it (room above for the hearts), so
+    /// he sits lower than its middle, where the placeholder's body is.
+    private func frameCamera() {
+        let size = view.bounds.size
+        guard size != framed.size || particleOverhang != framed.overhang else { return }
+        framed = (size, particleOverhang)
+        // Lifting him moves the camera down by that much of his own size.
+        let share = CGFloat(tuning.size)
+        stage.frame(viewSize: size, share: share,
+                    lower: particleOverhang / 2 + size.width * 0.018 - CGFloat(tuning.lift) * size.width * share)
     }
 
     /// Hosts overlay the native view and skip this; a plain canvas (the hub scene, the share
@@ -324,5 +444,8 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         ctx.fill(Path(ellipseIn: CGRect(x: -R, y: -R, width: 2 * R, height: 2 * R)),
                  with: .color(Color(cgColor: tint(for: pose.state))))
     }
-    override func makeNativeView() -> NSView? { view }
+    override func makeNativeView() -> NSView? {
+        buildIfNeeded()
+        return view
+    }
 }

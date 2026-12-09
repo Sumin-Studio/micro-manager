@@ -17,10 +17,10 @@ import Testing
         moved("/Volumes/SSD/COTH/a.png"), moved("/Volumes/SSD/COTH/b.png"),
         Mover.Entry(batch: "b", kind: .trash, from: "/d/c.mov", to: "/t/c.mov", time: Date()),
     ]
-    #expect(Tidy.line(for: report) == "お疲れ様です · 2 to COTH, 1 to the Trash")
+    #expect(Tidy.line(for: report) == "All done · 2 to COTH, 1 to the Trash")
 
     report.skipped = [Mover.Skipped(file: "x", why: "not on the Desktop")]
-    #expect(Tidy.line(for: report) == "お疲れ様です · 2 to COTH, 1 to the Trash · 1 left alone")
+    #expect(Tidy.line(for: report) == "All done · 2 to COTH, 1 to the Trash · 1 left alone")
 
     report.moved = []
     #expect(Tidy.line(for: report) == "I couldn't move anything. x: not on the Desktop.")

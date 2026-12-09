@@ -46,6 +46,10 @@ final class ManagerHost: ObservableObject {
     /// File the Desktop without being asked when it gets too full.
     @Published private(set) var tidiesUnasked = false
     @Published private(set) var tidyOver = 30
+    /// The manga-style bursts over the screen at his big moments. See Effects/.
+    @Published private(set) var bigEffects = true
+    /// He reads his lines out loud. Off until you switch it on.
+    @Published private(set) var speaks = false
     /// Practice: what is "in front" is made up, and nothing real is closed.
     @Published private(set) var practice = false
     @Published private(set) var speed: Double = 1
@@ -81,6 +85,8 @@ final class ManagerHost: ObservableObject {
     /// (set with a link) and only pretends to close things. `-managerSpeed 10` makes the
     /// whole ladder ten times faster. Both are for trying things out and for tests.
     /// A practice run starts from the settings a new user has, and saves nothing.
+    static let effectsKey = "managerEffects"
+    static let speaksKey = "managerSpeaks"
     static let practiceKey = "managerPractice"
     static let speedKey = "managerSpeed"
 
@@ -106,6 +112,15 @@ final class ManagerHost: ObservableObject {
             let over = defaults.integer(forKey: Self.tidyOverKey)
             if over > 0 { tidyOver = over }
             lastUnasked = defaults.object(forKey: Self.lastTidyKey) as? Date
+            bigEffects = defaults.object(forKey: Self.effectsKey) as? Bool ?? true
+            speaks = defaults.bool(forKey: Self.speaksKey)
+        }
+        EffectBook.shared.load(saving: !practice)
+        NotificationCenter.default.addObserver(forName: .avatarHit, object: nil, queue: .main) { [weak self] note in
+            let clip = note.userInfo?["clip"] as? String ?? ""
+            let kind = note.userInfo?["kind"] as? String ?? ""
+            let poked = note.userInfo?["slap"] as? Bool ?? false
+            MainActor.assumeIsolated { self?.landed(clip: clip, kind: kind, poked: poked) }
         }
 
         manager = Manager(blockList: BlockList(blockList), ladder: Ladder().faster(by: speed))
@@ -175,17 +190,25 @@ final class ManagerHost: ObservableObject {
         self.seen = seen
         closesIn = verdict.closesIn
         refresh()
-        if mood != was { out("manager: \(mood)") }
+        if mood != was {
+            out("manager: \(mood)")
+            if mood == .suspicious { sound("suspicious"); effect(.suspicious) }
+        }
 
         for event in verdict.events { handle(event) }
 
         if verdict.mood == .countdown, let offence = verdict.offence, let left = verdict.closesIn, left != lastCount {
             lastCount = left
+            sound("tick")
+            if left <= 3 { effect(.count, saying: "\(left)") }
             let line = Lines.countdown(offence, seconds: left)
-            say(line, buttons: answers())
+            // Out loud, the whole line the first time and then only the number: a second
+            // is too short for the sentence.
+            say(line, buttons: answers(), aloud: counted ? "\(left)" : nil)
+            counted = true
             DeskPetHost.shared.strike(.scold, saying: line)
         }
-        if verdict.mood != .countdown { lastCount = nil }
+        if verdict.mood != .countdown { lastCount = nil; counted = false }
     }
 
     private func handle(_ event: Event) {
@@ -202,17 +225,25 @@ final class ManagerHost: ObservableObject {
             case .judged:     line = Lines.scoldJudged(offence, task: task)
             case .scrolling:  line = Lines.scoldScrolling(offence, minutes: max(1, manager.scrolledMinutes), task: task)
             }
-            say(line, buttons: answers(for: offence))
+            sound("scold")
+            // He starts, the effect has the screen for a moment, then he speaks.
+            NotificationCenter.default.post(name: .avatarClip, object: "notice")
+            say(line, buttons: answers(for: offence), after: effect(.scold))
         case .march(let offence):
-            say(Lines.marching(offence), buttons: answers())
+            sound("march")
+            say(Lines.marching(offence), buttons: answers(), after: effect(.march))
             visiting = true
             let target = marchTarget(for: offence)
             Task { _ = await DeskPetHost.shared.visit(at: target, saying: nil) }
         case .close(let offence):
+            // The bang, its sound and the tab going all wait for his arms to come down.
             Task { await close(offence) }
         case .backOnTask:
             // After only a side-eye there is nothing to say.
-            if spoke { say(Lines.backOnTask(), for: 2.5) }
+            if spoke {
+                sound("relief")
+                say(Lines.backOnTask(), for: 2.5, after: effect(.relief))
+            }
             spoke = false
             sendHome()
         case .nag(let offence, let minutes):
@@ -222,8 +253,9 @@ final class ManagerHost: ObservableObject {
         case .wonder(let question):
             Task { await ask(question) }
         case .sessionOver(let report):
+            sound("review")
             record(report)
-            say(Lines.sessionOver(report), for: 10)
+            say(Lines.sessionOver(report), for: 10, after: effect(.review))
             sendHome()
             retime()
             checkDesktopLater()
@@ -247,7 +279,12 @@ final class ManagerHost: ObservableObject {
         case .marching, .countdown: look = .marching
         case .closing:              look = .closing
         }
-        if AppState.shared.managerState != look { AppState.shared.managerState = look }
+        if AppState.shared.managerState != look {
+            AppState.shared.managerState = look
+            // A closed notch with no agent in it is the bare notch, with him out of sight.
+            // So each new look opens it up enough to show him.
+            if look != nil { NotificationCenter.default.post(name: .managerReveal, object: nil) }
+        }
     }
 
     /// What you can say back. One of his own guesses can also be blocked for good.
@@ -264,10 +301,116 @@ final class ManagerHost: ObservableObject {
         return buttons
     }
 
-    private func say(_ line: String, buttons: [BubbleButton] = [], for seconds: TimeInterval? = nil) {
+    /// One of his sounds, by name. Silent until there is a file for it: see docs/SOUNDS.md.
+    private func sound(_ name: String) {
+        out("manager sound: \(name)")
+        SoundEngine.shared.play(name)
+    }
+
+    // MARK: When something lands
+
+    private var slamWaiting: CheckedContinuation<Void, Never>?
+    private var lastThump = Date.distantPast
+
+    /// Waits for his arms to come down, and no longer than `seconds`.
+    private func slam(atMost seconds: TimeInterval) async {
+        await withCheckedContinuation { waiting in
+            slamWaiting = waiting
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+                MainActor.assumeIsolated { self?.slammed() }
+            }
+        }
+    }
+
+    private func slammed() {
+        slamWaiting?.resume()
+        slamWaiting = nil
+    }
+
+    /// Something landed in a clip the 3D model is playing (see SceneAvatar). The notch
+    /// and the desk copy of him both say so: the first one counts.
+    private func landed(clip: String, kind: String, poked: Bool) {
+        guard kind == "hit" else { return }
+        if clip == "close" { slammed() }
+        // Poked, he thumps the desk back at you: a small burst of its own.
+        if poked, bigEffects, Date().timeIntervalSince(lastThump) > 0.6 {
+            lastThump = Date()
+            effect(.thump)
+        }
+    }
+
+    /// The moment's effect over the screen. Returns how long he waits before he speaks.
+    @discardableResult
+    private func effect(_ moment: Moment, saying: String? = nil) -> TimeInterval {
+        guard bigEffects else { return 0 }
+        out("manager effect: \(moment.rawValue)")
+        // A practice run is sped up, and so is the wait.
+        return EffectOverlay.shared.show(moment, saying: saying) / speed
+    }
+
+    private var sayTurn = 0
+    /// The countdown has already said its whole line out loud once.
+    private var counted = false
+
+    /// `after` is how long an effect has the screen to itself before he speaks.
+    /// `aloud` is what the voice says when that is not the whole line.
+    private func say(_ line: String, buttons: [BubbleButton] = [], for seconds: TimeInterval? = nil,
+                     after wait: TimeInterval = 0, aloud: String? = nil) {
+        sayTurn += 1
+        guard wait > 0 else {
+            speak(line, buttons: buttons, for: seconds, aloud: aloud)
+            return
+        }
+        let mine = sayTurn
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            MainActor.assumeIsolated {
+                // Something newer was said, or he was hushed, while the effect played.
+                guard let self, self.sayTurn == mine else { return }
+                self.speak(line, buttons: buttons, for: seconds, aloud: aloud)
+            }
+        }
+    }
+
+    private func speak(_ line: String, buttons: [BubbleButton], for seconds: TimeInterval?, aloud: String? = nil) {
         lastLine = line
         out("manager says: \(line)")
         bubble.show(line, buttons: buttons, for: seconds)
+        guard speaks, AppState.shared.soundEnabled else { return }
+        // A practice run stays quiet: the log says what he would have said out loud.
+        if practice { out("manager voice: \(aloud ?? line)") } else { Voice.shared.say(aloud ?? line) }
+    }
+
+    /// Takes his words away, said or about to be said.
+    private func hush() {
+        sayTurn += 1
+        bubble.hide()
+        Voice.shared.hush()
+    }
+
+    func setBigEffects(_ on: Bool) {
+        bigEffects = on
+        keep(on, for: Self.effectsKey)
+        if !on { EffectOverlay.shared.hide() }
+    }
+
+    func setSpeaks(_ on: Bool) {
+        speaks = on
+        keep(on, for: Self.speaksKey)
+        if !on { Voice.shared.hush() }
+    }
+
+    /// Shows one effect, from the Studio page. It is shown even with the effects switched off.
+    func tryEffect(_ moment: Moment) {
+        out("manager effect: \(moment.rawValue)")
+        // The shut dims the screen first, as it does for real, then lands.
+        guard moment == .shut, EffectBook.shared[moment].hits else {
+            EffectOverlay.shared.show(moment)
+            return
+        }
+        EffectOverlay.shared.windUp(moment, atMost: 1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
+            MainActor.assumeIsolated { _ = EffectOverlay.shared.show(moment) }
+        }
     }
 
     private func record(_ report: Report) {
@@ -340,15 +483,26 @@ final class ManagerHost: ObservableObject {
     private func close(_ offence: Offence) async {
         closingNow = true
         defer { closingNow = false }
-        // The slam comes first, so it is seen. The tab goes at the end of it.
+        // The slam comes first, so it is seen. While his arms go up the screen round him
+        // dims. The bang and the tab going land together, as his arms come down: on the
+        // hit mark in the model's "close" clip, or after 0.7 s with a model that has none.
         DeskPetHost.shared.strike(.close, saying: nil)
-        try? await Task.sleep(for: .milliseconds(700))
+        let lands = AvatarRegistry.shared.kind == .scene ? SceneAvatar.lands["close"] : nil
+        let longest = lands.map { $0 + 0.5 } ?? 0.7
+        if bigEffects { EffectOverlay.shared.windUp(.shut, atMost: longest + 0.3) }
+        let began = Date()
+        await slam(atMost: longest)
+        out(String(format: "manager: his arms came down after %.2f s (%@)", Date().timeIntervalSince(began),
+                   lands.map { String(format: "the clip marks it at %.2f s", $0) } ?? "no mark, so a fixed wait"))
         // You answered him during the slam, or ended the session: nothing is closed.
         guard manager.mood == .closing else {
+            EffectOverlay.shared.hide()
             refresh()
             sendHome()
             return
         }
+        sound("shut")
+        effect(.shut)
 
         // true: closed. false: could not. nil: you had already left, so there was nothing to close.
         let done: Bool?
@@ -436,11 +590,13 @@ final class ManagerHost: ObservableObject {
         refresh()
         retime()
         out("manager: session started")
+        sound("session")
+        let wait = effect(.session)
         Task {
             var line = Lines.started(task: task, minutes: minutes)
             // Better said now than found out when he fails to notice anything.
             if let browser = await openBrowserHeCannotRead() { line += " " + Lines.cannotSeeTabs(in: browser.name) }
-            say(line, for: 6)
+            say(line, for: 6, after: wait)
         }
     }
 
@@ -455,8 +611,9 @@ final class ManagerHost: ObservableObject {
 
     func endSession() {
         if let report = manager.end(now: Date()) {
+            sound("review")
             record(report)
-            say(Lines.sessionOver(report), for: 8)
+            say(Lines.sessionOver(report), for: 8, after: effect(.review))
         }
         sendHome()
         refresh()
@@ -617,7 +774,7 @@ final class ManagerHost: ObservableObject {
         guard counting else { return }
         tidyTurn += 1
         counting = false
-        bubble.hide()
+        hush()
     }
 
     private func rested() {
@@ -639,7 +796,7 @@ final class ManagerHost: ObservableObject {
         if DeskPetHost.shared.tidyUnasked(Self.tidyInstruction) {
             say(Lines.tidyStarted, for: 6)
         } else {
-            bubble.hide()
+            hush()
         }
     }
 
@@ -693,6 +850,31 @@ final class ManagerHost: ObservableObject {
         case "/report":
             out("manager: report card \(card.grade), \(card.sessions) sessions, \(card.minutes) minutes, \(card.offTaskMinutes) off task. \(card.review)")
             out("manager: block list \(blockList.joined(separator: " ")); always fine \(alwaysFine.joined(separator: " "))")
+        case "/effect":
+            // /effect?name=scold shows it, for real. With &at=0.4 that moment of it is drawn into
+            // a picture and nothing shows: &where=desk draws it as if he were out on the desk.
+            // &say=3 puts in the countdown's number. &try=puff:0.1,colour:FF00AA draws the
+            // picture with those values put in, by the names the file has, and saves nothing.
+            guard let moment = Moment(rawValue: value("name") ?? "") else {
+                out("manager: effects are \(Moment.allCases.map(\.rawValue).joined(separator: " "))")
+                break
+            }
+            if let at = Double(value("at") ?? "") {
+                let file = EffectOverlay.shared.picture(moment, at: at, saying: value("say"), onDesk: value("where") == "desk",
+                                                        trying: value("try"), scale: Double(value("scale") ?? ""))
+                out("picture: \(file?.path ?? "could not be drawn")")
+            } else {
+                effect(moment, saying: value("say"))
+            }
+        case "/marks":
+            // /marks?at=0.5 draws the anger marks into a picture, this long after he got
+            // cross. &try=size:0.6,colour:AA3344 draws it with those values, and saves nothing.
+            let file = EffectOverlay.shared.marksPicture(at: Double(value("at") ?? "") ?? 0.5, trying: value("try"))
+            out("picture: \(file?.path ?? "could not be drawn")")
+        case "/effects":
+            setBigEffects(value("on") == "yes")
+        case "/voice":
+            setSpeaks(value("on") == "yes")
         case "/tidy":
             if let over = Int(value("over") ?? "") { tidyOver = over }
             checkDesktop(force: true)

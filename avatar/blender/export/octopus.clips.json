@@ -1,0 +1,136 @@
+{
+  "blender": "5.1.1",
+  "clips": {
+    "alert": {
+      "end": 25,
+      "start": 1
+    },
+    "annoyed": {
+      "end": 45,
+      "marks": {
+        "hit": [
+          34
+        ]
+      },
+      "start": 28
+    },
+    "blink": {
+      "end": 54,
+      "start": 48
+    },
+    "box": {
+      "end": 79,
+      "start": 57
+    },
+    "carry": {
+      "end": 112,
+      "start": 82
+    },
+    "celebrate": {
+      "end": 139,
+      "start": 115
+    },
+    "close": {
+      "end": 166,
+      "marks": {
+        "hit": [
+          155
+        ]
+      },
+      "start": 142
+    },
+    "dizzy": {
+      "end": 217,
+      "start": 169
+    },
+    "error": {
+      "end": 244,
+      "start": 220
+    },
+    "greet": {
+      "end": 269,
+      "start": 247
+    },
+    "gulp": {
+      "end": 288,
+      "start": 272
+    },
+    "happy": {
+      "end": 309,
+      "start": 291
+    },
+    "idle": {
+      "end": 360,
+      "start": 312
+    },
+    "listening": {
+      "end": 381,
+      "start": 363
+    },
+    "march": {
+      "end": 408,
+      "marks": {
+        "tap": [
+          394,
+          406
+        ]
+      },
+      "start": 384
+    },
+    "notice": {
+      "end": 430,
+      "marks": {
+        "hit": [
+          423
+        ]
+      },
+      "start": 411
+    },
+    "scold": {
+      "end": 457,
+      "marks": {
+        "tap": [
+          438,
+          444,
+          450,
+          456
+        ]
+      },
+      "start": 433
+    },
+    "sleep": {
+      "end": 520,
+      "start": 460
+    },
+    "surprised": {
+      "end": 538,
+      "start": 523
+    },
+    "suspicious": {
+      "end": 589,
+      "start": 541
+    },
+    "think": {
+      "end": 640,
+      "start": 592
+    },
+    "walk": {
+      "end": 667,
+      "start": 643
+    },
+    "watch": {
+      "end": 718,
+      "start": 670
+    },
+    "work": {
+      "end": 745,
+      "start": 721
+    }
+  },
+  "exported": "2026-12-08T14:39:50+13:00",
+  "first": 0,
+  "fps": 24.0,
+  "last": 745,
+  "source": "octopus.blend",
+  "version": 1
+}

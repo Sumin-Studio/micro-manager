@@ -1,4 +1,6 @@
 import AppKit
+import AvatarKit
+import Combine
 import SwiftUI
 
 // MARK: - Notch Pet avatar boundary
@@ -85,6 +87,8 @@ protocol AvatarRenderer: AnyObject {
     func gulp()
     func slap()
     func greet()
+    /// One of the 3D model's one-shot clips, by its name in docs/AVATAR.md.
+    func playClip(_ name: String)
     func interruptGreet()
     func doRoll(duration: CGFloat, turns: CGFloat)
     func enterListening()
@@ -139,6 +143,7 @@ class AvatarRendererBase {
     func squash() {}
     func slap() {}
     func greet() {}
+    func playClip(_ name: String) {}
     func interruptGreet() {}
     func doRoll(duration: CGFloat, turns: CGFloat) {}
     func enterListening() {}
@@ -166,14 +171,36 @@ final class AvatarRegistry: ObservableObject {
             UserDefaults.standard.set(kind.rawValue, forKey: Self.defaultsKey)
             stillCache = nil
             generation += 1
+            watch?.caughtUp()
         }
     }
     /// Bumped on every change so hosts rebuild their renderer.
     @Published private(set) var generation: Int = 0
 
+    private var watch: ModelWatch?
+
+    /// New numbers for the 3D model (see AvatarKit's Tuning). Every 3D copy of him takes
+    /// them up at once, without reading the model again.
+    let tunings = PassthroughSubject<Tuning, Never>()
+
+    /// The Studio changed a number, or the tuning file was written by hand.
+    func tuned(_ tuning: Tuning) {
+        tunings.send(tuning)
+        watch?.caughtUp()
+    }
+
     private init() {
         let raw = UserDefaults.standard.string(forKey: Self.defaultsKey) ?? ""
         kind = AvatarKind(rawValue: raw) ?? .placeholder
+        watch = ModelWatch { [weak self] in self?.reload() }
+    }
+
+    /// Every renderer is built again, so a model that has changed on disk is read again.
+    /// Nothing is saved.
+    func reload() {
+        stillCache = nil
+        generation += 1
+        watch?.caughtUp()
     }
 
     var supportsOutfits: Bool { kind == .legacyMochi }

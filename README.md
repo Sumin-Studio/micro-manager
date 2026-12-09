@@ -4,7 +4,7 @@ A Mac pet that lives in the notch and on the desk. One native Swift app, one cha
 
 He also manages you. Start a focus session and he watches the app and the tab in front, tells you off when you drift to a blocked site, and in the end closes the tab. If you let him, he asks Claude about the things his block list does not cover, and he grades your day. See [PLAN.md](PLAN.md).
 
-Everything you see is a placeholder. The character is a capsule drawn in code until the 3D squid is ready, and the UI is stand-in styling until the design is done.
+Everything you see is a placeholder. The character is a stand-in until the 3D octopus is ready, and the UI is stand-in styling until the design is done.
 
 ## What works today
 
@@ -26,6 +26,7 @@ Everything you see is a placeholder. The character is a capsule drawn in code un
 
 - On the Manager page in the hub, say what you are working on and for how long. He watches until the time is up.
 - Stay on a blocked site and he gets cross in steps: a side-eye in the notch at 10 seconds, a telling-off at 30, he walks onto the window at 60, counts down from 10 at 75, and closes the tab at 85. Go back to work and he stops.
+- At each step a manga-style burst comes out of him, wherever he is: bold Japanese words, focus lines, a flash. "えっ！？" as he catches you, "バンッ！" as he shuts the tab. The shut is drawn as a hit, the way anime and fighting games draw one: the screen round him dims as his arms go up, he freezes and flashes white on the frame they land, a few stark impact frames, then the bang with a spark, rings and a shake. Then he speaks, in a bubble under the notch. Both can be changed or switched off: "Big effects" on the Manager page, and each effect on the Studio page. He can also read his lines out loud ("Say it out loud", off to start with). See [notch-pet/docs/EFFECTS.md](notch-pet/docs/EFFECTS.md).
 - "5 more minutes" works twice a session. "This is work" lets that site through until the session ends.
 - He closes only the tab in front, and only if it is still on the blocked site. A blocked app is hidden, never quit. Anything he closed can be reopened from the Manager page.
 - "Stay on duty" makes him notice blocked sites outside a session too. There he only says something, every 5 minutes.
@@ -36,7 +37,12 @@ Everything you see is a placeholder. The character is a capsule drawn in code un
 - **Tidy without being asked** (Desk page, off to start with). When the Desktop has 15, 30 or 50 loose files he says so, counts down from 10 with "Leave it" and "Do it now", and then tidies. Never during a focus session, and once in 6 hours at most.
 - What he sees stays in memory on this Mac. Two things leave it, and only these: the question to Claude, if you switched that on, and a short note of each session for the report card (the task, the counts, and the name of the one site or app that cost the most time), kept for 14 days in `Application Support/NotchBuddy/manager-days.json`.
 
-**The hub window** (menu bar, Open Micro Manager) has a page for each of these, plus Desk, Manager, Avatar, Permissions and Settings.
+**The character**
+
+- He is going to be a 3D octopus, made in Blender. Until that model is ready there are two stand-ins: one drawn in code, and a rough 3D octopus with the full rig and every animation, made by a script.
+- The way in from Blender is built and tried. Run `avatar/blender/export_avatar.py` in Blender, pick the `.usdz` it writes on the Avatar page once, and from then on every new export shows up by itself in the notch and on the desk. The Avatar page lists which of his 24 animations the model has and what plays for the rest. `notch-pet/docs/AVATAR.md` has the rules for the model and an order to work in.
+
+**The hub window** (menu bar, Open Micro Manager) has a page for each of these, plus Desk, Manager, Avatar, Studio, Permissions and Settings. Studio is the workbench: the 3D model on a small platform, one animation at a time, with play, pause and frame steps, and a slider for everything that is set by eye: each animation's own numbers (how long, how far, how fast), how fast it plays, his size, how his head and body follow the pointer, the light on him, what he does when something lands, and every part of each effect. It is also where a model that was not made on the octopus's rig is told which bones are its eyes and head and which of its clips is which. Its first page, Start here, groups what macOS has to allow by what he does, and opens by itself the first time.
 
 ## Layout
 
@@ -47,7 +53,10 @@ Everything you see is a placeholder. The character is a capsule drawn in code un
 | `notch-pet/NotchBuddy/Sources/App/Manager/` | Where the manager plugs into the app: what is in front, the browser tabs, the bubble, and the host that ties them to the rules. |
 | `manager/` | A Swift package the app links. `ManagerKit` is the manager's rules: block list, ladder, session, answers, the report card and his lines, with tests. No window. |
 | `octopus/01-desk-cleaner/` | A Swift package the app links. `OctopusKit` is the planner and the file mover, with tests. `DeskPet` is the desk stage, the text box and the carrying. `Octopus` runs the desk pet on its own. |
-| `notch-pet/docs/AVATAR.md` | How a character plugs in, and what a 3D model has to contain. |
+| `avatar/` | A Swift package the app links. `AvatarKit` reads the 3D model exported from Blender and cuts it into named clips, with tests. `avatar-check` looks at a model without the app. `avatar/blender/` has the export script and a test model. |
+| `notch-pet/docs/AVATAR.md` | How a character plugs in, every state and animation, and how to make and export the 3D octopus. |
+| `notch-pet/docs/EFFECTS.md` | The manga-style bursts at the manager's big moments: what plays when, and how to change them. |
+| `notch-pet/docs/SOUNDS.md` | Every sound the app asks for and when. There are no sound files yet. |
 | `PLAN.md` | What is done and what comes next. |
 | `CLAUDE.md` | Rules for coding agents working here. |
 
@@ -74,6 +83,19 @@ Tests for the manager's rules:
 ```bash
 cd manager
 swift test
+```
+
+Tests for reading the 3D model:
+
+```bash
+cd avatar
+swift test
+```
+
+To look at a model exported from Blender without the app (it prints which animations it has, and draws four moments of each into `clips.png`):
+
+```bash
+cd avatar && swift run avatar-check /path/to/avatar.usdz /folder/for/pictures
 ```
 
 ## Shortcuts
@@ -124,14 +146,16 @@ Then drive him with links, which only work in this mode:
 | `micromanager://manager/block?entry=example.com` | Adds to the block list. Also `unblock` |
 | `micromanager://manager/claude?on=yes` | "Ask Claude" on or off |
 | `micromanager://manager/report` | Writes today's report card, the block list and the always-fine list to the log |
+| `micromanager://manager/marks?at=1.3` | Draws his anger marks into a picture, that long after he got cross. Nothing shows on screen |
 | `micromanager://manager/tidy?over=3` | Checks the practice folder now, and offers to tidy it if it has 3 or more loose files |
 
 The Manager page shows a warning card while this is on. Practice starts from a fresh user's settings every time, whatever you have saved. To practise "Ask Claude" without your login, start the app with `MICROMANAGER_CLAUDE` set to a script that prints an answer.
 
 ## Good to know
 
-- **Claude login.** The desk pet, the chat and the manager's "Ask Claude" use the `claude` command with your own login. If he says "Not logged in", run `claude` in a terminal and type `/login`. The "claude: logged in" line in the hub only checks that a login was saved once, so it can be wrong.
-- **Permissions.** Nothing is asked when the app starts. The Permissions page lists everything macOS has to allow, with a button for each. The manager needs a browser allowed there before he can tell one site from another in it.
+- **Claude login.** The desk pet, the chat and the manager's "Ask Claude" use the `claude` command with your own login. If he says "Not logged in", run `claude` in a terminal and type `/login`. The "claude: login found" line in the hub only means a login is kept on this Mac. Claude can still say it is not logged in.
+- **Permissions.** Nothing is asked when the app starts. Start here groups what macOS has to allow by what he does, and the Permissions page lists the same things in one go, with a button for each. The manager needs a browser allowed there before he can tell one site from another in it.
+- **No sound yet.** The app asks for a sound at many moments but ships no sound files. `notch-pet/docs/SOUNDS.md` says where to drop one to try it.
 - **Not signed yet.** Builds from this repo are not signed, so macOS forgets what you allowed every time the app is rebuilt.
 - **Links.** `micromanager://desk` calls the desk pet. `micromanager://hub/permissions` opens the hub on a page (any page name works). `micromanager://avatar/scolding` plays one state on the character in the notch for a few seconds.
 - **A different `claude`.** Start the app with `MICROMANAGER_CLAUDE` set to the full path of another `claude` to use that one.

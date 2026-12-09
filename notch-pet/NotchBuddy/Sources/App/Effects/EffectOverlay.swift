@@ -1,0 +1,177 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class EffectPlay: ObservableObject {
+    @Published var effect: Effect?
+    @Published var saying: String?
+    var started = Date()
+    /// Set while he winds up for a hit: the screen round him dims until it lands.
+    var winding: Date?
+    var calm = false
+    /// The middle of him in the panel, and how far round him to leave clear.
+    var focus = CGPoint.zero
+    var body: CGFloat = 30
+}
+
+private struct EffectStage: View {
+    @ObservedObject var play: EffectPlay
+
+    var body: some View {
+        TimelineView(.animation(paused: play.effect == nil)) { line in
+            Canvas { context, size in
+                guard let effect = play.effect else { return }
+                if let from = play.winding {
+                    EffectArt.wind(effect, time: line.date.timeIntervalSince(from), scale: EffectBook.shared.scale,
+                                   around: play.focus, body: play.body, context: context, size: size)
+                } else {
+                    EffectArt.draw(effect, time: line.date.timeIntervalSince(play.started), saying: play.saying,
+                                   calm: play.calm, scale: EffectBook.shared.scale,
+                                   around: play.focus, body: play.body, context: context, size: size)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Shows an effect for a moment, bursting out of him wherever he is: in the notch, or out
+/// on the desk. The panel is the size of the screen and see-through, and the burst thins
+/// away to nothing, so it has no edge. Clicks go straight through it, it never takes the
+/// keyboard and never brings this app to the front.
+@MainActor
+final class EffectOverlay {
+    static let shared = EffectOverlay()
+    private init() {}
+
+    private let play = EffectPlay()
+    private var panel: NSPanel?
+    private var turn = 0
+
+    /// Plays the moment's effect. Returns how long he should wait before he speaks:
+    /// nothing when the effect is switched off.
+    @discardableResult
+    func show(_ moment: Moment, saying: String? = nil) -> TimeInterval {
+        let effect = EffectBook.shared[moment]
+        guard effect.on, let panel = placed() else { return 0 }
+        play.winding = nil
+        play.started = Date()
+        play.saying = saying
+        play.effect = effect
+        panel.orderFrontRegardless()
+        hide(after: effect.seconds + 0.05)
+        return effect.talk
+    }
+
+    /// He is winding up for the moment's hit: the screen round him dims until `show` lands
+    /// it. If nothing lands within `atMost` seconds it goes away again by itself.
+    func windUp(_ moment: Moment, atMost seconds: TimeInterval) {
+        let effect = EffectBook.shared[moment]
+        guard effect.on, effect.hits, effect.dark > 0,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let panel = placed() else { return }
+        play.winding = Date()
+        play.saying = nil
+        play.effect = effect
+        panel.orderFrontRegardless()
+        hide(after: seconds)
+    }
+
+    /// Puts the panel over the screen he is on and says where he is in it. Nil with no screen.
+    private func placed() -> NSPanel? {
+        guard let main = NSScreen.screens.first else { return nil }
+        // Out on the desk, it comes from where he stands. Otherwise from the notch.
+        var screen = main
+        let notch = max(main.safeAreaInsets.top, 30)
+        var middle = NSPoint(x: main.frame.midX, y: main.frame.maxY - notch / 2)
+        var body = notch * 0.9
+        if let desk = DeskPetHost.shared.whereHeIs {
+            middle = NSPoint(x: desk.midX, y: desk.midY)
+            body = max(desk.width, desk.height) * 0.45
+            screen = NSScreen.screens.first { $0.frame.contains(middle) } ?? main
+        }
+        let panel = self.panel ?? make()
+        panel.setFrame(screen.frame, display: false)
+        play.focus = CGPoint(x: middle.x - screen.frame.minX, y: screen.frame.maxY - middle.y)
+        play.body = body
+        play.calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        return panel
+    }
+
+    private func hide(after seconds: TimeInterval) {
+        turn += 1
+        let mine = turn
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.turn == mine else { return }
+                self.hide()
+            }
+        }
+    }
+
+    func hide() {
+        turn += 1
+        play.winding = nil
+        play.effect = nil
+        panel?.orderOut(nil)
+    }
+
+    private func make() -> NSPanel {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        // Over the island, under what he says (see ManagerBubble).
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 4)
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: EffectStage(play: play))
+        self.panel = panel
+        return panel
+    }
+
+    /// One moment of an effect drawn into a PNG in the temporary folder, over a grey that
+    /// stands in for a desktop, with a dot where he is. Nothing shows on screen.
+    /// `trying` puts values in by name for this one picture, as `Effect.with` reads them,
+    /// and `scale` is how big the effects are next to him, for this one picture.
+    /// The picture is a 1280 by 800 screen with him about as big as he is on one.
+    @discardableResult
+    func picture(_ moment: Moment, at time: Double, saying: String? = nil, onDesk: Bool = false, trying: String? = nil,
+                 scale: Double? = nil) -> URL? {
+        var effect = EffectBook.shared[moment]
+        if let trying { effect = effect.with(trying) }
+        let still = EffectStill(effect: effect, time: time, saying: saying,
+                                avatar: onDesk ? EffectStill.desk : EffectStill.notch,
+                                scale: scale ?? EffectBook.shared.scale,
+                                marks: EffectBook.shared.marks, cross: EffectBook.shared.marks.count(for: moment))
+            .frame(width: 1280, height: 800)
+            .background(Color(white: 0.42))
+        let renderer = ImageRenderer(content: still)
+        renderer.scale = 1
+        guard let image = renderer.cgImage else { return nil }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("micromanager-effect-\(moment.rawValue).png")
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: file)
+        return file
+    }
+
+    /// The anger marks drawn into a PNG in the temporary folder, close in on three
+    /// stand-ins for him: over a grey that stands in for a desktop, and over the black of
+    /// the notch. `time` is how long he has been cross. `trying` puts values in by name
+    /// for this one picture, as `AngerMarks.with` reads them. Nothing shows on screen.
+    @discardableResult
+    func marksPicture(at time: Double, trying: String? = nil) -> URL? {
+        var marks = EffectBook.shared.marks
+        if let trying { marks = marks.with(trying) }
+        let still = VStack(spacing: 0) {
+            StudioMarksPicture(marks: marks, time: time).frame(width: 720, height: 300).background(Color(white: 0.42))
+            StudioMarksPicture(marks: marks, time: time).frame(width: 720, height: 300).background(Color.black)
+        }
+        let renderer = ImageRenderer(content: still)
+        renderer.scale = 1
+        guard let image = renderer.cgImage else { return nil }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("micromanager-marks.png")
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: file)
+        return file
+    }
+}

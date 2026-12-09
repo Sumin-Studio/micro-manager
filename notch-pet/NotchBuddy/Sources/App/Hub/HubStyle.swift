@@ -320,7 +320,8 @@ enum HubClaudeStatus: Equatable {
         switch self {
         case .notFound: return "not found"
         case .found:    return "not logged in"
-        case .loggedIn: return "logged in"
+        // What is checked is that a login is kept on this Mac, not that Claude still takes it.
+        case .loggedIn: return "login found"
         }
     }
 

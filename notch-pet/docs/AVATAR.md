@@ -11,7 +11,7 @@ Three renderers exist:
 | Kind (`avatarKind`) | File | What it is |
 |---|---|---|
 | `placeholder` (default) | `PlaceholderAvatar.swift` | The stand-in: an amber capsule with a dark visor and two eyes, drawn in code, expressive through springs. |
-| `scene` | `SceneAvatar.swift` | The slot for Simon's 3D avatar: SceneKit, a USDZ model with animation clips named after the states below. |
+| `scene` | `SceneAvatar.swift` | The slot for the 3D octopus: SceneKit, showing the model exported from Blender. Reading the model and cutting it into clips is the `avatar/` package (AvatarKit), which has its own tests. Until a model is picked, a lit sphere stands in. |
 | `legacyMochi` | `LegacyMochiAvatar.swift` | Upstream Coucou's Mochi, wrapped. Reference only: Mochi is © Louis Raillé and is not shipped as a default. |
 
 Switch at runtime from Settings → Avatar, or:
@@ -55,8 +55,9 @@ Picking up adds `squash()` and putting down adds `blink()`.
 
 ### The manager
 
-Nothing sets these yet. The manager that will is step 3 of `PLAN.md`. Until then, play one from
-the hub (Avatar, click a state) or with a link: `open micromanager://avatar/scolding`.
+Set by the manager during a focus session (`Sources/App/Manager/`). To see one without a
+session, play it from the hub (Avatar, click a state) or with a link:
+`open micromanager://avatar/scolding`.
 
 | State | Meant for | Placeholder shows | 3D clip name |
 |---|---|---|---|
@@ -90,15 +91,35 @@ Everything the 3D character has to be able to play. Loops run for as long as the
 | `scold` | yes | `scolding` | `alert` |
 | `march` | yes | `marching` | `walk` |
 | `close` | yes | `closing` | `alert` |
-| `gulp`, `blink`, `greet` | no | the gestures below | skipped |
-| `happy`, `surprised`, `annoyed`, `listening` | no | the emotes below. `happy` also plays for `proud` and `love` | skipped |
-| `box` | no | swallowing a file | the body squashes instead |
+| `gulp` | no | a file is dropped on him | the app squashes him |
+| `blink` | no | every few seconds, and when asked | he does not blink |
+| `greet` | no | the app starts | the app hops him |
+| `happy` | no | the `happy`, `proud` and `love` emotes | the app hops him |
+| `surprised` | no | the `surprised` emote | the app stretches him |
+| `annoyed` | no | the `annoyed` emote, and a slap | the app shakes him |
+| `listening` | no | he starts listening | the app leans him forward |
+| `box` | no | turning into the box that swallows a file | nothing extra plays |
+| `notice` | no | the manager catches you, just before he speaks | the app gives him a small jump |
 
-`squash()`, the hops and the shakes are done in code by scaling and moving the whole model, so
-they need no clip.
+The same list is `ClipList` in `avatar/Sources/AvatarKit/ClipList.swift`. The Avatar page in
+the hub shows, for the model in use, which of these it has and what plays for the rest.
 
-Still open, for step 5 of `PLAN.md`: `walk`, `carry` and `march` have to face left and right.
-The placeholder only moves its eyes. Whether the model turns or is mirrored is not decided.
+**The app's own motion stands in, and then gets out of the way.** A hop, a shake or a squash
+of the whole model is what the app does for a state or a gesture the model has no clip for.
+As soon as the model has a clip of exactly that name, the app's motion for it stops and only
+the clip plays. So `celebrate` in the model replaces the hop, it is not added to it. Two
+things the app always does itself: the squash when he is poked, and the wider, flatter shape
+he holds while he is the box (the `box` clip plays once on top of that, as he turns into it).
+
+**Facing left and right.** In `walk`, `carry` and `march` the app turns the whole model about
+50 degrees toward where he is going, and back to face you when he stops. How far is "Turn
+to walk" on the Studio page. So animate those
+three facing the front, like every other clip. He is never mirrored.
+
+**His eyes.** The app turns the two eye bones toward the pointer all the time. A clip that
+keys an eye bone's rotation takes the eyes over for as long as it plays, so leave the eye
+bones' rotation unkeyed unless that is what you want. In `watch` the app sweeps his eyes
+from side to side itself.
 
 ## Emotes (layered on top of the state, time-limited)
 
@@ -140,15 +161,417 @@ launch greeting (`GreetingCanvasView`). `AvatarPose` carries position, radius, m
 eye shape, look, scale, tilt and hop. For the 3D renderer the host overlays a native view
 (`makeNativeView()`) and the still is skipped.
 
-## Delivering the 3D avatar
+The 3D model itself shows in two places only: the notch and the desk. Everywhere small (the
+agent pills, the state tiles on the Avatar page, the share image) the 3D renderer draws a
+disc in the state's colour, so the model is never read for those.
 
-Export a **USDZ** (SceneKit reads USDZ, DAE and OBJ natively; glTF needs Reality Converter
-first). Requirements:
+## Making the 3D octopus
 
-- One root node named `avatar`, facing −Z, about 1 unit tall, origin at the centre of the body.
-- The clips in "The animation list" above, with exactly those names.
-- Eyes as separate nodes named `eyeL` and `eyeR` so the renderer can turn them toward the pointer.
-- A morph target or clip called `box` for the file-swallowing shape (0 → 1 with the island's morph).
-- Drop the file in `NotchBuddy/Resources/avatar.usdz`; Settings → Avatar → 3D model picks it up.
+Everything here was run end to end: Blender 5.1, then the export script, then the app.
+First on a throwaway test model (`avatar/blender/blob.blend`), then on the octopus's own
+rig. What has not been tried is listed at the end.
 
-A missing clip falls back as the animation list says; missing eye nodes mean no eye tracking.
+### The rig that is already there
+
+`avatar/blender/octopus.blend` holds the octopus's rig, a stand-in body and a first pass of
+all 24 animations. A script makes it, `avatar/blender/make_octopus.py`, so it can be made
+again from nothing. The rig and the animations are the point. The body is there to be
+thrown away: the animations are on the bones, not on the mesh, so your own mesh on the
+same rig moves the same way.
+
+The rig is called `Octopus` and the stand-in mesh `OctopusStandIn`. There are 69 bones:
+
+| Bone | What it is |
+|---|---|
+| `root` | everything. Move it up for a hop. It does not bend the mesh |
+| `body` | the lower mantle, where the arms join |
+| `head` | the upper mantle |
+| `eyeL`, `eyeR` | each pivots in the middle of its eyeball |
+| `arm1_1.L` to `arm1_8.L` | his front left arm, from the body out to the tip |
+| `arm2_`, `arm3_`, `arm4_` | the next arms round to the back. `.R` is his right side |
+
+- **Eight arms, eight bones each.** Arm 1 is the front pair and arm 4 the back pair. How
+  many bones an arm has is one number, `SHAPE["arm_joints"]` in `make_octopus.py`. Change it
+  and make the file from nothing: the rig, the stand-in's skin and every pose follow it.
+  Eight was run through the export and the app. Other counts were not.
+- **The stand-in's arms** are one smooth skin each, with eight suckers on the underside,
+  so a bend can be judged. They are still there to be thrown away.
+- **He faces the front view**, stands on the floor (Z = 0), is one unit tall, and his left
+  is +X.
+- **Every bone turns in XYZ Euler.** On an arm bone, X lifts it, Z swings it round and Y
+  twists it. A pose that is the same on both sides has the same X and the opposite Y and
+  Z, so Blender's X-mirror works.
+- **Keys on bones only.** No shape keys, no IK, no constraints and no drivers, so there is
+  nothing to bake. A blink is the eye bones scaling, and a smear is an arm's first bone
+  scaled long and thin for one frame.
+- **24 frames a second**, and every action has Fake User ticked.
+- In the exported file the dots in bone names become underscores (`arm1_1_L`). The app
+  does not mind.
+
+**Changing an animation, two ways:**
+
+- **By hand.** Open `octopus.blend`, pick the action, move its keys, export.
+- **By its numbers.** Near the top of `make_octopus.py` is one table, `CLIPS`, with the
+  numbers that shape each clip: how long, how far, how fast. Change a number, then make
+  that clip again:
+
+  ```bash
+  /Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/octopus.blend -P avatar/blender/make_octopus.py -- --actions walk
+  ```
+
+  That replaces only `walk`, leaves the mesh alone and saves the file. Blender keeps the
+  file as it was as `octopus.blend1`. With no name after `--actions`, every clip is made
+  again.
+
+**An action changed by hand is lost if it is made again from its numbers.** So name only
+the clips you want back from the numbers, and once you animate by hand, stay by hand for
+that clip.
+
+**How the hits are animated.** Six clips are timed the way hand-drawn animation and
+fighting games time a hit: `close`, `scold`, `march`, `notice`, `annoyed` and `surprised`.
+
+| Part | What he does | Its numbers in `CLIPS` |
+|---|---|---|
+| Wind-up | crouches, then the arms go up fast and are held, still drawing back | `dip`, `crouch`, `wind`, `hang`, `draw`, `pull`, `back`, `rise` |
+| Strike | the arms come down in a frame or two | `strike` |
+| Smear | on the frame between, the arm is drawn out long and thin | `smear` (1 is none) |
+| Hit | he squashes, lunges, and the other arms jump | `knock`, `flinch`, `jolt` |
+| Spring back | he goes past his pose and comes back to it | `recoil`, `rebound`, `over` |
+| Hold | he stays on it before he lets go | `stay`, `stick`, `press` |
+| Follow-through | the arm tips come late, swing past and settle | `trail` (frames late), `past` (how far past) |
+
+`walk`, `celebrate` and `greet` have `trail` and `past` too. The calm loops have neither.
+In `close` the slam is on the 14th frame of 25: crouch, arms up by the 8th, held to the
+12th, the smear on the 13th. Around a hit there is a key on every frame.
+
+To make the whole file from nothing:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_octopus.py -- /path/to/octopus.blend
+```
+
+It will not write over a file that has a mesh of your own in it. It says so and stops.
+
+### Putting your own model on the rig
+
+1. Open `octopus.blend` and delete `OctopusStandIn`.
+2. Bring in your mesh: standing on the floor, facing the front view, about one unit tall,
+   with scale and rotation applied (Ctrl+A). Keep the two eyes as their own objects for
+   now.
+3. If the joints do not sit inside your mesh, select `Octopus`, go into Edit Mode and move
+   them until they do, with X-mirror on. Put `eyeL` and `eyeR` in the middle of the
+   eyeballs. Do not rename, add or delete bones.
+4. In the Bone properties, untick Deform on `eyeL` and `eyeR`, so the face is not given to
+   them. Select the body, then shift-select `Octopus`, and Ctrl+P, With Automatic Weights.
+   Tick Deform back on.
+5. Give each eye one vertex group, named `eyeL` or `eyeR`, with all of its vertices in it
+   at weight 1. Then select both eyes, the body last, and Ctrl+J.
+6. If you moved joints in step 3, make the animations again with `--actions` (above). The
+   poses are measured off the rig, so they follow it. Look for arms that now dip under the
+   floor and lift them with the numbers in `CLIPS`.
+7. Export.
+
+**This was run once, by script, not by hand.** The test mesh was simple shapes joined
+together (4,980 points), nothing like a sculpted model. Automatic weights gave every point
+a weight, all 24 clips played on the new mesh, the arms bent and the eyes blinked and
+turned. With the joints moved first (arms a quarter longer, a taller head) and the clips
+made again, all 24 still played, and six loops (`idle`, `sleep`, `error`, `dizzy`, `march`,
+`close`) then dipped a little under the floor, by 1 to 3 hundredths of his height.
+
+**What is rough in this first pass of the animations:**
+
+- **A `blink` over a loop that holds the eyes narrowed, shut or wide** (`sleep`,
+  `suspicious`, `watch`) pops for a frame at each end.
+- **A clip that plays once starts from rest**, so his arms pop if it plays over a loop
+  that holds them up.
+- **Hop heights and the `watch` numbers are in his own height**, and the arm that goes to
+  his chin in `think` was worked out for this rig. A very different shape needs those
+  looked at.
+- **He has mostly been looked at from the front.** `walk`, `carry` and `march` were not
+  looked at closely from the side.
+- **`march` dips a hundredth of his height under the floor** on the frames its arms land.
+- **In `notice` the tips of his front arms sit just under his eyes** while he is in the air.
+- **`scold` jabs four times a second**, and each jab is a light hit: a short freeze, a
+  faint flash and a shake. If that reads as a flicker, turn "A light one" down on the
+  Studio page.
+
+### The model
+
+- **He faces Blender's front view.** Press 1 on the number pad: you should be looking at his
+  face. Up is Z. His left arm is on +X.
+- **Any size.** The app scales him so the longer of his width and height fills the space the
+  placeholder's body fills, and centres him. Size and centre are taken from the model as it
+  stands at rest, so a clip can move him outside that.
+- **One armature.** Bones can have any names, with two exceptions.
+- **Two eye bones called `eyeL` and `eyeR`**, each with its pivot in the middle of the
+  eyeball, and the eyeball (and anything on it, like a glint) weighted to that bone. These
+  are what follows the pointer. Without them he works, but his eyes do not follow. `eye.L`
+  and `Eye_L` are found too.
+- **Shape keys work**, and so does an object parented to a bone (a hat).
+
+### The animations
+
+- **One action per clip, named exactly as in the animation list.** `walk`, not `Walk` or
+  `walk_cycle`. A name the app does not know is still exported, and the Avatar page points
+  it out so a spelling slip is easy to see.
+- **Start a name with `_` to leave an action out** of the export (`_scratch`, `_wip_walk`).
+- **Tick Fake User (the shield) on every action**, or Blender drops the ones not in use when
+  you save.
+- **A loop's last frame is the same pose as its first.** A clip runs from the action's first
+  key to its last. Any frame rate works: it is written into the clip list.
+- **Key only what moves.** A bone a clip does not key sits at its rest pose in that clip. So
+  the rest pose should be a good neutral stand.
+- **The clips that play once sit on top of the loop** that is running. They do not fade in
+  or out (a blink is too short for that), so each should start and end with its bones at
+  rest, and should move things the loops leave alone where it can.
+- **One loop takes 0.2 seconds to give way to the next.** That is "Fade" on the Studio page.
+- **A clip plays at the speed it was animated**, unless the Studio page says otherwise for
+  that clip. So timing can be tried in the app before going back to Blender to fix it.
+
+### Exporting, every time
+
+1. In Blender: Scripting tab, Open `avatar/blender/export_avatar.py`, Run Script. It writes
+   `export/<name>.usdz` and `export/<name>.clips.json` next to the .blend, named after the
+   .blend: `octopus.blend` gives `export/octopus.usdz`. Nothing in the .blend is changed.
+2. The first time only: in the hub, Avatar, choose 3D model, then Choose USDZ and pick
+   that `.usdz`. Keep the two files together: the `.clips.json` is how the app tells one
+   clip from the next.
+3. After that, just run the script again. The app reads the files again by itself within a
+   few seconds, in the notch, on the desk and on the Studio page. The Avatar page shows
+   where the model came from, when, and its clip list.
+
+To look at a model without the app, from the repo:
+
+```bash
+cd avatar && swift run avatar-check /path/to/export/avatar.usdz /folder/for/pictures
+```
+
+It prints the same list the Avatar page shows and draws four moments of every clip into
+`clips.png`.
+
+**The model built into the app** is whatever is in `avatar/blender/export/octopus.usdz`
+and `octopus.clips.json` when the app is built: `project.yml` copies those two in. With no
+file picked on the Avatar page, that is the model the 3D avatar shows. So exporting
+`avatar/blender/octopus.blend` and building the app is all it takes to put a new octopus in
+for good. While working, pick the exported file on the Avatar page instead: then each
+export shows within seconds, with no build.
+
+### The Studio: tuning without going back to Blender
+
+Hub, Studio. The model stands on a small platform, one clip at a time. Everything he can
+be tuned by is on this one page, from top to bottom:
+
+- **On the platform.** Play, pause, drag through a clip, or step a frame at a time. The
+  line under the slider says the time and the frame, to carry back to Blender, and where
+  anything lands in the clip. Turn him as he turns to walk, send his eyes somewhere, look
+  from above or straight on as the notch shows him. Drag in the picture to walk round him.
+- **Animations.** Any of the 24 clips. A greyed one is not in the model: the line under
+  the list says what plays in its place. A clip that plays once can be shown over any
+  loop. Speed of this clip is how fast that one clip plays, from a tenth to four times.
+- **What shapes this animation.** The clip's own numbers, as sliders (below).
+- **Everywhere he shows.** His size, how far he is lifted, how far he turns to walk, how
+  far his eyes go, and how long one loop takes to give way to the next.
+- **When something lands.** The hit-stop, the shake and the white flash on a hit, and how
+  many times a second he is drawn (see "Hits" below).
+- **How he moves by himself.** Blinking, how far his head and the whole of him follow the
+  pointer, the sweep of his eyes on duty, and how quickly he turns to walk.
+- **The light on him.** The main light, the soft light, and where the main one stands.
+- **His rig.** For a model that was not made on the octopus's rig (below).
+- **His effects.** See [EFFECTS.md](EFFECTS.md).
+
+Every change is saved at once and shows on him in the notch and on the desk at once. A
+change to the rig reads the model again, which takes a few seconds.
+
+**Where the numbers are kept:** in `<name>.tuning.json` next to the model, so
+`octopus.usdz` has `octopus.tuning.json`. It can be edited by hand, and the app picks that
+up too. A number left out of the file has its plain value, and one outside its range is
+held inside it. The model built into the app cannot be written next to, so its tuning is
+in `~/Library/Application Support/NotchBuddy/octopus.tuning.json`. To build tuned numbers
+into the app, tune with the file in `avatar/blender/export/` picked on the Avatar page,
+then add `octopus.tuning.json` to `project.yml` next to the other two.
+
+Every number there is, with its plain value:
+
+```json
+{
+  "blinkEvery": 4.25,
+  "blinks": true,
+  "fade": 0.2,
+  "frames": 0,
+  "headAcross": 0,
+  "headUp": 0,
+  "hitFlash": 0.85,
+  "hitShake": 0.55,
+  "hitStop": 0.1,
+  "leanAcross": 0,
+  "leanUp": 0,
+  "lift": 0,
+  "light": 900,
+  "lightAcross": 28.65,
+  "lightDown": 34.38,
+  "lookAcross": 26,
+  "lookUp": 17,
+  "rig": { "faces": 0, "uses": {} },
+  "size": 0.6,
+  "softLight": 350,
+  "speeds": { "walk": 1.3 },
+  "sweep": 0.5,
+  "sweepTime": 7,
+  "tapShare": 0.3,
+  "turn": 52,
+  "turnQuick": 0.2,
+  "version": 1
+}
+```
+
+A speed set here is for trying a timing out. Once it is right, the cleaner fix is the
+clip's own length in Blender, with the speed back at 1.
+
+#### What shapes this animation: the clip's own numbers
+
+The octopus's clips are made from a table of numbers in `make_octopus.py` (`CLIPS`): how
+long, how far, how fast. The Studio shows the picked clip's numbers as sliders, each with
+its range, a box to type in, and what it is for.
+
+- **Read the numbers** asks Blender for them. It takes about a second.
+- Move a slider, then **Make (clip) again**. The app writes the numbers, has Blender make
+  that one clip again and export, and reads the model again. About two seconds.
+- **Back to the script's numbers** puts a clip back as it came.
+
+The numbers that differ from the script are kept next to the .blend, in a file named after
+it: `octopus.blend` has `octopus.numbers.json`. It holds only what was changed, and can be
+edited by hand:
+
+```json
+{ "walk": { "step": 30.0, "seconds": 1.2 }, "blink": { "at": [1, 5, 9] } }
+```
+
+Three things to know:
+
+- **It needs the .blend.** The app finds it from the model picked on the Avatar page:
+  `…/export/octopus.usdz` means `…/octopus.blend`, `…/make_octopus.py` and
+  `…/export_avatar.py`. The model built into the app has none, and the page says to pick
+  `avatar/blender/export/octopus.usdz`.
+- **It runs Blender only when a button is pressed**, never by itself. Blender is looked
+  for at `/Applications/Blender.app`; another place can be given with
+  `defaults write studio.sumin.micromanager blenderPath /path/to/Blender`.
+- **Making a clip again throws away what was done to that clip by hand in Blender.** The
+  page says so by the button. Blender keeps the file as it was as `octopus.blend1`.
+
+To see every number without the app:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_octopus.py -- --numbers /tmp/numbers.json avatar/blender/octopus.blend
+```
+
+#### His rig: a model that was not made on the octopus's rig
+
+The app goes by names: bones called `eyeL`, `eyeR` and `head`, and clips called as in the
+animation list. A model from somewhere else can be told apart here, with no code and no
+renaming in Blender:
+
+- **Left eye, Right eye, Head.** Pick the bone from the model's own list.
+- **Faces.** Turn a model that looks the wrong way: a quarter turn either way, or half.
+- **Animations.** For each of the app's 24 clips, pick which of the model's own clips to
+  play. A clip handed over this way no longer shows as a name the app does not know.
+
+These are kept in the same tuning file, under `rig`:
+
+```json
+"rig": { "eyeL": "Eye_L", "eyeR": "Eye_R", "head": "Head", "faces": 180,
+         "uses": { "scold": "Angry_Loop", "idle": "Breathe" } }
+```
+
+### Hits: where something lands
+
+A clip can mark the frames where something lands: his arms on the tab, a stomp, a jab. The
+app uses the marks three ways: he freezes for a few frames, flashes white and shakes (the
+hit-stop of a fighting game), the manager's bang lands on that exact frame, and the tab
+closes with it.
+
+**In Blender,** a mark is a pose marker on the action:
+
+- `hit` is a big one: the slam in `close`, the landing in `notice`, the thump in `annoyed`.
+- `tap` is a light one: each stomp in `march`, each jab in `scold`. It gets a share of
+  what a hit gets.
+
+The octopus's clips get theirs from the script (`pose.land("hit")` in the clip's
+function), so making a clip again puts its marks back on the right frames.
+
+To add one by hand: in the Dope Sheet, switch to the Action Editor, pick the action and
+tick Marker, Show Pose Markers. Put the playhead on the frame, Marker, Add Marker (M),
+then Marker, Rename Marker (F2), and call it `hit` or `tap`. Without Show Pose Markers
+the marker goes on the scene, not on the action, and is not exported. **These menu steps
+were not tried on screen in Blender 5.1.** The markers themselves were made by script,
+and those were exported and read by the app. `Hit.001` counts as a hit: the kind is the
+name up to the first dot, in small letters.
+
+The export writes them into the clip list, on the same timeline as the clip itself, and
+says which it found (`EXPORT Marks: close hit 155; ...`):
+
+```json
+"close": { "start": 142, "end": 166, "marks": { "hit": [155] } }
+```
+
+A clip with no marks is fine: nothing freezes, and the manager's bang comes after a fixed
+0.7 s. A mark outside its clip is pointed out on the Avatar page and not used.
+
+**In the Studio,** "When something lands":
+
+| | |
+|---|---|
+| Freezes for | how long he stops dead on a hit. 100 ms is about two and a half frames |
+| Shakes | how hard he shakes |
+| Flashes white | how white he turns for that moment |
+| A light one | the share of all three that a `tap` gets |
+| Shows here | whether the platform shows it too as the clip plays |
+| Drawn at | how many times a second he is drawn: smooth, 24, 12 (on twos) or 8 (on threes) |
+
+Drawn at 12 he moves "on twos", the way hand-drawn animation does: each pose is held for
+two frames, so a snap reads harder. It is for all of him, calm clips too, and it starts
+at smooth.
+
+With Reduce Motion switched on he does not freeze, flash or shake.
+
+### A good order to work in
+
+Each step shows in the app as soon as it is exported, so nothing has to wait for the end.
+
+With the rig and a first pass of every clip already there, the order is:
+
+1. **Your model alone, no bones.** Export it and look: he shows, holding still. Check him
+   at the size he really is, about 30 points tall in the closed notch.
+2. **Your model on the rig** (see "Putting your own model on the rig" above). Every clip
+   plays on him at once, and his eyes follow the pointer.
+3. **`idle`**, because every other loop falls back to it and it is what he does most.
+4. **The manager's five** (`watch`, `suspicious`, `scold`, `march`, `close`) and `notice`,
+   where his character shows most.
+5. **`walk` and `carry`**, then the rest of the loops.
+6. **`blink`, then the other clips that play once.**
+
+For each one: look at it on the Studio page, try a speed there, then change it in Blender,
+by hand or by its numbers in `make_octopus.py`.
+
+What each one should feel like is in the state tables above: "Placeholder shows" is the
+brief the stand-in was built to, and the 3D clip can go as far past it as you like.
+
+### Why two files
+
+A USD file holds one animation for a skeleton, not a list of named ones. So the export lays
+every action end to end on one timeline, and the clip list says where each one starts and
+ends. The app cuts them apart again. Two more things the script does that plain File,
+Export does not: it turns the model so that up is Y (SceneKit does not do that itself),
+and it writes a key on every frame (Blender leaves frames out, and SceneKit then starts
+each bone at a different moment).
+
+### Not tried yet
+
+- **Image textures.** The blob has plain colours only, and those come through.
+- **Animating a shape key through Blender's own windows.** In the blob the script puts the
+  shape key in the same action as the bones (the action gets a second slot for it). Doing
+  that by hand in the Shape Key Editor should be the same thing, but nobody has done it.
+- **A heavy model.** The blob is 150 KB and the stand-in octopus 2.3 MB. The app keeps two
+  copies of the model going, one in the notch and one on the desk, and a third while the
+  Studio page is open.
+- **More than one armature, or constraints and drivers** that are not baked into keys.
+- **Any Blender but 5.1.** The script uses slotted actions, which came in with 4.4, so it will not run on anything older.

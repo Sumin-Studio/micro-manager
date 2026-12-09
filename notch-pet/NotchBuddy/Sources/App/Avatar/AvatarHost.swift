@@ -49,6 +49,7 @@ struct AvatarHost: View {
     var external: AvatarRenderer? = nil
 
     @ObservedObject private var registry = AvatarRegistry.shared
+    @ObservedObject private var marks = EffectBook.shared
     @StateObject private var box = AvatarBox()
 
     private var r: AvatarRenderer { external ?? box.renderer }
@@ -68,6 +69,11 @@ struct AvatarHost: View {
                     if native == nil { renderer.draw(context: context, size: size) }
                 }
                 if let native { AvatarNativeView(view: native).allowsHitTesting(false) }
+                // The anger marks by his head while he is cross. Not on a copy of him
+                // that somebody else drives (the companion, the drag ghost).
+                if external == nil {
+                    AngerMarksLayer(count: pausedNow ? 0 : marks.marks.count(for: state.effectiveState), drop: particleOverhang / 2)
+                }
             }
         }
         .onChange(of: registry.generation) { _, _ in
@@ -100,6 +106,9 @@ struct AvatarHost: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .botGreet)) { _ in r.greet() }
+        .onReceive(NotificationCenter.default.publisher(for: .avatarClip)) { notif in
+            if let name = notif.object as? String { r.playClip(name) }
+        }
         .onAppear {
             r.setState(state.effectiveState, force: true)
             r.setOutfit(outfitToShow(), animated: false)

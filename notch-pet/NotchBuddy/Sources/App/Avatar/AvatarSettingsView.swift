@@ -1,4 +1,5 @@
 import AppKit
+import AvatarKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -7,6 +8,7 @@ import UniformTypeIdentifiers
 struct AvatarSettingsView: View {
     @ObservedObject private var registry = AvatarRegistry.shared
     @State private var modelPath: String = UserDefaults.standard.string(forKey: SceneAvatar.modelPathKey) ?? ""
+    @State private var report: ModelReport?
 
     /// Every state he has, grouped by who sets it. docs/AVATAR.md lists the same ones.
     private let stateGroups: [(title: String, states: [BotState], mini: Bool)] = [
@@ -45,13 +47,16 @@ struct AvatarSettingsView: View {
                                 Button("Clear") { setModel(nil) }
                             }
                         }
-                        Text("Clips named idle, sleep, work, think, alert, error, celebrate, dizzy, walk, carry, watch, suspicious, scold, march, close, plus gulp, blink, greet, happy, surprised, annoyed, listening, box. Eye nodes eyeL and eyeR. See docs/AVATAR.md.")
+                        Text("Export from Blender with avatar/blender/export_avatar.py. It writes the model and its clip list side by side: pick the .usdz. He reads it again by himself when you export again. See docs/AVATAR.md.")
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                        if let report { ModelReportView(report: report) }
                     }
                     .padding(6)
                 }
+                .onAppear { report = ModelReport.read() }
+                .onChange(of: registry.generation) { _, _ in report = ModelReport.read() }
             }
 
             GroupBox("States") {
@@ -76,7 +81,10 @@ struct AvatarSettingsView: View {
                             }
                         }
                     }
-                    Text("Click a state to play it in the notch for a few seconds.")
+                    Text(registry.kind == .scene
+                         ? "Click a state to play it in the notch for a few seconds. The 3D model only shows there and on the desk: here each state is a disc in its colour."
+                         : "Click a state to play it in the notch for a few seconds.")
+                        .fixedSize(horizontal: false, vertical: true)
                         .font(.system(size: 11)).foregroundColor(.secondary)
                         .padding(.bottom, 4)
                     HStack(spacing: 8) {
@@ -120,6 +128,72 @@ struct AvatarSettingsView: View {
     }
 }
 
+/// Which of the clips he can be asked for are in the model, and what plays for the rest.
+struct ModelReportView: View {
+    let report: ModelReport
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(headline).font(.system(size: 12, weight: .semibold))
+                    if let from = report.from {
+                        Text("From \(from)").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
+                }
+                Spacer()
+                Button("Read again") { AvatarRegistry.shared.reload() }
+                    .controlSize(.small)
+            }
+            ForEach(report.notes, id: \.self) { note in
+                Text(note)
+                    .font(.system(size: 11))
+                    .foregroundColor(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let coverage = report.coverage {
+                if !coverage.unknown.isEmpty {
+                    Text("In the model but never asked for: \(coverage.unknown.joined(separator: ", ")). Check the spelling against the list below.")
+                        .font(.system(size: 11))
+                        .foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
+                    ForEach(coverage.rows) { row in
+                        GridRow {
+                            Text(row.name).font(.system(size: 11, design: .monospaced))
+                            Text(row.loops ? "loop" : "once").font(.system(size: 11)).foregroundColor(.secondary)
+                            Text(words(for: row))
+                                .font(.system(size: 11))
+                                .foregroundColor(row.status == .found ? .primary : .secondary)
+                            Text(row.playsFor).font(.system(size: 11)).foregroundColor(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var headline: String {
+        if let problem = report.problem { return "\(report.file) could not be used, so the sphere is showing. \(problem)" }
+        guard let coverage = report.coverage else { return report.file }
+        return "\(report.file): \(coverage.found) of \(coverage.wanted) clips"
+    }
+
+    private func words(for row: Coverage.Row) -> String {
+        switch row.status {
+        case .found: return "In the model"
+        case .standIn(let other): return "Plays \(other) for now"
+        case .missing:
+            // The app hops, shakes or squashes him itself for everything but these two.
+            if row.name == "idle" { return "He holds still" }
+            if row.name == "blink" { return "He does not blink" }
+            return "The app's own motion"
+        }
+    }
+}
+
 /// One avatar frozen in a state, animating, for the preview strip.
 struct AvatarStatePreview: View {
     let state: BotState
@@ -134,16 +208,15 @@ struct AvatarStatePreview: View {
 
     var body: some View {
         let r = box.renderer
-        let native = r.makeNativeView()
+        // Always the flat drawing, never a 3D view: fifteen live copies of the model would
+        // cost far more than they tell. For the 3D model a tile is a disc in the state's
+        // colour, and a click plays the state on the real one in the notch.
         TimelineView(.animation) { timeline in
             let frame = timeline.date
-            ZStack {
-                Canvas { context, size in
-                    _ = frame
-                    MochiFrameClock.advance(r)
-                    if native == nil { r.draw(context: context, size: size) }
-                }
-                if let native { AvatarNativeView(view: native).allowsHitTesting(false) }
+            Canvas { context, size in
+                _ = frame
+                MochiFrameClock.advance(r)
+                r.draw(context: context, size: size)
             }
         }
         .onChange(of: registry.generation) { _, _ in box.sync() }

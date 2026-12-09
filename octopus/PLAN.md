@@ -12,7 +12,7 @@ Code lives in `01-desk-cleaner/`. One milestone = one branch.
 4. **Send.** Let go of the shortcut if you held it, or press Return.
 5. **Think.** Your words and a list of what is on the Desktop go to Claude. Claude sends back a plan: which file goes where.
 6. **Do it.** He walks to each file, picks it up, carries it to its folder and drops it in. One at a time, slow on purpose. It is meant to be cute, not efficient.
-7. **Done.** He comes back, bows, and the box says what he did ("お疲れ様です · 9 to COTH, 3 to the Trash"). A few seconds later he leaves.
+7. **Done.** He comes back, bows, and the box says what he did ("All done · 9 to COTH, 3 to the Trash"). A few seconds later he leaves.
 8. **Undo.** Say or pick "put it back" and everything returns to where it was.
 
 ## How Claude is linked

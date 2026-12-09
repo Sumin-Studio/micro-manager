@@ -1,20 +1,20 @@
 # Plan: Micro Manager
 
-A desk pet and a notch pet in one Mac app, with one character, who also manages you. Written 7 Dec 2026.
+A desk pet and a notch pet in one Mac app, with one character, who also manages you. Written 7 Dec 2026, last updated 8 Dec 2026.
 
-Two parts are the user's and can run alongside everything else: the UI design (step 6) and the 3D squid (step 5).
+Two parts are the user's and can run alongside everything else: the UI design (step 6) and the 3D octopus (step 5). The user is modelling him. The rig and a first pass of every animation are now made by a script, on a rough stand-in octopus, so that the user's model can go onto a rig that already works and the tuning can start from something. See "Step 5: the octopus rig, the Studio and the effects".
 
 ## Steps
 
 | # | Step | Status |
 | --- | --- | --- |
 | 1 | **One app.** Both apps merged into one, built on the notch-pet code, with one character, one shortcut list and one permissions screen. | Done, see below |
-| 2 | **One placeholder, every state.** The same placeholder in the notch and on the desk, with the manager states added: watching, suspicious, scolding, marching over, closing, carrying. This list becomes the animation list for the squid. | Done, see below |
+| 2 | **One placeholder, every state.** The same placeholder in the notch and on the desk, with the manager states added: watching, suspicious, scolding, marching over, closing, carrying. This list became the animation list for the octopus. | Done, see below |
 | 3 | **Manager v1, rules only.** Watching, focus session, block list, the telling-off ladder, and closing tabs with reopen. All in placeholder UI. | Built and checked in practice. Not yet tried on a real browser, see below |
 | 4 | **Manager v2.** Claude judging grey areas, his voice, the report card, tidying unasked. | Built and checked in practice. Not yet tried with a logged-in Claude, see below |
-| 5 | **The 3D squid.** Before anything is rigged, make a throwaway rigged blob in Blender and prove the export into the app. Then write an export spec that is proven to work. `notch-pet/docs/AVATAR.md` asks for one USDZ with a named clip per state, and Blender may not export that as it stands. | Not started |
+| 5 | **The 3D octopus.** Before anything is rigged, make a throwaway rigged blob in Blender and prove the export into the app. Then write an export spec that is proven to work. Then the rig, the animations and a place to tune them. | The way in is proven. A stand-in octopus has the rig and all 24 animations. The Studio page tunes them. Waiting on the user's own model, and on their tuning, see below |
 | 6 | **The UI.** When the design is ready, write a design.md from it and restyle from that. | Waiting on the design |
-| 7 | **Make it shippable.** Name, icon and sounds, first-run permissions flow, signing. Almost certainly a direct download, not the Mac App Store, because it controls other apps. | Not started |
+| 7 | **Make it shippable.** Name, icon and sounds, first-run permissions flow, signing. Almost certainly a direct download, not the Mac App Store, because it controls other apps. | Started: the first-run page and the sound slots are in. The icon, the sounds themselves and signing are open, see below |
 
 ## Step 1: what was done
 
@@ -35,7 +35,7 @@ Checked on 7 Dec 2026, in practice mode with a stand-in planner: a tidy moved th
 - The placeholder draws each one differently enough to tell apart at notch size.
 - The desk pet now uses `walking` and `carrying` while he tidies. Before, both looked like "working".
 - The hub's Avatar page shows every state in three groups. Click one to play it in the notch.
-- `notch-pet/docs/AVATAR.md` has the animation list for the squid: 15 looping clips and 8 one-shots, with the exact names and what plays when one is missing.
+- `notch-pet/docs/AVATAR.md` has the animation list for the octopus: 15 looping clips and 8 one-shots (9 since step 5 added `notice`), with the exact names and what plays when one is missing.
 - The 3D slot knows the new clip names, so a model that has them will play them.
 
 Checked on 7 Dec 2026: all seven on the Avatar page, the five manager states in the notch, and walking and carrying during a practice tidy. Not checked: the new clips on a real 3D model (there is none yet).
@@ -76,25 +76,272 @@ Checked on 7 Dec 2026, in practice mode at 5 times speed with a stand-in `claude
 
 **Not checked: a real answer from Claude.** The `claude` command on this Mac is not logged in, so no question has ever reached Claude. That also means the model name the app asks for (`haiku`) is untried. Also not checked: the scroll reading from a real wheel or trackpad over minutes (practice sets it by link), an unasked tidy of the real Desktop and its 15 minute timer (practice forces the check), the day log's file on disk (practice keeps it in memory, and what goes in the file is tested in `ManagerKit`), and the bubble's buttons being clicked by a mouse.
 
-## Left over from steps 1 to 4
+## Step 5: what was done
 
-- **Facing left and right in 3D.** `walk`, `carry` and `march` need it. The placeholder only moves its eyes. Decide in step 5 whether the model turns or is mirrored.
-- **The 3D stand-in in the notch is cut off.** With "3D model" picked on the Avatar page and no model loaded, the stand-in ball sits half above the screen in the notch, so his mood shows as colour only. On the desk it is fine. The placeholder is fine in both. Fix with the framing work in step 5.
+- **A throwaway blob, made by a script.** `avatar/blender/make_test_blob.py` builds the smallest thing that has everything the octopus will have: one skinned mesh, seven bones, two eye bones, a shape key, a hat stuck on the head bone, and five animations. `avatar/blender/blob.blend` is what it makes. Open it to see how each part is set up.
+- **One USDZ with a named clip per state is not possible, so it is two files.** A USD file holds one animation for a skeleton. `avatar/blender/export_avatar.py` lays every action end to end on one timeline and writes `avatar.usdz` plus `avatar.clips.json`, which says where each clip starts and ends. The app cuts them apart again. Run it from Blender's Scripting tab. It changes nothing in the .blend.
+- **Two things plain File, Export gets wrong, that the script puts right.** Blender exports Z-up and SceneKit does not turn it, so the model came in lying on its side. And Blender leaves frames out, so each bone started at a different moment. The script turns the model and writes a key on every frame.
+- **`avatar/` is a new package, AvatarKit, with 16 tests.** It reads the model, fits it to one unit, cuts the clips, plays a loop or a stand-in for it, plays a one-shot on top, and turns the eyes. The tests load the real exported blob and check where its bones are at exact moments.
+- **A clip only holds what it moves.** A bone a clip does not key goes back to rest when that clip takes over, and the eye bones stay free to follow the pointer under any clip.
+- **The app's 3D slot now runs on it.** `SceneAvatar.swift` only says which clip goes with which state. The lit sphere still stands in when there is no model.
+- **The app's own hops and shakes get out of the way.** They play only for a state or gesture the model has no clip for.
+- **He is no longer cut off in the notch**, and he sits where the placeholder sits, at the same size.
+- **He turns to face where he walks.** About 50 degrees, in `walk`, `carry` and `march`. Never mirrored.
+- **He blinks by himself** every few seconds, if the model has a `blink`.
+- **The Avatar page lists the model's clips**: which of the clips are in it, what plays for each of the others, any name the app does not know (a spelling slip), where the model came from and when. "Read again" is there, but he also reads the files again by himself within a few seconds of a new export.
+- **`swift run avatar-check model.usdz folder`** prints the same list without the app and draws four moments of every clip.
+- **The export spec is rewritten from what was run**: "Making the 3D octopus" in `notch-pet/docs/AVATAR.md`. It has the rules for the model and the actions, the export steps, an order to work in, and a list of what has not been tried.
+
+Checked on 7 and 8 Dec 2026 with the blob picked by a launch argument, so no saved setting changed: idle, scold, celebrate (the hop and the shape key) and walk in the notch, whole and not cut off. The telling-off ladder on the desk: arms up while scolding, turned to face the way he marches. The Avatar page's list. An export with one action misspelt, picked up by itself and pointed out on the page. A file that is not a model: the sphere, and the page says why. Mending it: the model again. A bare mesh with no bones, and a rig with no animations, both through the export script and into the app's reader: they show and hold still.
+
+**Not checked: anything about the real octopus.** Image textures, a heavy model, more than one armature, constraints and drivers. Also not checked: animating a shape key by hand in Blender's own windows (the blob does it by script). And nobody has looked at him move for more than a few seconds: the checks are stills.
+
+## Step 5: the octopus rig, the Studio and the effects
+
+Asked for on 8 Dec 2026: the character is a 3D octopus, the rig ("all the different legs") and the animations should be set up, there should be a place to tweak the animation, and when he notices you there should be big, bold, anime-style Japanese effects before he talks. The user tunes from there.
+
+**The rig and a stand-in octopus** are in `avatar/blender/`.
+
+- `make_octopus.py` builds `octopus.blend`: a rig of 69 bones (a root, body, head, two eyes, and eight arms of eight bones each; it was five each at first), a stand-in body, and a first pass of all 24 animations, 15 loops and 9 that play once. `notice` is the new one: the start he gives as he catches you.
+- The animations are on the bones, not on the mesh. So the user's own mesh goes on the same rig and moves the same way. The steps are "Putting your own model on the rig" in `notch-pet/docs/AVATAR.md`.
+- The numbers that shape each clip are in one table, `CLIPS`, in the script. One clip can be made again from its numbers without touching the mesh. A clip changed by hand in Blender is lost if it is made again that way.
+- The exported octopus is built into the app (`project.yml` copies `avatar/blender/export/octopus.usdz` and `octopus.clips.json` in). With "3D model" chosen on the Avatar page and no file picked, he is what shows, where the lit sphere used to be.
+
+Checked on 8 Dec 2026: `avatar-check` on the export gives 24 of 24 clips, eyes found, nothing to point out. In Blender, every frame of every clip: each loop ends on the pose it starts on, each clip that plays once starts and ends at rest, no clip keys an eye's rotation, and the lowest he goes is a hundredth of his height under the floor, in `close`. Exporting `octopus.blend` again gives the same clip list. Making one clip again by name works and leaves the mesh alone. Making the file from nothing over a file that has another mesh in it is refused. In the app, in a practice run: the octopus idle and scolding in the notch, on the Studio's platform in `idle`, `walk` and `notice`, and out on the desk at the end of a march. A different mesh was put on the rig once, by script: all 24 clips played on it.
+
+**The Studio page** (hub, Studio) is the place to tweak.
+
+- The model stands on a small platform, with a mark on the side he faces. Drag to walk round him, or look at him straight on, as the notch shows him.
+- Pick any of the 24 clips. Play, pause, drag through it, or step a frame at a time. A clip that plays once can be shown over any loop.
+- Set how fast each clip plays, and the numbers for all of him: size, lift, how far he turns to walk, how far his eyes go, and how long one loop takes to give way to the next. The facing and the eyes can be tried there too.
+- Every change is saved at once and shows on him in the notch and on the desk at once. It is kept in `<model>.tuning.json` next to the model, so the numbers travel with the model and can be edited by hand. The model built into the app keeps its tuning in Application Support.
+- The clips in the Studio follow the Studio's own clock, which is what lets one be stopped and stepped.
+- The page is heavy while it is open: the app then uses about 65 to 95% of one core in a debug build, against about 30% at rest, and goes back down when the page is closed. Measured on 8 Dec 2026 with the octopus. Why it costs that much was not looked into.
+
+**The effects** are in `notch-pet/docs/EFFECTS.md`: eight moments, each with a burst that comes out of him wherever he is and thins away to nothing. The Studio page shows each one at any point of its time and has every word, number and switch for it. Then he speaks: the bubble waits for the effect, and "Say it out loud" on the Manager page has him read the line in the Mac's voice.
+
+Checked on 8 Dec 2026, in a practice run: every effect drawn into a picture, for the notch and for the desk. One effect played for real from the notch and one while he stood out on the desk, both captured: each comes from where he is and thins away with no edge. The whole ladder, with each effect asked for at its moment and his words following after the wait. The Studio page's platform drawn at chosen moments of clips, and the real Studio window captured with a clip running. AvatarKit has 21 tests, with the tuning file, a clip's speed and the exact clock among them.
+
+**Not checked:**
+
+- **The look against the reference.** The post that was given could not be opened, so the effects are a reading of the words "big, bold, anime-style Japanese". They need the user's eye.
+- **The octopus moving, for longer than a moment.** The checks are stills, and mostly from the front. Nobody has watched him walk, carry or march from the side.
+- **Putting a mesh on the rig by hand**, and with a sculpted model. It was done once by script with simple shapes joined together.
+- **The voice out loud.** A practice run only logs what he would say.
+- **Dragging the sliders by hand.** The numbers were changed through the same code the sliders call, not with the mouse.
+
+## Step 5: a slider for everything, a rig set-up, and hits
+
+Asked for on 8 Dec 2026, in two messages. First: a bunch of sliders and settings to set him up and tweak him, and support for rigging future 3D models. Then: more fidelity for the legs, and impact frames, screen shake, flashes and smears when he slaps or closes something, taken from anime and from fighting games.
+
+**How the two were read** (not confirmed by the user):
+
+- "Sliders and settings": everything about him that was a number in the code is now a control on the Studio page, and each animation's own numbers are sliders too.
+- "Rigging for future 3D": a model that was not made on this rig can be set up on the Studio page, with no code and no renaming in Blender.
+- "Impact frames and the rest": a clip marks the frame where something lands, and the app builds the hit on that frame.
+
+**The Studio page** now has, under the platform and the clip list:
+
+- **What shapes this animation.** The picked clip's numbers from `CLIPS`, as sliders. A button has Blender make that one clip again and export, in about two seconds. Blender runs only on that click.
+- **When something lands.** The freeze, the shake and the white flash on a hit, the share a light one gets, and how many times a second he is drawn.
+- **How he moves by himself.** Blinking, his head and the whole of him following the pointer, the sweep of his eyes on duty, how quickly he turns to walk.
+- **The light on him.** The main light, the soft light, and where the main one stands.
+- **His rig.** Which bones are his eyes and his head, which way he faces, and which of the model's own clips to play for each of the app's 24.
+- **His effects**, with a new part, "As a hit".
+
+All of it is kept in the tuning file next to the model. The steps are in `notch-pet/docs/AVATAR.md`, "The Studio".
+
+**A hit** is put together like this, in order:
+
+1. **The wind-up.** As his arms go up, the screen dims and thin lines gather on him.
+2. **The frame it lands.** He stops dead for 100 ms, turns white and is knocked about. This is the hit-stop of a fighting game.
+3. **Impact frames.** Three frames at 24 a second: black, white, then the effect's colour, each with a hard star where it landed.
+4. **The bang.** The word, a spark with a white core, two rings, bits flying out, and smears of his arms for two frames. Everything the app draws is kicked for a third of a second.
+5. **Then the tab closes and he speaks.**
+
+The frame it lands on is not guessed. It is a marker in the clip, `hit` for a big one and `tap` for a light one, and the export writes it into the clip list. The manager waits for that mark before the bang, the sound and the close. A clip with no mark gets the bang after 0.7 seconds.
+
+Where it is used: the slam in `close` (all of the above), the telling-off (two impact frames), the start he gives in `notice`, each stomp in `march` and each jab in `scold` (light ones), and a poke: slap him and a small "ドンッ" comes out of him.
+
+**The legs.** Each arm now has eight bones, not five, so it bends as a curve. That makes 69 bones. The count is one number in `make_octopus.py`. The stand-in's arms are one smooth skin each, with suckers. The arm tips come late, swing past and settle. Six clips were timed again as hits: `close`, `scold`, `march`, `notice`, `annoyed` and `surprised`. Each has a wind-up that is held, a strike of a frame or two with the arm drawn out long on the frame between (the smear), a squash on the hit, a spring back and a hold. There are 54 new numbers for this in `CLIPS`, each with a note and a range, and they show as sliders on the Studio page like the rest. The frames where something lands carry the markers. The table is in `notch-pet/docs/AVATAR.md`, "How the hits are animated".
+
+`octopus.blend` and its export were made again from nothing with this, and the app has the new octopus built in. The file had not been touched since the script last wrote it, and a copy of the old one was kept until this was checked.
+
+**Found on the way: he was out of sight in the notch.** With no agent running, the closed notch is the bare notch, with him hidden behind it. So in a focus session the side-eye, the telling-off and the hit on him did not show there at all. Now each new look of the manager's opens the notch to its small size, where he sits, and it stays that way for as long as he is cross. It makes no sound of its own. This has been so since step 3.
+
+Two limits. Only what the app draws can shake: him, his effects, his bubble. Another app's window cannot be moved. And "on twos" (each pose held for two frames, as in hand-drawn animation) is a setting, "Drawn at", that starts at smooth, because it is for all of him and not only for the hits.
+
+Checked on 8 Dec 2026, in practice runs on a scratch copy of the model:
+
+- **The sliders and the rig set-up.** His head and the whole of him following, the light changing, a model turned a quarter turn, `sleep` handed to `scold`, a bone picked by name as an eye. The tuning file written next to the model. A walk changed by three numbers and made again from the app in two seconds, with `octopus.numbers.json` holding only those three. A number outside its range held inside it. Every group of the page drawn into a picture.
+- **The hit, as stills.** The shut drawn at each moment, for the notch and for the desk: the wind-up, the three impact frames, the bang, the fade. No box and no hard edge in any of them. The telling-off and the poke the same way. Him on the frame a hit lands, drawn on the Studio's platform: white, and knocked aside.
+- **The hit, in the log.** The whole ladder with marks in the clip list: his arms came down after 0.61 s where the clip marks 0.58 s, and the sound and the close came after that, not before.
+- **The hit on him, in the notch.** The notch's own window captured through a telling-off, with the freeze set long so that it could be caught: he holds one pose and is white for three captures in a row, then carries on.
+- **The notch opening for him.** The same window before and after he was shown a second site, a minute later: the bare notch, then him in it with the side-eye, then telling off.
+- **The new legs.** `avatar-check` on the new export: 24 of 24 clips, eyes found, nothing to point out. Every clip drawn at four moments, and `close` at every frame: the arms bend smoothly, nothing tears, the suckers ride the arms, the smear frame comes through the export. On the Studio's platform in the app: the wind-up, the smear, the hit and the hold of `close`, the cocked arm, the smear and the jab of `scold`, a stomp of `march`. The whole ladder again with the real markers: his arms came down after 0.59 s where the clip marks 0.54 s, and the notch's window shows the crouch, the arms up and him white on the slam. The Studio read 246 numbers from the new file. The test model exports to the same clip list as before with the changed export script, so the test files were left as they are.
+- **Checked in Blender by the script's own checks, not looked at by me:** every loop ends on the pose it starts on, a clip made again from changed numbers changes only that clip, a five-bone file from before still takes `--actions`, and the guard against writing over a file with another mesh in it still holds.
+- **AvatarKit has 32 tests.** New ones: marks read from the clip list, a model telling when one lands, the freeze, the flash put back afterwards. One is for a fault found on the way: a clip frozen on its own mark reported the mark again on every frame, which would have held him still for good.
+
+**Not checked:**
+
+- **The whole hit, watched.** The freeze and the flash on him were captured as they happened, and so was the shut effect, played once for real from the notch: a white impact frame, the bang with its spark and ring, the word thinning away. Those are a handful of captures a second. Nobody has sat and watched it, and the dimming before the hit was not caught in a capture.
+- **The new clips in motion.** As with the hit, they were seen as stills and frame strips. Whether the timing feels right at speed needs the user's eye.
+- **Adding a marker by hand in Blender.** The markers were made by script. The menu steps in the docs were not tried on screen.
+- **Any arm count but eight.**
+- **"Drawn at" 12 or 8** on him. The setting is passed to the view, and that is all that was checked.
+- **The hits on the Studio's platform while a clip plays.**
+- **The sliders and menus by hand.** As before, the numbers were changed through the code the controls call.
+- **The reference post.** It still could not be opened, so the look is a reading of the user's words: anime impact frames and fighting-game hits.
+
+## Step 5: block print, a picker for every colour, and the article's impact frames
+
+Asked for after seeing the first effects. It took three goes, and the user's words are
+what to go by:
+
+1. The first words were plain heavy type with a line round it: "thin narrow and generic
+   looking". The colours had to be the user's to set.
+2. I read "close together almost like bubble print" as round, glossy, swollen letters in a
+   red fade. Wrong: "pretty awful". The user then gave a picture of the reference.
+3. The picture shows big, heavy, **sharp**, blocky, leaning letters in one solid colour
+   (white), and the colour behind them: solid orange and red bulges that follow the word's
+   shape. "The text almost should be white, and then the background colour should convey
+   the meaning." No gradient anywhere.
+4. A hard-edged cloud of colour behind the words was "close, but too much. It needs to
+   fade along the edges. Otherwise, it looks like a big unconjoined blob ... this is going
+   to be on the desktop."
+
+5. Then, on the block print: "I think it's good", the stripes "look good, depending", the
+   fade "needs to be a bit more aggressive. It's still very obvious where the edges are",
+   the colours should be more like a second picture ("that Y2K kind of look") and the
+   letters bolder.
+
+6. Of the Y2K colours at full strength: "nah looks too neon and not washed out".
+
+7. Of the same colours with 45% white mixed in: "nah its too washed it it looks like its
+   glowing".
+
+8. Of the muted colours: "I think this is good. Just take away those ray effects in the
+   background". The colour and rays behind the words are off for every moment.
+
+9. "The layout of the text needs to be improved ... right now, it's all in a row, where
+   the other one plays around with two top, two bottom, making it more dynamic." A big
+   word of four letters or more is set in two stepped rows.
+
+10. "Is there a way you can show me some simulations of what this looks like (the flash
+    effects, the impact frames) ... Provide me toggle tools to fix it." Studio shows the
+    first ten frames side by side, plays at four speeds, steps a frame at a time, and has
+    a switch for each part of a hit.
+
+11. On seeing them on his screen: "I just don't like these black lines for these ones.
+    Also, when I check them on screen, they're quite big. Remember, these words should
+    be around the mascot when it's walking around and doing its thing, so it won't just
+    appear and cover the whole screen. It's actually anchored to the app itself." Every
+    effect now takes its size from him, the burst is held to him and his words, and the
+    black focus lines are off.
+
+12. "Because this is primarily for English people ... when it's explaining what it's
+    doing, or if it's actually talking to the user (not just making the sound effect),
+    it should be in English." It does not have to be katakana: that was an example. The
+    big word is a Japanese sound effect, and what he says is an English line under it.
+13. With a picture of an anime anger mark: "Need to find and add some of these next to
+    the avatar to show when it's angry." He has them by his head while he is cross: one
+    when he tells you off, two when he marches over, three when he shuts it.
+
+What is there now:
+
+- **Anger marks.** Four bent strokes in a cross, muted dark red, by his head in the notch
+  and on the desk for as long as he is cross. They pop in and throb. Studio has a card
+  for them with a slider for everything. See `notch-pet/docs/EFFECTS.md`.
+
+- **Sound effects in Japanese, talk in English.** えっ！？ with "What are you doing!?"
+  under it, ニコッ with "Back on task!", シャキーン with "Focus time!", パチパチ with
+  "Good work!". The other five are sound effects alone.
+- **It is his size.** An effect is sized from the mascot, not the screen: 2.7 times his
+  size for the whole of it, with one slider for all nine ("All of them").
+- **The words are block print.** Heavy sharp leaning letters in solid white, each letter
+  its own outline, so that it can be jumbled and wiggled by itself.
+- **Up to three solid bulges behind them**, each reaching further out, a beat behind the
+  letters when they wiggle.
+- **Two rows.** バンッ！, えっ！？, ジーッ… and お疲れ様！ are set in two rows, the lower one
+  stepped to the right, with four sliders for it.
+- **No colour behind the words.** The ground and fat rays are off for every moment, and
+  still there as a slider.
+- **Each moment has its own colours**, from a bright Y2K set (sky blue, cyan, lime, lemon,
+  mint, pink, orange red, slate): orange red for a telling-off, a hit, the countdown and
+  the march, mint for the stare, green, blue and pink for the good ones.
+- **Every colour has a picker**, twelve for each moment, kept as "#RRGGBB". The font can be
+  picked from the fonts on the Mac that can draw the words. One button puts a moment's
+  letters and colours on every moment.
+- **The impact frames follow the article.** Two tones and nothing between. White first,
+  then black (the double flash), then a colour, in an order that can be typed. Fat sharp
+  spikes point at where it landed and run into one mass far out. What flies out is fast
+  streaks, moved in steps.
+- **A picture can try values**: `&try=` on the effect picture link.
+
+Checked: pictures of every kind of moment with the new letters (in the notch, down either
+side, and out on the desk), the three impact frames, a word with its colours changed, and a
+picture of the Studio page with the controls. Not checked: anyone watching the wiggle or
+the frames in motion, the pickers and the font menu by hand, and the look against the two
+posts on X, which could not be opened. The reference's letters are a display face this Mac
+does not have. He does not turn into a flat shape in the impact frames: the article
+inverts the picture, and this app can only draw over the screen.
+
+## Step 5: what is left, once the user's octopus exists
+
+The rig and a first pass of every animation are there, so what is left is the user's mesh and the tuning. The app needs no change for any of it. While working, pick the exported file on the Avatar page: every export then shows by itself in the notch, on the desk and on the Studio page.
+
+| When | What | What the app does with it |
+| --- | --- | --- |
+| The model is done | Export it as it is, no bones | He shows, holding still. Check him at notch size |
+| On the rig | Put the mesh on the rig in `octopus.blend` (steps in `notch-pet/docs/AVATAR.md`) | All 24 clips play on him and his eyes follow the pointer |
+| Tuning | Speeds, size and turns on the Studio page. The motion itself in Blender, by hand or by the numbers in `make_octopus.py` | Each change shows at once, each export within seconds |
+| For good | Export into `avatar/blender/export/` and build the app | The new octopus is the one built in |
+
+Three things to decide while animating, none of which blocks a start:
+
+- **How each state should feel.** The first pass was animated to the placeholder's brief: the "Placeholder shows" column in `notch-pet/docs/AVATAR.md`. If the octopus's character goes somewhere else, that table is the place to write it down.
+- **The box.** He turns into a box to swallow a file. Today the app squashes him wide and flat and the `box` clip plays once on top. If the octopus should hold a real box shape for as long as it takes, the app needs a small change: say so.
+- **Speed.** A clip plays at the speed it was animated unless the Studio page says otherwise for that clip. So timing can be tried in the app first, and fixed in Blender once it is right.
+
+Still to decide once the real octopus is in: whether the placeholder stays as a fallback.
+
+## Step 7: what was done so far
+
+- **A first-run page.** "Start here" is now the first page of the hub. It groups what macOS has to allow by what he does (tidying the Desktop, keeping you on task, watching your agents), says what each one is for and what you lose without it, and shows where each stands. It opens by itself once, the first time the app is opened by hand. Nothing is asked by itself: every prompt still comes from a button. The Permissions page is unchanged and shows the same rows as one list.
+- **Sound slots for the manager.** Eight moments now ask for a sound by name: a session starting, the side-eye, a telling-off, setting off, each second of the countdown, the close, back on task, and the result. **There are no sound files, so the app is silent.** `notch-pet/docs/SOUNDS.md` lists every name the app asks for and when, and where to drop a file to try one.
+- **"claude: logged in" now says "login found"**, which is what is checked.
+
+Checked on 8 Dec 2026: the Start here page drawn into a picture, with the real state of this Mac on it. The eight sound names asked for in the right order in a practice run up the ladder.
+
+**Not checked:** the page opening by itself on a first launch (it needs the window on screen). Any sound actually playing.
+
+Open, and the user's to do or decide:
+
+- **The name.** "Micro Manager" is in use everywhere. Nothing was changed.
+- **The icon.** Not made. A render of the octopus is the obvious source.
+- **The sounds themselves**, and whether he speaks out loud. See `notch-pet/docs/SOUNDS.md`.
+- **Signing.** There is no signing identity on this Mac (`security find-identity` finds none). A release build needs a Developer ID Application certificate from an Apple Developer account. `project.yml` still names the fork's team (`DEVELOPMENT_TEAM`) and the fork's entitlements file: both have to become the user's. Until then macOS forgets permissions on every rebuild.
+
+## Left over
+
 - **The scroll check is rough.** It knows a wheel moved in the last few seconds while a web page was in front, nothing more. It cannot tell a feed from a long document except by the pauses.
 - **Claude only gets a name, a title and an address.** He cannot judge what is on the page. Without Accessibility there is no title either, so for an app Claude has only its name to go on.
-- **He does not speak.** His voice is words in a bubble. Sound is step 7.
+- **He makes no sound, and speaks only if asked to.** The sound slots are wired but there are no sound files. "Say it out loud" on the Manager page has him read his lines in the Mac's own voice: a stand-in, off to start with. The voice he ends up with is not decided.
 - **Only today's report card is shown.** Fourteen days are kept, but there is no week view.
 - **The unasked tidy has one fixed instruction**: sort the loose files into folders by kind and leave existing folders alone. It is not something you can word yourself yet.
 - **Firefox.** The plan said he could press ⌘W for you there. Not built: a key press cannot check which tab it lands on. He only tells you off in Firefox.
 - **What he closed is forgotten when the app quits**, and a running session does not survive a relaunch.
 - **A tidy comes first.** If he is tidying or listening when it is time to walk over, he does not come. The notch, the bubble and the close still happen.
 - **The bubble is one more window.** It floats above the island so an open island cannot hide it. Step 6 should decide whether his words belong in the island instead.
-- **Style is in three files, not one.** `NotchTheme.swift` (tokens), `HubStyle.swift` (hub parts), `DeskStyle.swift` (desk, filled from `NotchTheme`). The notch island from the fork still has styles written into its views. Step 6 has to pull those out.
+- **Style is in three files, not one.** `NotchTheme.swift` (tokens), `HubStyle.swift` (hub parts), `DeskStyle.swift` (desk, filled from `NotchTheme`). Counted on 8 Dec 2026: the app's views use the theme 476 times, and still have about 149 colours, 34 fonts and 43 corner sizes written straight into them. Most are in `IslandViewContent.swift` (44 colours, 27 corners), then `UploadCanvasView.swift`, the Avatar page (the one hub page still in system fonts), `GreetingCanvasView.swift`, `ScreenCapture.swift` and `MailViews.swift`. Step 6 has to pull those out. Nothing was moved yet: without the design there is nothing to move them to.
 - **Two ways of calling Claude.** The desk uses `OctopusKit/Brain`, the rest uses the app's `ClaudeCLI`. Same for dictation: two versions.
 - **Two ways onto the desktop.** ⌃⌥D (from the fork) sends the notch character to wander the desktop. The desk pet is separate. Step 3 used the desk pet's stage for marching over. The ⌃⌥D one is still there and can go.
-- **"claude: logged in" in the hub** only checks that a login was saved once. It can say logged in when the `claude` command is not.
-- **Not signed.** macOS forgets permissions on every rebuild until there is a signing identity.
-- **Old files from the fork.** `notch-pet/scripts/dev-install.sh` and `test-shortcuts.sh` do not work as they are. Several files in `notch-pet/docs/` describe the phone and relay parts that are gone.
+- **"claude: login found" in the hub** only means a login is kept on this Mac. The `claude` command can still answer that it is not logged in.
+- **Not signed.** macOS forgets permissions on every rebuild until there is a signing identity. See step 7.
+- **Old files from the fork.** `notch-pet/scripts/dev-install.sh` and `test-shortcuts.sh` do not work as they are. In `notch-pet/docs/`, these describe parts that are gone (the phone apps, the relay, the website): `ANDROID_LINK.md`, `IPHONE.md`, `RELAY_DEPLOY.md`, `RELAY_LINK.md`, `VOICE.md`, and every `.html` file with `site.css`. `AGENTS.md` is half right: the Mac part holds, the Windows and Linux parts do not. Nothing was removed.
+- **He is busy while doing nothing.** At rest the debug build takes a fifth to a third of one processor core, with the placeholder and with the 3D model alike. It is the notch redrawing at the screen's full rate, from the fork. Not measured in a release build. Worth a look in step 7.
+- **The 3D model shows in two places only**: the notch and the desk. The small copies of him (agent pills, the state tiles on the Avatar page) are discs in the state's colour. Fifteen live copies of the model on one page cost far more than they told.
+- **SceneKit is what shows the model.** Apple is understood to have said in 2025 that SceneKit gets no new features, and to point people to RealityKit. That is from memory and was not looked up, and the SDK on this Mac does not mark SceneKit as deprecated. It works. If the slot ever moves to RealityKit, the two exported files and the clip list stay as they are: only `AvatarModel.swift` and `SceneAvatar.swift` change.
 - **His sign-off on the desk is still in Japanese** ("お疲れ様です"), from the octopus idea. Step 4 left it, since it was chosen on purpose. Say if it should go.
 
 ## Manager features (steps 3 and 4)
@@ -113,10 +360,10 @@ Checked on 7 Dec 2026, in practice mode at 5 times speed with a stand-in `claude
 
 ## Calls made so far (not confirmed by the user)
 
-- The 3D squid replaces both the pixel octopus and the amber capsule.
+- The 3D octopus replaces both the pixel octopus and the amber capsule.
 - He only closes tabs during a focus session the user started. Outside one he only nags.
 - What he observes stays on the Mac. Only a grey-area app name, title and URL go to Claude, through the user's own login.
-- The squid has to read at about 30 points tall in the notch, so a simple silhouette and big eyes.
+- The octopus has to read at about 30 points tall in the notch, so a simple silhouette and big eyes.
 
 From step 3:
 
@@ -144,3 +391,73 @@ From step 4:
 - Judgements use the small model (`haiku`) and get 45 seconds.
 - A `claude` that does not stop when asked is stopped for good 3 seconds later.
 - He does not speak out loud yet.
+
+From step 5:
+
+- Two files, not one: the model and a clip list next to it. The clip list is the contract between Blender and the app.
+- Clips are named exactly after the animation list. An action whose name starts with `_` is left out.
+- A clip holds only the bones it moves. Everything else is at rest.
+- The app's own hop, shake or squash plays only where the model has no clip of that name.
+- He turns about 50 degrees to face where he walks. He is never mirrored.
+- The app turns his eye bones, always. A clip that keys an eye bone's rotation wins while it plays.
+- One loop takes 0.2 seconds to give way to the next. One-shots do not fade.
+- The model is fitted so that the longer of its width and height is the size of the placeholder's body.
+- A new export is picked up by itself. No button has to be pressed.
+- The model itself shows only in the notch and on the desk.
+
+From the sliders and the hits:
+
+- Tuning is kept next to the model, not in the app's settings, so it travels with the model.
+- Blender runs only when a button on the Studio page is pressed, never by itself.
+- A hit is a marker in the clip. The app never guesses the frame.
+- He freezes for 100 ms on a hit. A light one gets 30% of the freeze, the shake and the flash.
+- Three impact frames on the shut, two on a telling-off, one on a poke.
+- The bang waits for the slam. With no mark in the clip it comes after 0.7 seconds.
+- He is drawn smooth unless "Drawn at" says 12 or 8.
+- With Reduce Motion on there is no freeze, flash, shake or impact frame.
+- A poke gives a small effect at most every 0.6 seconds.
+- Eight bones to an arm. SceneKit took 69 bones without trouble, and the export grew from 1.5 to 2.3 MB.
+- A smear is a scale on the arm's first bone for one frame, so it needs nothing the export does not already carry.
+- In `close` the slam is on the 14th frame of 25, a little over half a second in.
+- `scold` jabs four times a second and `march` stomps twice. Each is a light hit.
+- `close` lost its `rise` and `slam` numbers, which were shares of the loop. Frame counts took their place (`wind`, `hang`, `strike` and the rest).
+- A new look of the manager's opens the closed notch enough to show him, and it stays while he is cross. Calmly on duty, he goes out of sight again after a minute, as before.
+
+From the block print and the colours:
+
+- The font is Hiragino Sans W9, leaning 12 degrees, 108% wide, swollen by 3.2% of its height with sharp corners, with the letters a hair apart. Kanji, small kana and marks like ！ swell 42% as far.
+- The colour behind the words holds its strength behind the words, starts to fade a quarter of the way out and eases away to nothing ("Rays fade" at 75%). It is not strongest in the middle and thinning from there, which is what made it a glow.
+- Three bulges: 10%, 16% and 12% of the letters' height, the first and third in one colour and the second in the other.
+- The colours behind the words are drawn with 30% of their own grey mixed in ("Muted") and 10% white ("Paler"), and the deeper of a moment's two colours is the bulge next to the letters. Those two numbers are picked by eye from four tries, between the user's "too neon" and "too washed".
+- Which colours mean what (orange red for a telling-off, and so on) is my choice, and so are the exact colours, read off the user's second picture by eye.
+- The colour behind the words is off for every moment (it was on for the telling-off, the bang and the three good moments).
+- Which words go in two rows, and where they break: four letters or more, two on top (three for お疲れ様！). Three-letter words stay in one row. The lower row sits half a letter's height to the right and 4% of it below. The bang and the telling-off are 19% and 17% of the screen's height (they were 22% and 20%), because two rows are twice as tall.
+- Which sound effect stands for which moment is my choice: ニコッ (a smile) for back on task, シャキーン (snapping to attention) for a session starting, パチパチ (clapping) for one ending. They took the place of よし！, 集中！ and お疲れ様！, which were him talking in Japanese. So are the English lines. All are fields in Studio.
+- The English line is white, half the big word's size, and jumbled and wiggled a third as much, so that it can be read. A space between words is at least 30% of the letters' height.
+- What he says after tidying the desk starts "All done" (it started お疲れ様です).
+- The saved file keeps only the values that were changed, not the whole moment. A moment the user had touched kept its old Japanese words otherwise. The user's file was a whole copy of "A session ends" with one change (impact frames on): it now holds that one change, and the copy as it was is beside it as effects-as-it-was-2026-12-09.json.
+- An effect's height is 6 times the room he takes (2.7 times his size), which makes the bang's letters about half as tall as he is. That number is mine, picked from pictures of a stand-in screen, and is the "All of them" slider. It was the whole height of the screen.
+- The burst, the flash and the impact frames are centred on him and his words together and reach just past both. They were centred on him and reached well past the words, which at his size was still a third of the screen across.
+- The black focus lines are off for all four moments that had them, not only the countdown the user was looking at. I read "these ones" as the effects in general. The switch is still there.
+- The pale haze round him ("Whitens") is off for the two hits. At his size it was a pale ring round him, which is the glow the user turned down.
+- The bang and the telling-off spread a little less far (0.6 and 0.55, from 0.8 and 0.7).
+- A switch that turns a part of a hit back on puts it at the amount that moment came with, or at a middling amount if it came with none.
+- The first letter of a word sits on top of the second, and so on.
+- The wiggle runs along the word like a wave, 2.5 times a second, redrawn 12 times a second ("on twos").
+- The impact frames go white, black, colour (they went black, white, colour), after the article's "white then black". The colour is the second bulge's.
+- "Bits fly out" became fast streaks, 30 of them, moved in steps.
+- Each moment keeps its own letters and colours. One button copies a moment's to all of them.
+
+From step 7:
+
+- The first-run page asks for nothing by itself. It opens once, then waits in the sidebar.
+- The manager's sounds are named after his moments, one name each, and the countdown reuses `tick`.
+- Speaking out loud was not built, because whether he talks at all is a character decision.
+
+From the anger marks:
+
+- The crosser he is, the more marks: one, two, three. "At most" in Studio holds it to fewer.
+- They show with "Big effects" off too, because they are part of how he looks, not of a burst.
+- A thin white line goes round each mark so it reads on any desktop. The picture given has none.
+- Poking him does not give him one. Only the telling-off states do.
+

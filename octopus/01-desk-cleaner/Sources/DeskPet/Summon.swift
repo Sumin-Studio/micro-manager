@@ -357,6 +357,12 @@ public final class Summon {
         return true
     }
 
+    /// The space he takes up on the screen while he is out. Nil while he is away.
+    public var whereHeIs: NSRect? {
+        guard stage.isShowing else { return nil }
+        return stage.window.convertToScreen(stage.sprite.frame)
+    }
+
     /// Change his pose and his words while he stands there. nil takes the words away.
     public func strike(_ pose: CharacterView.Pose, saying line: String?) {
         guard state == .visiting, arrived else { return }

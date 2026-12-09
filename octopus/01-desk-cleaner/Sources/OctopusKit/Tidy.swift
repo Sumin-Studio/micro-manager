@@ -59,7 +59,7 @@ public struct Tidy: Sendable {
                 "put everything back", "put that back"].contains(plain)
     }
 
-    /// "お疲れ様です · 9 to COTH, 3 to the Trash"
+    /// "All done · 9 to COTH, 3 to the Trash"
     public static func line(for report: Mover.Report) -> String {
         guard !report.moved.isEmpty else {
             if let first = report.skipped.first { return "I couldn't move anything. \(first.file): \(first.why)." }
@@ -78,7 +78,7 @@ public struct Tidy: Sendable {
         var parts = places.prefix(3).map { "\(counts[$0]!) to \($0)" }
         let rest = places.dropFirst(3).reduce(0) { $0 + counts[$1]! }
         if rest > 0 { parts.append("\(rest) elsewhere") }
-        var line = "お疲れ様です · " + parts.joined(separator: ", ")
+        var line = "All done · " + parts.joined(separator: ", ")
         if !report.skipped.isEmpty { line += " · \(report.skipped.count) left alone" }
         return line
     }

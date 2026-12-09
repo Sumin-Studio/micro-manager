@@ -133,6 +133,10 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         mouthTarget = 0
         chewT = 0
     }
+    /// He has no clips. The start he gives when he catches you is his surprised face.
+    override func playClip(_ name: String) {
+        if name == "notice" { triggerEmote(.surprised, duration: 1.0, silent: true) }
+    }
     override func slap() { shake = 1; dizzy = min(1, dizzy + 0.5); triggerEmote(.annoyed, duration: 1.0, silent: true) }
     override func greet() { hop(0.8); blink() }
     override func doRoll(duration: CGFloat, turns: CGFloat) { hop(0.6) }

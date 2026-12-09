@@ -32,6 +32,10 @@ enum NotchTheme {
     /// Status tints for card washes: faint so the paper stays paper.
     static func wash(_ c: Color) -> Color { c.opacity(0.10) }
 
+    /// The dot that stands in for him in a picture of an effect. The effects' own colours
+    /// and font are not here: each effect keeps its own (see `Effect`).
+    static let effectInk    = Color.black
+
     // Type
     static let fontFamily = "IBM Plex Mono"
     static let cornerPanel: CGFloat = 14

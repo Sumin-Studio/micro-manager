@@ -239,7 +239,7 @@ struct PermissionsPage: View {
                 HubLabel("What macOS has to allow")
                 HubCard {
                     ForEach(PermissionKind.allCases) { kind in
-                        row(kind)
+                        PermissionRow(kind: kind, model: model)
                         if kind != PermissionKind.allCases.last { HubDivider() }
                     }
                 }
@@ -250,7 +250,7 @@ struct PermissionsPage: View {
                     HubLabel("Browsers, for the manager")
                     HubCard {
                         ForEach(model.browsers, id: \.bundleID) { browser in
-                            browserRow(browser)
+                            BrowserRow(browser: browser, model: model)
                             if browser != model.browsers.last { HubDivider() }
                         }
                     }
@@ -277,9 +277,26 @@ struct PermissionsPage: View {
         }
     }
 
-    private func row(_ kind: PermissionKind) -> some View {
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.plex(size: 12))
+            .foregroundColor(NotchTheme.inkSoft)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 2)
+    }
+}
+
+/// One permission: what it is for, where it stands, and the one button that fits.
+/// The Permissions page and the Start here page both show these.
+struct PermissionRow: View {
+    let kind: PermissionKind
+    @ObservedObject var model: PermissionsModel
+    /// What it is for on this page, in place of the general line.
+    var why: String? = nil
+
+    var body: some View {
         let status = model.statuses[kind] ?? .unknown
-        return HubRow(title: kind.title, detail: kind.why) {
+        HubRow(title: kind.title, detail: why ?? kind.why) {
             // One button at a time: ask while macOS can still ask, System Settings once it
             // has been refused (macOS only asks once), nothing when it is allowed.
             HStack(spacing: 10) {
@@ -303,14 +320,19 @@ struct PermissionsPage: View {
             }
         }
     }
+}
 
-    /// One browser: may he read the address of the tab in front, and close that tab?
-    private func browserRow(_ browser: Browser) -> some View {
+/// One browser: may he read the address of the tab in front, and close that tab?
+struct BrowserRow: View {
+    let browser: Browser
+    @ObservedObject var model: PermissionsModel
+
+    var body: some View {
         let running = model.runningBrowsers.contains(browser.bundleID)
         let status = model.browserStatuses[browser.bundleID] ?? .unknown
         let word = status == .unknown ? (running ? "not known" : "open it to check") : status.word
-        return HubRow(title: browser.name,
-                      detail: "The address of the tab in front, so the manager can tell a blocked site from your work, and close that tab in a focus session.") {
+        HubRow(title: browser.name,
+               detail: "The address of the tab in front, so the manager can tell a blocked site from your work, and close that tab in a focus session.") {
             HStack(spacing: 10) {
                 HubStatusLine(label: "", value: word, color: status.color)
                     .fixedSize()
@@ -331,13 +353,5 @@ struct PermissionsPage: View {
                 }
             }
         }
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.plex(size: 12))
-            .foregroundColor(NotchTheme.inkSoft)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, 2)
     }
 }

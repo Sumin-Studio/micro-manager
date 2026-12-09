@@ -107,6 +107,9 @@ final class DeskPetHost: ObservableObject {
         await summon?.visit(at: screenPoint, saying: line) ?? false
     }
 
+    /// Where he is on the screen while he is out on the desk. Nil while he is away.
+    var whereHeIs: NSRect? { summon?.whereHeIs }
+
     /// Change his pose and his words while he stands at the window.
     func strike(_ pose: CharacterView.Pose, saying line: String?) {
         summon?.strike(pose, saying: line)

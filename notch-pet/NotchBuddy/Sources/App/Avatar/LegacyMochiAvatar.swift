@@ -74,6 +74,7 @@ final class LegacyMochiAvatar: AvatarRenderer {
     }
     func blink() { engine.blink() }
     func squash() { engine.squash() }
+    func playClip(_ name: String) {}
     func gulp() { engine.gulp() }
     func slap() { engine.slap() }
     func greet() { engine.greet() }

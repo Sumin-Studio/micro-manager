@@ -12,6 +12,8 @@ final class IslandWindowController: NSWindowController {
     let fsm = IslandStateMachine()
 
     private var wasInIsland = false
+    /// True for the moment the manager's own reveal runs, so that it makes no peek sound.
+    private var quietReveal = false
     private var frameTimer: Timer?
     private var keyMonitor: Any?
     private var viewSubscription: AnyCancellable?
@@ -246,7 +248,7 @@ final class IslandWindowController: NSWindowController {
                 if from == .coucou {
                     // Fire interrupt first so canvas collapse starts before mode change
                     NotificationCenter.default.post(name: .greetingInterrupt, object: nil)
-                } else if from == .hidden {
+                } else if from == .hidden, !self.quietReveal {
                     SoundEngine.shared.play("peek")
                 }
                 // setMode BEFORE changing view: onChange(of: state.view) guards on .expanded,
@@ -292,6 +294,8 @@ final class IslandWindowController: NSWindowController {
         // An approval, or an email prepared by voice, stays open until I click.
         fsm.isHeldOpen = { AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil
                            || (AppState.shared.view == .prompt && AppState.shared.stateOverride == .thinking) }
+        // While the manager is cross he stays in the compact island, so the telling-off is seen.
+        fsm.staysPetit = { AppState.shared.managerState?.keepsOwnColour == true }
 
     }
 
@@ -759,6 +763,17 @@ final class IslandWindowController: NSWindowController {
         NotificationCenter.default.addObserver(forName: .hookReveal, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             self.fsm.reveal()
+        }
+
+        // The manager has something to show (a session starting, a side-eye, a telling-off):
+        // the same compact reveal, without the peek sound, since he asks for a sound of his own.
+        NotificationCenter.default.addObserver(forName: .managerReveal, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.quietReveal = true
+                self.fsm.reveal()
+                self.quietReveal = false
+            }
         }
 
         // Collapse requests from views (OK button, etc.)
@@ -1294,6 +1309,11 @@ extension Notification.Name {
     static let triggerSlap      = Notification.Name("notchBuddy.triggerSlap")
     static let botDizzy         = Notification.Name("notchBuddy.botDizzy")
     static let botGreet         = Notification.Name("notchBuddy.botGreet")
+    /// Plays one of the 3D model's one-shot clips by name (the object is the name).
+    static let avatarClip       = Notification.Name("notchBuddy.avatarClip")
+    /// Something landed in a clip the 3D model is playing. userInfo: "clip", "kind"
+    /// ("hit" or "tap"), and "slap" (true when it is his answer to being poked).
+    static let avatarHit        = Notification.Name("notchBuddy.avatarHit")
     static let botBlink         = Notification.Name("notchBuddy.botBlink")
     static let botSetTgEs       = Notification.Name("notchBuddy.botSetTgEs")
     static let botGulp          = Notification.Name("notchBuddy.botGulp")
@@ -1306,6 +1326,8 @@ extension Notification.Name {
     static let islandActivateCardSelection = Notification.Name("notchBuddy.islandActivateCardSelection")
     static let openFullSettings    = Notification.Name("notchBuddy.openFullSettings")
     static let hookReveal       = Notification.Name("notchBuddy.hookReveal")
+    /// The manager's look changed to something worth seeing: show the compact island.
+    static let managerReveal    = Notification.Name("notchBuddy.managerReveal")
     // Greeting ↔ IslandWindowController
     static let greetComplete    = Notification.Name("notchBuddy.greetComplete")
     static let greetingHover    = Notification.Name("notchBuddy.greetingHover")
