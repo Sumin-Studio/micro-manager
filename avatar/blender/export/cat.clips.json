@@ -15,73 +15,105 @@
       "start": 32
     },
     "emerge": {
-      "end": 85,
+      "end": 79,
       "marks": {
         "hit": [
-          70
+          63
         ]
       },
       "start": 59
     },
     "idle": {
-      "end": 136,
-      "start": 88
+      "end": 130,
+      "start": 82
     },
     "march": {
-      "end": 159,
+      "end": 153,
       "marks": {
         "tap": [
-          144,
-          154
+          138,
+          148
         ]
       },
-      "start": 139
+      "start": 133
     },
     "notice": {
-      "end": 182,
+      "end": 176,
       "marks": {
         "hit": [
-          166
+          160
         ]
       },
-      "start": 162
+      "start": 156
     },
-    "retreat": {
-      "end": 205,
+    "point": {
+      "end": 211,
       "marks": {
         "hit": [
           192
         ]
       },
-      "start": 185
+      "start": 179
     },
-    "scold": {
-      "end": 238,
+    "present": {
+      "end": 254,
       "marks": {
-        "tap": [
-          220,
-          229
+        "hit": [
+          223
         ]
       },
-      "start": 208
+      "start": 214
+    },
+    "retreat": {
+      "end": 272,
+      "marks": {
+        "hit": [
+          264
+        ]
+      },
+      "start": 257
+    },
+    "scold": {
+      "end": 305,
+      "marks": {
+        "tap": [
+          287,
+          296
+        ]
+      },
+      "start": 275
+    },
+    "stroll": {
+      "end": 348,
+      "start": 308
     },
     "suspicious": {
-      "end": 289,
-      "start": 241
+      "end": 399,
+      "start": 351
+    },
+    "wait": {
+      "end": 426,
+      "marks": {
+        "tap": [
+          409,
+          421
+        ]
+      },
+      "start": 402
     },
     "walk": {
-      "end": 316,
-      "start": 292
+      "end": 453,
+      "start": 429
     },
     "watch": {
-      "end": 367,
-      "start": 319
+      "end": 504,
+      "start": 456
     }
   },
-  "exported": "2026-12-10T20:35:11+13:00",
+  "exported": "2026-12-10T20:44:27+13:00",
   "first": 0,
   "fps": 24.0,
-  "last": 367,
+  "last": 504,
   "source": "cat_blockout.blend",
   "version": 1
 }

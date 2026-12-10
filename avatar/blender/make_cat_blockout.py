@@ -74,6 +74,9 @@ BONES = {
     "paw.L":       ((0.20, 0, 0.34),    (0.215, 0, 0.28),    "upper_arm.L", True,  True),
     "upper_arm.R": ((-0.16, 0, 0.43),   (-0.20, 0, 0.34),    "chest",       False, True),
     "paw.R":       ((-0.20, 0, 0.34),   (-0.215, 0, 0.28),   "upper_arm.R", True,  True),
+    # The report card. At rest it is a tenth of its size and sits inside his chest, so it
+    # cannot be seen. A clip shows it, held out in front of him, by scaling this bone up ten.
+    "card":        ((0, 0, 0.40),       (0, -0.06, 0.40),    "chest",       False, True),
     "thigh.L":     ((0.075, 0, 0.17),   (0.075, 0, 0.11),    "hips",        False, True),
     "shin.L":      ((0.075, 0, 0.11),   (0.075, 0, 0.05),    "thigh.L",     True,  True),
     "foot.L":      ((0.075, 0, 0.05),   (0.075, -0.07, 0.05), "shin.L",     True,  True),
@@ -215,6 +218,17 @@ def build_mesh():
         pill("thigh." + side, "navy", head, (0.075 * sign, 0, 0.115), 0.05, segments=14, rings=10)
         pill("shin." + side, "navy", (0.075 * sign, 0, 0.115), (0.075 * sign, 0, 0.06), 0.047, segments=14, rings=10)
         ball("foot." + side, "black", (0.075 * sign, -0.025, 0.03), (0.052, 0.075, 0.032), 16, 10)
+
+    # The report card, built at a tenth of its size round the card bone's head (inside his
+    # chest). Scaled up ten it is a white card in front of him, facing front, with a red
+    # grade and three lines.
+    pivot = Vector(BONES["card"][0])
+    def tiny(colour, at, half):
+        box("card", colour, pivot + Vector(at) * 0.1, tuple(h * 0.1 for h in half))
+    tiny("white", (0, -0.16, 0.03), (0.11, 0.004, 0.075))
+    tiny("red", (-0.05, -0.166, 0.05), (0.025, 0.003, 0.03))
+    for i in range(3):
+        tiny("navy", (0.04, -0.166, 0.075 - i * 0.03), (0.045, 0.003, 0.006))
 
     bm.verts.index_update()
     by_index = {v.index: (bone if isinstance(bone, dict) else {bone: 1.0}) for v, bone in owner.items()}
@@ -568,52 +582,122 @@ def clip_notice():
 
 
 def clip_emerge():
-    """Out of the notch and down onto the desk: he starts squeezed thin above the frame, as
-    if still in the notch at the top of the screen, pops out feet first with his arms up,
-    drops, lands with a big squash (the hit), bounces once and settles to rest. The drop
-    is on the root, so it reads in a preview. Plays once and ends at rest."""
-    c = Clip("emerge", 26, loops=False)
-    land = 12
-    c.move(1, up=2.6).size(1, "root", 0.7, 1.35)
-    c.move(4, up=2.45).size(4, "root", 0.72, 1.32)
-    c.move(7, up=1.6).size(7, "root", 0.8, 1.25)
-    c.move(land - 1, up=0.22).size(land - 1, "root", 0.84, 1.2)
-    c.move(land).size(land, "root", 1.3, 0.7).mark("hit", land)
-    c.move(15, up=0.05).size(15, "root", 0.92, 1.1)
-    c.move(18).size(18, "root", 1.06, 0.94)
-    c.move(21).size(21, "root", 1.0, 1.0).move(27).size(27, "root")
-    c.pair(1, "upper_arm", out=2.5).pair(land - 1, "upper_arm", out=2.3)
-    c.pair(land, "upper_arm", out=1.0, fwd=0.2).pair(16, "upper_arm", out=0.6).pair(22, "upper_arm").pair(27, "upper_arm")
-    c.pair(1, "thigh").pair(land - 1, "thigh", fwd=0.15).pair(land, "thigh").pair(27, "thigh")
-    c.pair(1, "ear", fwd=-0.1).pair(land - 1, "ear", fwd=-0.25).pair(land, "ear", fwd=0.35, out=0.2)
-    c.pair(16, "ear", fwd=-0.1).pair(20, "ear", fwd=0.08).pair(24, "ear").pair(27, "ear")
-    c.pose(1, "head").pose(land, "head", fwd=0.1).pose(16, "head", fwd=-0.04).pose(21, "head").pose(27, "head")
-    c.pose(1, "tail_1", fwd=0.5).pose(land, "tail_1", fwd=-0.2).pose(17, "tail_1", fwd=0.15).pose(22, "tail_1").pose(27, "tail_1")
+    """Down out of the notch, in place. The app moves him from the notch to the desk and
+    times the drop so that he lands on the hit. He starts stretched thin with his arms up,
+    as if falling, lands with a big squash (the hit), bounces once and settles to rest.
+    The root stays on the floor."""
+    c = Clip("emerge", 20, loops=False)
+    land = 5
+    c.size(1, "root", 0.75, 1.3).size(land - 1, "root", 0.78, 1.28)
+    c.size(land, "root", 1.3, 0.7).mark("hit", land)
+    c.size(8, "root", 0.92, 1.1).size(11, "root", 1.06, 0.94).size(14, "root").size(21, "root")
+    c.pair(1, "upper_arm", out=2.4).pair(land - 1, "upper_arm", out=2.3)
+    c.pair(land, "upper_arm", out=1.0, fwd=0.2).pair(9, "upper_arm", out=0.6).pair(15, "upper_arm").pair(21, "upper_arm")
+    c.pair(1, "thigh", fwd=0.15).pair(land - 1, "thigh", fwd=0.15).pair(land, "thigh").pair(21, "thigh")
+    c.pair(1, "ear", fwd=-0.25).pair(land, "ear", fwd=0.35, out=0.2)
+    c.pair(9, "ear", fwd=-0.1).pair(13, "ear", fwd=0.08).pair(17, "ear").pair(21, "ear")
+    c.pose(1, "head", fwd=-0.05).pose(land, "head", fwd=0.1).pose(9, "head", fwd=-0.04).pose(14, "head").pose(21, "head")
+    c.pose(1, "tail_1", fwd=0.5).pose(land, "tail_1", fwd=-0.2).pose(10, "tail_1", fwd=0.15).pose(15, "tail_1").pose(21, "tail_1")
     return c
 
 
 def clip_retreat():
-    """Back up into the notch: from rest he crouches, holds it, then springs straight up
-    (the hit is the take-off), stretching thin, and is gone out of the top of the frame.
-    It ends up there, not at rest: the app hides him and shows the notch when it ends."""
-    c = Clip("retreat", 20, loops=False)
+    """Back up into the notch, in place. From rest he crouches, holds it, then springs (the
+    hit is the take-off) into a tall stretch with his arms up, and holds that to the end.
+    The app starts moving him up on the hit and hides him in the notch. The root stays on
+    the floor, and the clip ends stretched, not at rest."""
+    c = Clip("retreat", 15, loops=False)
     off = 8
-    c.move(1).size(1, "root")
-    c.move(5).size(5, "root", 1.15, 0.84).move(off - 1).size(off - 1, "root", 1.17, 0.82)
-    c.move(off, up=0.15).size(off, "root", 0.8, 1.3).mark("hit", off)
-    c.move(12, up=1.4).size(12, "root", 0.74, 1.36)
-    c.move(16, up=2.8).size(16, "root", 0.72, 1.36).move(21, up=3.2).size(21, "root", 0.72, 1.36)
+    c.size(1, "root").size(5, "root", 1.15, 0.84).size(off - 1, "root", 1.17, 0.82)
+    c.size(off, "root", 0.8, 1.3).mark("hit", off)
+    c.size(11, "root", 0.72, 1.38).size(16, "root", 0.72, 1.38)
     c.pair(1, "upper_arm").pair(5, "upper_arm", fwd=-0.45, out=0.2).pair(off - 1, "upper_arm", fwd=-0.5, out=0.2)
-    c.pair(off, "upper_arm", out=2.5).pair(21, "upper_arm", out=2.6)
-    c.pair(1, "thigh").pair(5, "thigh", fwd=0.25).pair(off - 1, "thigh", fwd=0.25).pair(off, "thigh", fwd=-0.1).pair(21, "thigh")
-    c.pose(1, "head").pose(5, "head", fwd=0.1).pose(off, "head", fwd=-0.1).pose(21, "head", fwd=-0.05)
-    c.pair(1, "ear").pair(5, "ear", fwd=0.15).pair(off, "ear", fwd=-0.3).pair(21, "ear", fwd=-0.35)
-    c.pose(1, "tail_1").pose(off, "tail_1", fwd=-0.35).pose(21, "tail_1", fwd=-0.4)
+    c.pair(off, "upper_arm", out=2.4).pair(11, "upper_arm", out=2.6).pair(16, "upper_arm", out=2.6)
+    c.pair(1, "thigh").pair(5, "thigh", fwd=0.25).pair(off - 1, "thigh", fwd=0.25).pair(off, "thigh", fwd=-0.1).pair(16, "thigh", fwd=-0.1)
+    c.pose(1, "head").pose(5, "head", fwd=0.1).pose(off, "head", fwd=-0.1).pose(16, "head", fwd=-0.06)
+    c.pair(1, "ear").pair(5, "ear", fwd=0.15).pair(off, "ear", fwd=-0.3).pair(16, "ear", fwd=-0.35)
+    c.pose(1, "tail_1").pose(off, "tail_1", fwd=-0.35).pose(16, "tail_1", fwd=-0.4)
+    return c
+
+
+def clip_stroll():
+    """A relaxed slow walk round the desk: paws behind his back, small slow steps, a soft
+    bob, and his head turning to look about him, once each way a loop."""
+    c = Clip("stroll", 40)
+    walk_cycle(c, stride=0.25, bob=0.02, squash=0.03, swing=0, roll=0.05, arms=False, shin=0.12, head_level=0.02)
+    c.pair(1, "upper_arm", fwd=-0.55, out=-0.12)
+    c.pair(1, "paw", fwd=-0.35, out=-0.3)
+    q = c.length // 4
+    for i, turn in enumerate((0.0, 0.35, 0.0, -0.35)):
+        level = -0.02 if i % 2 == 0 else 0.02
+        c.pose(1 + i * q, "head", fwd=level, turn=turn)
+    c.pose(1, "chest", fwd=-0.03)
+    return c
+
+
+def clip_wait():
+    """Waiting on you: arms folded as far as stubby arms fold, a foot tapping twice a
+    second (a tap on each), weight on the other leg, head tipped, tail tip flicking."""
+    c = Clip("wait", 24)
+    c.pair(1, "upper_arm", fwd=1.15, out=-0.55)
+    c.pair(1, "paw", out=-1.1, fwd=0.2)
+    c.pose(1, "root", side=0.04).pose(1, "chest", fwd=-0.04)
+    c.pose(1, "head", side=0.12, fwd=0.03).pose(13, "head", side=0.15, fwd=0.03)
+    for toe_up, down in ((5, 8), (17, 20)):
+        c.pose(1 if toe_up == 5 else 10, "foot.R").pose(toe_up, "foot.R", fwd=-0.55).pose(down, "foot.R")
+        c.size(toe_up, "root", 0.99, 1.012).size(down, "root", 1.025, 0.98)
+        c.mark("tap", down)
+    c.size(1, "root").size(11, "root").size(23, "root")
+    c.pose(1, "foot.R").pose(23, "foot.R")
+    c.pose(1, "tail_3").pose(9, "tail_3", turn=0.35).pose(12, "tail_3").pose(21, "tail_3", turn=-0.35)
+    return c
+
+
+def clip_point():
+    """'I'm watching you', for a paw with no fingers: the right paw comes up to his
+    glasses and holds, then thrusts out at you (the hit), holds, and goes back to rest."""
+    c = Clip("point", 32, loops=False)
+    thrust = 14
+    c.pose(1, "upper_arm.R").pose(5, "upper_arm.R", fwd=2.6, out=-0.35).pose(11, "upper_arm.R", fwd=2.65, out=-0.35)
+    c.pose(thrust, "upper_arm.R", fwd=1.7, out=0.4).pose(24, "upper_arm.R", fwd=1.65, out=0.4)
+    c.pose(29, "upper_arm.R").pose(33, "upper_arm.R")
+    c.pose(1, "paw.R").pose(5, "paw.R", fwd=0.6).pose(11, "paw.R", fwd=0.6).pose(thrust, "paw.R", fwd=-0.25)
+    c.pose(24, "paw.R", fwd=-0.25).pose(29, "paw.R").pose(33, "paw.R")
+    c.pose(1, "chest").pose(5, "chest", fwd=-0.04).pose(11, "chest", fwd=-0.05).pose(thrust, "chest", fwd=0.12)
+    c.pose(24, "chest", fwd=0.1).pose(29, "chest").pose(33, "chest")
+    c.pose(1, "head").pose(5, "head", side=0.06).pose(11, "head", side=0.06).pose(thrust, "head", fwd=0.08)
+    c.pose(24, "head", fwd=0.07).pose(29, "head").pose(33, "head")
+    c.size(1, "root").size(thrust - 1, "root").size(thrust, "root", 1.06, 0.95).size(17, "root").size(33, "root")
+    c.mark("hit", thrust)
+    c.pair(1, "ear").pair(5, "ear", fwd=0.1).pair(thrust, "ear", fwd=-0.3, out=0.3).pair(24, "ear", fwd=-0.25, out=0.25).pair(33, "ear")
+    return c
+
+
+def clip_present():
+    """Showing you your report card: both paws come up in front of him and the card pops
+    out between them, facing you (the hit is the card at full size), a proud little
+    bounce, a hold, then the card goes away and he is back at rest."""
+    c = Clip("present", 40, loops=False)
+    up = 10
+    c.pair(1, "upper_arm").pair(6, "upper_arm", fwd=1.2, out=-0.2).pair(up, "upper_arm", fwd=1.35, out=-0.3)
+    c.pair(30, "upper_arm", fwd=1.35, out=-0.3).pair(35, "upper_arm", fwd=0.8).pair(41, "upper_arm")
+    c.pair(1, "paw").pair(up, "paw", fwd=0.4, out=-0.4).pair(30, "paw", fwd=0.4, out=-0.4).pair(36, "paw").pair(41, "paw")
+    c.size(1, "card").size(6, "card").size(up, "card", 10, 10).size(30, "card", 10, 10).size(34, "card").size(41, "card")
+    c.size(1, "root").size(up, "root").size(13, "root", 1.07, 0.93).size(16, "root", 0.96, 1.05).size(19, "root").size(41, "root")
+    c.move(1).move(13).move(16, up=0.03).move(19).move(41)
+    c.mark("hit", up)
+    c.pose(1, "chest").pose(up, "chest", fwd=-0.06).pose(30, "chest", fwd=-0.06).pose(36, "chest").pose(41, "chest")
+    c.pose(1, "head").pose(up, "head", side=-0.1, fwd=-0.06).pose(30, "head", side=-0.12, fwd=-0.06).pose(36, "head").pose(41, "head")
+    c.pose(1, "tail_1").pose(up, "tail_1", fwd=0.35).pose(34, "tail_1").pose(41, "tail_1")
+    for i, f in enumerate(range(14, 31, 4)):
+        c.pose(f, "tail_2", turn=0.3 if i % 2 == 0 else -0.3)
+    c.pose(1, "tail_2").pose(34, "tail_2").pose(41, "tail_2")
     return c
 
 
 CLIPS = [clip_idle, clip_walk, clip_carry, clip_watch, clip_suspicious, clip_scold,
-         clip_march, clip_close, clip_notice, clip_emerge, clip_retreat]
+         clip_march, clip_close, clip_notice, clip_emerge, clip_retreat, clip_stroll,
+         clip_wait, clip_point, clip_present]
 
 
 # --- keying ------------------------------------------------------------------------------
@@ -703,8 +787,8 @@ def build(out_path, force=False):
 
 # The order the manager uses them: on duty in the notch, he catches you, pops out onto
 # the desk, tells you off, marches over, shuts the tab and goes back up.
-CLIP_ORDER = ["idle", "walk", "carry", "watch", "suspicious", "notice", "emerge", "scold",
-              "march", "close", "retreat"]
+CLIP_ORDER = ["idle", "walk", "stroll", "carry", "wait", "watch", "suspicious", "notice",
+              "emerge", "point", "scold", "march", "close", "present", "retreat"]
 
 
 def add_label(camera, size=0.09, at=(-0.68, 0.6, -1.0), colour=(0.1, 0.1, 0.12, 1.0)):
@@ -746,6 +830,9 @@ def render_clips(folder, text_data, shots=6, loops_in_video=3, loops_in_reel=2, 
     sheet = []
     for name in [n for n in CLIP_ORDER if n in bpy.data.actions]:
         action = bpy.data.actions[name]
+        # A bone the clip does not key keeps whatever the last clip left on it, so start
+        # each clip from rest, as the app does.
+        rest(rig)
         rig.animation_data.action = action
         first, last = int(action.frame_start), int(action.frame_end)
         marks = {int(m.frame): m.name for m in action.pose_markers}
@@ -830,6 +917,9 @@ def stitch(folder):
         bpy.data.images.remove(first)
         scene = bpy.data.scenes.new("video_" + name)
         scene.render.fps = FPS
+        # The frames are already finished pictures: pass them through as they are.
+        scene.view_settings.view_transform = "Standard"
+        scene.view_settings.look = "None"
         scene.render.resolution_x, scene.render.resolution_y = w, h
         scene.render.resolution_percentage = 100
         editor = scene.sequence_editor_create()

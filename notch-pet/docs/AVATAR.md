@@ -580,7 +580,7 @@ each bone at a different moment).
 
 `avatar/blender/make_cat_blockout.py` builds `cat_blockout.blend`: a predicted rig for the
 humanoid cat manager, a generic blob body after the reference picture (round head, suit,
-tie, square glasses, no detail), and eleven clips (nine the app uses now, two proposed), keyed pose to pose in an Animal Crossing
+tie, square glasses, no detail), and fifteen clips (nine the app uses now, six proposed), keyed pose to pose in an Animal Crossing
 style. Exported, it is `export/cat.usdz` and `cat.clips.json`, and `export/preview/` has an
 MP4 of each clip, a reel of them all and a contact sheet. Run on Blender 5.2.3, exported,
 and read by `avatar-check` (9 of 24 clips, eyes found).
@@ -594,23 +594,32 @@ Clips: `idle`, `walk`, `carry`, `watch`, `suspicious`, `scold` (`tap` on 13 and 
 `march` (`tap` on each footfall), `close` (one-paw bonk, `hit` on 13), `notice` (once,
 `hit` on 5). The other 15 fall back to stand-ins.
 
-**Two proposed clips, not in `ClipList` yet.** He is either in a call in the notch or
-out on the desk, never both. When he gets cross he pops out of the notch and drops onto
-the desk, and when it is over he jumps back up into it. The blockout has a clip for each
-way. The app does not ask for them yet (`avatar-check` lists them as not on the list),
-and the names are a proposal for whoever adds the states:
+**Six proposed clips, not in `ClipList` yet.** He is either in a call in the notch or
+out on the desk, never both, and he should be out on the desk more. The blockout has a
+clip for each way between the two, and four more for the desk. The app does not ask for
+them yet (`avatar-check` lists them as not on the list), and the names are a proposal for
+whoever adds the states:
 
-| Clip | Loop | What it is | Mark |
-|---|---|---|---|
-| `emerge` | no | Starts squeezed thin above the frame, as if in the notch, drops feet first with his arms up, lands with a big squash, bounces once and settles. Ends at rest. 26 frames | `hit` on the landing, frame 12 |
-| `retreat` | no | From rest: crouch, hold, spring straight up and stretch out of the top of the frame. Ends up there, not at rest, so the app should hide him when it ends. 20 frames | `hit` on the take-off, frame 8 |
+| Clip | Loop | Frames | What it is | Mark |
+|---|---|---|---|---|
+| `emerge` | no | 20 | Down out of the notch, in place. Starts stretched thin with his arms up, as if falling, lands with a big squash, bounces once and settles to rest | `hit` on the landing, frame 5 |
+| `retreat` | no | 15 | Back up into the notch, in place. From rest: crouch, hold, spring into a tall stretch with his arms up, and hold it. Ends stretched, not at rest | `hit` on the take-off, frame 8 |
+| `stroll` | yes | 40 | A relaxed slow walk, paws behind his back, head turning to look about. Faces the front, like `walk` | none |
+| `wait` | yes | 24 | Arms folded, weight on one leg, head tipped, a foot tapping twice a second, the tail tip flicking | `tap` on each foot tap, frames 8 and 20 |
+| `point` | no | 32 | "I'm watching you" for a paw with no fingers: paw up to his glasses, hold, thrust out at you, hold, back to rest | `hit` on the thrust, frame 14 |
+| `present` | no | 40 | Both paws come up and a report card pops out in front of him, facing you, a proud bounce, a hold, then it goes away | `hit` when the card is full size, frame 10 |
 
-The up and down travel is on the `root` bone (2.6 units above the desk at the top of
-`emerge`, 3.2 at the end of `retreat`), so it reads in a preview. The app may rather move
-him itself, from the notch to the desk: if so these are easy to make in place, with the
-same squash and stretch and the `root` kept on the floor.
+`emerge` and `retreat` keep the `root` on the floor. The app moves him between the notch
+and the desk itself, times the drop to land on `emerge`'s hit and starts the rise on
+`retreat`'s hit. The desk view is about 80 points tall, so look at the clips small.
 
-The rig is called `Cat`, 23 bones. Name the real rig's bones the same and the clips play on
+The report card is part of the one mesh, on a bone of its own, `card`, under `chest`. At
+rest it is a tenth of its size and sits inside his chest, out of sight, so every other
+clip leaves it hidden with nothing keyed. `present` shows it by scaling `card` up ten.
+That way the export stays one mesh on one armature. A real model can do the same: build
+the card small inside the body, weight it to `card`, and scale the bone in the clip.
+
+The rig is called `Cat`, 24 bones. Name the real rig's bones the same and the clips play on
 it with no changes:
 
 | Bone | What it is |
@@ -622,6 +631,7 @@ it with no changes:
 | `tail_1`, `tail_2`, `tail_3` | from the hips out to the tip |
 | `upper_arm.L`, `paw.L` (and `.R`) | stubby arm, then the round paw. No fingers |
 | `thigh.L`, `shin.L`, `foot.L` (and `.R`) | short leg, then the foot pointing forward |
+| `card` | the report card, under `chest`. Only `present` uses it. A real model can leave it out |
 
 Every clip is written in plain words in the script (`fwd`, `out`, `turn`, `size`, `move`),
 so a pose can be changed there and the file made again, or the keys moved by hand in
