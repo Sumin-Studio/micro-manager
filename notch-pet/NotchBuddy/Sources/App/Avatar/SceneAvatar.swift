@@ -119,6 +119,15 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
             ?? Bundle.main.url(forResource: "avatar", withExtension: "usdz")
     }
 
+    /// Reads a model the way every part of the app must. A model somebody else made has
+    /// no clip list next to it, so it plays the built-in model's clips on its own bones,
+    /// matched by name (AvatarKit's Borrow). A nil tuning is read from next to the model.
+    static func read(_ url: URL, exact: Bool = false, tuning: Tuning? = nil) throws -> AvatarModel {
+        let lender = builtInModelURL()
+        return try AvatarModel(contentsOf: url, exact: exact, tuning: tuning,
+                               borrowing: lender, lenderTuning: lender.map { Self.tuning(for: $0) })
+    }
+
     /// Where a model's tuning is kept: next to a model you picked. The built-in model's
     /// is in Application Support, because the app itself is not to be written into.
     static func tuningURL(for model: URL) -> URL {
@@ -148,7 +157,7 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
 
         if let url = Self.modelURL() {
             do {
-                let read = try AvatarModel(contentsOf: url, tuning: Self.tuning(for: url))
+                let read = try Self.read(url, tuning: Self.tuning(for: url))
                 model = read
                 turner.addChildNode(read.node)
                 stage.light(read.tuning)
@@ -168,7 +177,12 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
                 tuningSink = AvatarRegistry.shared.tunings.sink { [weak self] new in
                     MainActor.assumeIsolated { self?.retune(new) }
                 }
-                Self.log("\(url.lastPathComponent), \(read.coverage.found) of \(read.coverage.wanted) clips")
+                var words = "\(url.lastPathComponent), \(read.coverage.found) of \(read.coverage.wanted) clips"
+                if let borrowed = read.borrowed {
+                    words += borrowed.noBones ? ", borrowed from \(borrowed.from), no bones so he moves in one piece"
+                        : ", borrowed from \(borrowed.from), \(borrowed.match.found.count) of \(Part.allCases.count) parts matched"
+                }
+                Self.log(words)
             } catch {
                 // The Avatar page says why in full. Here the sphere stands in.
                 Self.log("\(url.lastPathComponent) could not be used: \(error.localizedDescription)")

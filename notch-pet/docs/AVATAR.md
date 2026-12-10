@@ -385,6 +385,43 @@ cd avatar && swift run avatar-check /path/to/export/avatar.usdz /folder/for/pict
 It prints the same list the Avatar page shows and draws four moments of every clip into
 `clips.png`.
 
+### A model somebody else made
+
+Any USDZ can be picked on the Avatar page, not only one made with our export. A model
+with no `.clips.json` next to it has no clips the app knows, so it borrows the built-in
+model's: every clip is played on the other model's own bones.
+
+- **Bones are matched by name.** `BoneMatch` reads the words in each bone's name and works
+  out which of 23 parts it is (root, hips, spine, chest, neck, head, two eyes, two ears,
+  three tail bones, and for each side an upper arm, a paw, a thigh, a shin and a foot).
+  It knows the names Mixamo, VRM, Unreal, 3ds Max Biped and plain Blender rigs use
+  ("mixamorig_LeftUpLeg", "J_Bip_L_UpperArm", "calf_l", "Arm.L.001"). Finger, twist and
+  helper bones are never picked. A four-legged animal's front legs take the arms' part.
+- **A turn is carried over as a turn in his own space**, so it does not matter which way
+  a bone's axes point or how it is rolled. An arm, a leg or a tail is first lined up with
+  ours: a model that stands with its arms straight out drops them the way ours does.
+- **Only his hips are moved**, by a share of his size. Every other bone only turns, so
+  the model keeps its own proportions.
+- **A part the model lacks** hands its turn to the next one down where that makes sense
+  (no neck: the head takes it). Otherwise it is left out, and nothing breaks.
+- **A model with no bone for his hips, or no bones at all, moves in one piece**: it hops,
+  leans and squashes about the middle of its feet. A clip that would move nothing it has
+  is left out, and the app's own motion plays for it.
+- **His eyes and head** are found by the same match, so the eyes follow the pointer.
+- **A model that faces away** is turned round once, as it is picked, when the bones named
+  left are on its right. After that which way he faces is the Studio page's to say.
+
+The Avatar page says how many parts were matched and which had no bone. To see it
+without the app, give `avatar-check` the built-in model to borrow from:
+
+```bash
+cd avatar && swift run avatar-check /someone/elses.usdz /folder/for/pictures --borrow blender/export/octopus.usdz
+```
+
+It is a best guess, not a retargeting tool: feet are not pinned to the floor, and fingers
+and faces do not move. Only what SceneKit reads can be picked, which means USDZ (and
+`.usdc`, `.dae`, `.obj`, `.scn`), not `.glb`, `.fbx` or `.vrm`.
+
 **The model built into the app** is whatever is in `avatar/blender/export/octopus.usdz`
 and `octopus.clips.json` when the app is built: `project.yml` copies those two in. With no
 file picked on the Avatar page, that is the model the 3D avatar shows. So exporting

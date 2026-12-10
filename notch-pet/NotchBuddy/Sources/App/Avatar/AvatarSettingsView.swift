@@ -47,7 +47,7 @@ struct AvatarSettingsView: View {
                                 Button("Clear") { setModel(nil) }
                             }
                         }
-                        Text("Export from Blender with avatar/blender/export_avatar.py. It writes the model and its clip list side by side: pick the .usdz. He reads it again by himself when you export again. See docs/AVATAR.md.")
+                        Text("Export from Blender with avatar/blender/export_avatar.py. It writes the model and its clip list side by side: pick the .usdz. He reads it again by himself when you export again. Any other USDZ works too: with no clip list next to it, he plays the built-in animations on its bones, matched by their names. See docs/AVATAR.md.")
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -122,9 +122,25 @@ struct AvatarSettingsView: View {
     private func setModel(_ path: String?) {
         modelPath = path ?? ""
         UserDefaults.standard.set(path ?? "", forKey: SceneAvatar.modelPathKey)
+        if let path { Self.faceFront(URL(fileURLWithPath: path)) }
         // Rebuild every renderer so the new model loads.
         let k = registry.kind
         registry.kind = k
+    }
+}
+
+extension AvatarSettingsView {
+    /// A model somebody else made may face away from us. Its bones say so (the ones named
+    /// left are on its right), and then it is turned round once, as it is picked, in the
+    /// tuning file next to it. Never for a model that already has a tuning file: from
+    /// then on which way he faces is the Studio page's to say.
+    static func faceFront(_ model: URL) {
+        let file = SceneAvatar.tuningURL(for: model)
+        guard !FileManager.default.fileExists(atPath: file.path),
+              let read = try? SceneAvatar.read(model), let turn = read.suggestedFacing else { return }
+        var tuning = read.tuning
+        tuning.rig.faces = turn
+        try? tuning.write(to: file)
     }
 }
 
@@ -145,6 +161,12 @@ struct ModelReportView: View {
                 Spacer()
                 Button("Read again") { AvatarRegistry.shared.reload() }
                     .controlSize(.small)
+            }
+            if let borrowing = report.borrowing {
+                Text(borrowing)
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(report.notes, id: \.self) { note in
                 Text(note)
