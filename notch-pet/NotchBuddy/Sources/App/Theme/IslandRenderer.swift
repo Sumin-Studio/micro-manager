@@ -63,7 +63,7 @@ enum IslandRenderer {
         try? "done".write(to: dir.appendingPathComponent("done.txt"), atomically: true, encoding: .utf8)
     }
 
-    /// A made-up call for the pictures: the telling-off, your answer and his, with the countdown.
+    /// A made-up call for the pictures: the telling-off, your answer and his.
     private static func stageCall(ended: Bool, ringing: Bool) {
         let reddit = Offence(entry: "reddit.com", name: "reddit.com", kind: .site, app: "Safari", bundleID: "com.apple.Safari")
         let lines: [(Call.Who, String)] = [
@@ -74,7 +74,6 @@ enum IslandRenderer {
         ManagerCall.shared.pretend(ringing ? .ringing : ended ? .over : .live, topic: Lines.callTopic(reddit, pick: 0),
                                    lines: ringing ? [] : lines,
                                    replies: ringing || ended ? [] : [BubbleButton(answer: .thisIsWork, title: "This is work"),
-                                                                     BubbleButton(answer: .blockIt, title: "Block it")],
-                                   countdown: ringing || ended ? nil : CallCountdown(what: reddit.name, seconds: 7, from: 10))
+                                                                     BubbleButton(answer: .blockIt, title: "Block it")])
     }
 }

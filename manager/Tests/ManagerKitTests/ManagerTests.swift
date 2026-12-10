@@ -117,6 +117,31 @@ private struct Run {
     #expect(run.manager.session?.tellingsOff == 1)
 }
 
+/// The user's rule: he cannot close a tab from a call. Until the app says he is out by your
+/// window, the ladder waits at the walk over, and the countdown starts in full once he is there.
+@Test func heOnlyCountsDownAndClosesOnceHeIsByTheWindow() {
+    var run = Run()
+    run.manager.start(task: "Write the report", minutes: 25, now: run.now)
+    run.manager.outOfReach = true
+
+    run.watch(reddit, for: 61)
+    #expect(run.last.mood == .marching)
+    // Long past the close: still on the call, so nothing is counted down or closed.
+    run.watch(reddit, for: 60)
+    #expect(run.last.mood == .marching)
+    #expect(run.last.closesIn == nil)
+    #expect(!run.names.contains("close"))
+
+    // He is down by the window: the countdown starts from the top.
+    run.manager.outOfReach = false
+    run.watch(reddit, for: 1)
+    #expect(run.last.mood == .countdown)
+    #expect(run.last.closesIn == 10)
+    run.watch(reddit, for: 10)
+    #expect(run.last.mood == .closing)
+    #expect(run.names == ["doubt", "scold", "march", "close"])
+}
+
 @Test func aQuickLookAwayDoesNotResetTheClockButStayingOnTaskDoes() {
     var run = Run()
     run.manager.start(task: "Write the report", minutes: 25, now: run.now)

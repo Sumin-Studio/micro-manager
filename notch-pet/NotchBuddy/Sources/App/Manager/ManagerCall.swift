@@ -14,14 +14,14 @@ enum CallLayout {
     static let photo = CGRect(x: 16, y: 36, width: 48, height: 48)
     static let photoCorner: CGFloat = 12
 
-    /// On the call: the notch's own band on top, his picture on the left and the chat on the
-    /// right, and the call's buttons in a bar along the bottom, as a call app has them.
+    /// On the call: the notch's own band on top, his picture on the left with the call's
+    /// buttons in a bar under it, and the chat on the right, the whole height.
     static let callSize = CGSize(width: IslandConst.expandedWidth, height: 298)
     static let band: CGFloat = 40
     static let tile = CGRect(x: 14, y: band, width: 212, height: 186)
     static let tileCorner: CGFloat = 24
-    static let chat = CGRect(x: tile.maxX + 12, y: band, width: callSize.width - tile.maxX - 26, height: tile.height)
-    static let controls = CGRect(x: 14, y: tile.maxY + 10, width: callSize.width - 28, height: 52)
+    static let controls = CGRect(x: tile.minX, y: tile.maxY + 10, width: tile.width, height: 52)
+    static let chat = CGRect(x: tile.maxX + 12, y: band, width: callSize.width - tile.maxX - 26, height: controls.maxY - band)
 
     /// What he is cut to while he is in a call view: his picture. nil for any other view.
     static func botMask(for view: IslandView) -> (rect: CGRect, corner: CGFloat)? {
@@ -30,20 +30,6 @@ enum CallLayout {
         case .call:     return (tile, tileCorner)
         default:        return nil
         }
-    }
-}
-
-/// His countdown, shown on his picture rather than said every second.
-struct CallCountdown: Equatable {
-    var what: String
-    var seconds: Int
-    /// Where this countdown started, so the dial's ring can run down.
-    var from: Int
-
-    init(what: String, seconds: Int, from: Int? = nil) {
-        self.what = what
-        self.seconds = seconds
-        self.from = max(from ?? seconds, seconds)
     }
 }
 
@@ -60,7 +46,6 @@ final class ManagerCall: ObservableObject {
     @Published private(set) var replies: [BubbleButton] = []
     /// He is typing his next line.
     @Published private(set) var typing = false
-    @Published private(set) var countdown: CallCountdown?
     /// Goes up each time you press your microphone, so the button can shake.
     @Published private(set) var micPresses = 0
 
@@ -110,7 +95,6 @@ final class ManagerCall: ObservableObject {
         call = Call(topic: topic, at: Date())
         replies = []
         typing = false
-        countdown = nil
         outbox = []
         talking = false
         hangUpAfter = nil
@@ -208,15 +192,6 @@ final class ManagerCall: ObservableObject {
         call?.note(Lines.onlyHostCanUnmute, at: Date())
     }
 
-    /// The closing countdown, on his picture in place of his name. nil takes it away.
-    func count(_ seconds: Int?, of what: String) {
-        let start = countdown?.what == what ? countdown?.from : nil
-        let next = seconds.map { CallCountdown(what: what, seconds: $0, from: start) }
-        guard next != countdown else { return }
-        countdown = next
-        keepAwake()
-    }
-
     // MARK: Hanging up
 
     /// He hangs up `seconds` after his last line has gone out. `gone` runs once the island
@@ -256,7 +231,6 @@ final class ManagerCall: ObservableObject {
         onOver()
         replies = []
         typing = false
-        countdown = nil
         outbox = []
         talking = false
         hangUpAfter = nil
@@ -278,7 +252,7 @@ final class ManagerCall: ObservableObject {
 
     /// Practice only: a call with lines already in it, so the look can be checked
     /// (IslandRenderer, and the `/call` link).
-    func pretend(_ phase: Call.Phase, topic: String, lines: [(Call.Who, String)], replies: [BubbleButton], countdown: CallCountdown?) {
+    func pretend(_ phase: Call.Phase, topic: String, lines: [(Call.Who, String)], replies: [BubbleButton]) {
         turn += 1
         let now = Date()
         var made = Call(topic: topic, at: now.addingTimeInterval(-47))
@@ -293,7 +267,6 @@ final class ManagerCall: ObservableObject {
         if phase == .over { made.hangUp(at: now) }
         call = made
         self.replies = replies
-        self.countdown = countdown
         typing = false
     }
 
@@ -303,7 +276,6 @@ final class ManagerCall: ObservableObject {
         onOver()
         call = nil
         replies = []
-        countdown = nil
         typing = false
     }
 

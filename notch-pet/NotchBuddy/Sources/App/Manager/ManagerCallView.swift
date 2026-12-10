@@ -2,8 +2,9 @@ import ManagerKit
 import SwiftUI
 
 // His call, drawn in the island in the chrome look Simon picked from a phone's music player
-// (Y2K), laid out as a call: his picture on the left with his name on it, the chat on the
-// right, and the call's buttons in a bar along the bottom, the glossy pink hang-up among them.
+// (Y2K), laid out as a call: his picture on the left with his name on it and the call's
+// buttons in a bar under it, the glossy pink hang-up among them, and the chat on the right.
+// There is no closing countdown here: he can only close a tab from your window, out on the desk.
 // Two layers, because he sits between them: the island's one BotPlacement draws him over
 // `ManagerCallView` and under `ManagerCallFront`, in the frames `CallLayout` gives. Every colour
 // and font is a `chrome…` token in NotchTheme, and the parts (`ChromeSurface`, `ChromeDial`…)
@@ -25,8 +26,8 @@ struct ManagerCallView: View {
     }
 }
 
-/// Over him: his picture's white edge, his name on it (or the closing countdown in its place),
-/// and "Call ended". No picture of you: he is the only one on screen.
+/// Over him: his picture's white edge, his name on it, and "Call ended". No picture of you:
+/// he is the only one on screen.
 struct ManagerCallFront: View {
     @ObservedObject var call: ManagerCall
     let view: IslandView
@@ -41,17 +42,11 @@ struct ManagerCallFront: View {
                     .offset(x: art.0.minX, y: art.0.minY)
             }
             if view == .call, call.call?.phase != .over {
-                // His name at the bottom left of his picture, where a call puts it, and the
-                // closing countdown at the top, over his head rather than over him.
+                // His name at the bottom left of his picture, where a call puts it.
                 CallNameTag()
                     .frame(width: art.0.width - 16, height: art.0.height - 16, alignment: .bottomLeading)
                     .offset(x: art.0.minX + 8, y: art.0.minY + 8)
-                if let countdown = call.countdown {
-                    CallCountdownTag(countdown: countdown)
-                        .frame(width: art.0.width - 16, alignment: .topLeading)
-                        .offset(x: art.0.minX + 8, y: art.0.minY + 8)
-                        .transition(.scale(scale: 0.85, anchor: .topLeading).combined(with: .opacity))
-                }
+                    .transition(.opacity)
             }
             if view == .call, let made = call.call, made.phase == .over {
                 CallEndedCurtain(length: made.length(at: Date()))
@@ -62,7 +57,6 @@ struct ManagerCallFront: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .animation(.easeOut(duration: 0.25), value: call.call?.phase)
-        .animation(.spring(response: 0.32, dampingFraction: 0.75), value: call.countdown == nil)
     }
 }
 
@@ -193,7 +187,8 @@ private struct CallWindow: View {
     }
 }
 
-/// The top band, beside the notch: his notes, always on.
+/// The top band, either side of the notch: his notes on the left, the meeting and its clock
+/// on the right.
 private struct CallBand: View {
     @ObservedObject var call: ManagerCall
     let notchGap: CGFloat
@@ -202,7 +197,17 @@ private struct CallBand: View {
         HStack(spacing: 8) {
             NotesChip()
             Spacer(minLength: notchGap)
+            Text(call.call?.topic ?? "")
+                .lineLimit(1)
+                .truncationMode(.tail)
+            TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                Text(Call.clock(call.call?.length(at: timeline.date) ?? 0))
+                    .monospacedDigit()
+            }
+            .fixedSize()
         }
+        .font(NotchTheme.chromeSmall)
+        .foregroundColor(NotchTheme.chromeMuted)
         .padding(.horizontal, 16)
         .opacity(call.call?.phase == .over ? 0.45 : 1)
         .animation(.easeOut(duration: 0.2), value: call.call?.phase)
@@ -234,49 +239,27 @@ private struct NotesChip: View {
     }
 }
 
-/// The call's buttons, where a call app keeps them: a bar along the bottom with your mic, your
-/// camera and the glossy pink hang-up in the middle, the meeting's name on the left and its
-/// clock on the right.
+/// The call's buttons, where a call app keeps them: in a bar under his picture, your mic,
+/// your camera and the glossy pink hang-up.
 private struct CallControls: View {
     @ObservedObject var call: ManagerCall
 
     var body: some View {
-        let live = call.call?.phase == .live
-        ZStack {
-            HStack(spacing: 8) {
-                Text(call.call?.topic ?? "")
-                    .font(NotchTheme.chromeSmall)
-                    .foregroundColor(NotchTheme.chromeMuted)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: CallLayout.controls.width / 2 - 100, alignment: .leading)
-                Spacer(minLength: 0)
-                TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    Text(Call.clock(call.call?.length(at: timeline.date) ?? 0))
-                        .font(NotchTheme.chromeSmall)
-                        .foregroundColor(NotchTheme.chromeMuted)
-                        .monospacedDigit()
-                }
-                .fixedSize()
+        HStack(spacing: 12) {
+            Button { call.pressMic() } label: {
+                CallKnob(symbol: "mic.slash.fill", tint: NotchTheme.chromePink)
             }
-            .padding(.horizontal, 20)
-
-            HStack(spacing: 12) {
-                Button { call.pressMic() } label: {
-                    CallKnob(symbol: "mic.slash.fill", tint: NotchTheme.chromePink)
-                }
-                .buttonStyle(ChromePressStyle())
-                .modifier(Shake(presses: CGFloat(call.micPresses)))
-                .animation(.linear(duration: 0.4), value: call.micPresses)
-                .help("Muted by the host")
-                CallKnob(symbol: "video.slash.fill", tint: NotchTheme.chromeMuted)
-                    .help("Camera off")
-                ChromeGlossButton(symbol: "phone.down.fill", size: 44, help: "Hang up on him") { call.leave() }
-            }
-            .disabled(!live)
+            .buttonStyle(ChromePressStyle())
+            .modifier(Shake(presses: CGFloat(call.micPresses)))
+            .animation(.linear(duration: 0.4), value: call.micPresses)
+            .help("Muted by the host")
+            CallKnob(symbol: "video.slash.fill", tint: NotchTheme.chromeMuted)
+                .help("Camera off")
+            ChromeGlossButton(symbol: "phone.down.fill", size: 44, help: "Hang up on him") { call.leave() }
         }
+        .disabled(call.call?.phase != .live)
         .frame(width: CallLayout.controls.width, height: CallLayout.controls.height)
-        .background(ChromeSurface(shape: Capsule(style: .continuous), lift: 5, glow: 220))
+        .background(ChromeSurface(shape: Capsule(style: .continuous), lift: 5, glow: 120))
         .opacity(call.call?.phase == .over ? 0.55 : 1)
         .animation(.easeOut(duration: 0.2), value: call.call?.phase)
     }
@@ -454,35 +437,6 @@ private struct CallNameTag: View {
         .frame(height: 28)
         .background(ChromeRaised(shape: Capsule(style: .continuous)))
         .fixedSize()
-    }
-}
-
-/// While he counts down to closing something: in place of his name, the time left in a dial
-/// whose pink ring runs out, and what he is about to close.
-private struct CallCountdownTag: View {
-    let countdown: CallCountdown
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ChromeDial(left: Double(countdown.seconds) / Double(max(countdown.from, 1)), tint: NotchTheme.chromePink, size: 34) {
-                Text("\(countdown.seconds)")
-                    .font(NotchTheme.chromeCount)
-                    .foregroundColor(NotchTheme.chromePink)
-                    .monospacedDigit()
-                    .contentTransition(.numericText(countsDown: true))
-            }
-            Text("Closing \(countdown.what)")
-                .font(NotchTheme.chromeTab)
-                .foregroundColor(NotchTheme.chromePink)
-                .lineLimit(1)
-                .truncationMode(.middle)
-        }
-        .padding(.leading, 3)
-        .padding(.trailing, 12)
-        .frame(height: 40)
-        .background(ChromeRaised(shape: Capsule(style: .continuous)))
-        .frame(maxWidth: CallLayout.tile.width - 16, alignment: .leading)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: countdown.seconds)
     }
 }
 

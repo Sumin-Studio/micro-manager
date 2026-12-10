@@ -69,6 +69,8 @@ final class ManagerHost: ObservableObject {
     private var ticks = 0
     private var pretended: Seen?
     private var lastCount: Int?
+    /// When he last set off to walk over to your window.
+    private var setOff: Date?
     /// He has said something about this stretch off task, so "Good." makes sense after it.
     private var spoke = false
     /// In the notch (on a call or not), or out on the desk. One place at a time.
@@ -216,6 +218,8 @@ final class ManagerHost: ObservableObject {
             }
             // What was in front a moment ago says nothing once he has started closing it.
             guard !closingNow else { return }
+            // He can only count down and close from your window, never from a call.
+            manager.outOfReach = whereabouts.place != .desk
             let verdict = manager.look(now: Date(), seen: seen)
             apply(verdict, seen: seen)
             maybeWalkTheFloor(seen: seen)
@@ -236,23 +240,23 @@ final class ManagerHost: ObservableObject {
 
         for event in verdict.events { handle(event) }
 
+        // He waits at the walk over until he is by your window. If the desk would not have him
+        // (a tidy was on) he is back in the notch, so he tries again every 10 seconds.
+        if verdict.mood == .marching, manager.outOfReach, whereabouts.place == .notch, !call.isOn,
+           let offence = verdict.offence, Date().timeIntervalSince(setOff ?? .distantPast) > 10 / speed {
+            handle(.march(offence))
+        }
+
         if verdict.mood == .countdown, let offence = verdict.offence, let left = verdict.closesIn, left != lastCount {
             lastCount = left
             sound("tick")
             if left <= 3 { effect(.count, saying: "\(left)") }
             let line = Lines.countdown(offence, seconds: left)
-            // He counts down out on the desk, by your window. If the desk would not have him
-            // (a tidy was on) he counts on the call: over his picture, the line said once.
-            if whereabouts.inNotch {
-                if !call.isOn { onTheCall(about: offence) }
-                call.count(left, of: offence.name)
-            }
+            // He only counts down out on the desk, by your window (`Manager.outOfReach`).
             // Out loud, the whole line the first time and then only the number: a second
             // is too short for the sentence.
             if !counted {
                 say(line, buttons: answers())
-            } else if wordsGo == .call {
-                voice("\(left)")
             } else {
                 say(line, buttons: answers(), aloud: "\(left)")
             }
@@ -261,7 +265,6 @@ final class ManagerHost: ObservableObject {
         if verdict.mood != .countdown {
             lastCount = nil
             counted = false
-            call.count(nil, of: "")
         }
     }
 
@@ -298,6 +301,7 @@ final class ManagerHost: ObservableObject {
                 self.say(line, buttons: buttons, after: self.effect(.scold))
             }
         case .march(let offence):
+            setOff = Date()
             sound("march")
             let line = Lines.marching(offence), buttons = answers()
             let target = marchTarget(for: offence)
@@ -1149,7 +1153,7 @@ final class ManagerHost: ObservableObject {
     }
 
     /// Practice only: a made-up call on screen for a few seconds, to see how it looks.
-    private func stageCall(phase: String, count: Int?) {
+    private func stageCall(phase: String) {
         let reddit = Offence(entry: "reddit.com", name: "reddit.com", kind: .site, app: "Safari", bundleID: "com.apple.Safari")
         let lines: [(Call.Who, String)] = [
             (.him, Lines.scold(reddit, task: session?.task ?? "Practice", pick: 2)),
@@ -1159,8 +1163,7 @@ final class ManagerHost: ObservableObject {
         let which: Call.Phase = phase == "ringing" ? .ringing : phase == "over" ? .over : .live
         call.pretend(which, topic: Lines.callTopic(reddit, pick: 0), lines: which == .ringing ? [] : lines,
                      replies: which == .live ? [BubbleButton(answer: .fiveMore, title: "5 more minutes (1 left)"),
-                                                BubbleButton(answer: .thisIsWork, title: "This is work")] : [],
-                     countdown: count.map { CallCountdown(what: reddit.name, seconds: $0) })
+                                                BubbleButton(answer: .thisIsWork, title: "This is work")] : [])
         NotificationCenter.default.post(name: .hookExpand, object: which == .ringing ? IslandView.incoming : .call)
         out("manager call: staged \(phase)")
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
@@ -1213,10 +1216,9 @@ final class ManagerHost: ObservableObject {
             }
         case "/call":
             // /call alone rings as "Try it" on the Manager page does. /call?phase=ringing|live|over
-            // puts a made-up call in the island for 8 seconds, to look at, and &count=5 adds the
-            // countdown. Neither changes anything else.
+            // puts a made-up call in the island for 8 seconds, to look at. Neither changes anything else.
             if let phase = value("phase") {
-                stageCall(phase: phase, count: Int(value("count") ?? ""))
+                stageCall(phase: phase)
             } else {
                 tryCall()
             }
