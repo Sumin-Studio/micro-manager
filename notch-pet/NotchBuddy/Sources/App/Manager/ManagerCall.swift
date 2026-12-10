@@ -14,14 +14,14 @@ enum CallLayout {
     static let photo = CGRect(x: 16, y: 36, width: 48, height: 48)
     static let photoCorner: CGFloat = 12
 
-    /// On the call: the notch's own band on top, his picture on the left, and on the right the
-    /// player bar (his name, the clock, the hang-up) over the chat.
-    static let callSize = CGSize(width: IslandConst.expandedWidth, height: 272)
+    /// On the call: the notch's own band on top, his picture on the left and the chat on the
+    /// right, and the call's buttons in a bar along the bottom, as a call app has them.
+    static let callSize = CGSize(width: IslandConst.expandedWidth, height: 298)
     static let band: CGFloat = 40
-    static let tile = CGRect(x: 14, y: band, width: 212, height: 218)
+    static let tile = CGRect(x: 14, y: band, width: 212, height: 186)
     static let tileCorner: CGFloat = 24
-    static let bar = CGRect(x: tile.maxX + 12, y: band, width: callSize.width - tile.maxX - 26, height: 60)
-    static let chat = CGRect(x: bar.minX, y: bar.maxY + 10, width: bar.width, height: tile.maxY - bar.maxY - 10)
+    static let chat = CGRect(x: tile.maxX + 12, y: band, width: callSize.width - tile.maxX - 26, height: tile.height)
+    static let controls = CGRect(x: 14, y: tile.maxY + 10, width: callSize.width - 28, height: 52)
 
     /// What he is cut to while he is in a call view: his picture. nil for any other view.
     static func botMask(for view: IslandView) -> (rect: CGRect, corner: CGFloat)? {
@@ -33,7 +33,7 @@ enum CallLayout {
     }
 }
 
-/// His countdown, in the dial of the player bar rather than said every second.
+/// His countdown, shown on his picture rather than said every second.
 struct CallCountdown: Equatable {
     var what: String
     var seconds: Int
@@ -208,7 +208,7 @@ final class ManagerCall: ObservableObject {
         call?.note(Lines.onlyHostCanUnmute, at: Date())
     }
 
-    /// The closing countdown, in the player bar's dial. nil takes it away.
+    /// The closing countdown, on his picture in place of his name. nil takes it away.
     func count(_ seconds: Int?, of what: String) {
         let start = countdown?.what == what ? countdown?.from : nil
         let next = seconds.map { CallCountdown(what: what, seconds: $0, from: start) }
