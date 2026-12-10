@@ -6,6 +6,18 @@ enum ManagerAnswer: String, CaseIterable {
     case fiveMore, thisIsWork, blockIt, reopen
     /// About the Desktop: leave the mess, or file it without waiting for the count.
     case leaveIt, doItNow
+
+    /// The icon beside it on a tab.
+    var symbol: String {
+        switch self {
+        case .fiveMore:   return "clock.fill"
+        case .thisIsWork: return "briefcase.fill"
+        case .blockIt:    return "hand.raised.fill"
+        case .reopen:     return "arrow.uturn.backward"
+        case .leaveIt:    return "hand.wave.fill"
+        case .doItNow:    return "bolt.fill"
+        }
+    }
 }
 
 struct BubbleButton: Identifiable, Equatable {
@@ -21,30 +33,65 @@ final class BubbleModel: ObservableObject {
     var onAnswer: (ManagerAnswer) -> Void = { _ in }
 }
 
-/// Placeholder look: a paper card with his words and the answers. All of it from NotchTheme.
+/// His words under the notch, in the chrome look of his call (Simon's pick): a pearly card,
+/// and your answers as its tab bar. All of it from NotchTheme.
 struct BubbleView: View {
     @ObservedObject var model: BubbleModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(model.line)
-                .font(.plex(size: 12.5, weight: .medium))
-                .foregroundColor(NotchTheme.ink)
+                .font(NotchTheme.chromeSay)
+                .foregroundColor(NotchTheme.chromeText)
                 .fixedSize(horizontal: false, vertical: true)
             if !model.buttons.isEmpty {
-                // Three answers do not fit on one line: they wrap.
-                HubWrap(spacing: 6) {
-                    ForEach(model.buttons) { button in
-                        Button(button.title) { model.onAnswer(button.answer) }
-                            .buttonStyle(HubButtonStyle(small: true))
+                ChromeAnswers(replies: model.buttons) { model.onAnswer($0.answer) }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(width: ManagerBubble.width, alignment: .leading)
+        // The panel's own shadow goes round it, so none of SwiftUI's.
+        .background(ChromeSurface(shape: RoundedRectangle(cornerRadius: NotchTheme.cornerBubble, style: .continuous), lift: 0, glow: 220))
+    }
+}
+
+/// Your answers, as the post's tab bar: the first stands up and goes pink, the rest sit in a
+/// row with thin lines between them. When they do not fit on one row they wrap, all standing.
+struct ChromeAnswers: View {
+    let replies: [BubbleButton]
+    let choose: (BubbleButton) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 2) {
+                ForEach(Array(replies.enumerated()), id: \.element.id) { place, reply in
+                    // No line beside the one standing up, as in the post.
+                    if place > 1 {
+                        Rectangle()
+                            .fill(NotchTheme.chromeDivider)
+                            .frame(width: 1, height: 16)
                     }
+                    Button { choose(reply) } label: { label(reply) }
+                        .buttonStyle(ChromeTabStyle(picked: place == 0))
+                }
+                Spacer(minLength: 0)
+            }
+            HubWrap(spacing: 6) {
+                ForEach(replies) { reply in
+                    Button { choose(reply) } label: { label(reply) }
+                        .buttonStyle(ChromeTabStyle(picked: reply == replies.first, raised: true))
                 }
             }
         }
-        .padding(12)
-        .frame(width: ManagerBubble.width, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: NotchTheme.cornerCard, style: .continuous).fill(NotchTheme.paper))
-        .overlay(RoundedRectangle(cornerRadius: NotchTheme.cornerCard, style: .continuous).strokeBorder(NotchTheme.rule, lineWidth: 0.5))
+        .padding(.vertical, 2)
+    }
+
+    private func label(_ reply: BubbleButton) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: reply.answer.symbol)
+            Text(reply.title)
+        }
     }
 }
 

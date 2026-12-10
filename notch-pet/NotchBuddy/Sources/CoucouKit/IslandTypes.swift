@@ -249,11 +249,11 @@ enum IslandConst {
         .greeting:  ViewLayout(height: 150, botX: 320, botY: 90,  botDiameter: 0,  agentMode: .none),
         // Screen capture: Mochi on the left (he just swallowed it), the image and what to do with it
         .capture:      ViewLayout(height: 160, botX: 58,  botY: nil, botDiameter: 52, agentMode: .none),
-        // His call: he sits in his picture, the round one while it rings, then the video tile.
+        // His call: he sits in his picture, the small one while it rings, then the big one.
         .incoming:  ViewLayout(height: CallLayout.ringSize.height, botX: CallLayout.photo.midX, botY: CallLayout.photo.midY + 2,
                                botDiameter: CallLayout.photo.width * 0.78, agentMode: .none),
         .call:      ViewLayout(height: CallLayout.callSize.height, botX: CallLayout.tile.midX, botY: CallLayout.tile.midY + 10,
-                               botDiameter: CallLayout.tile.height * 0.54, agentMode: .none),
+                               botDiameter: CallLayout.tile.height * 0.56, agentMode: .none),
     ]
 
     // Project colors — keyed by lowercase display name or slug

@@ -51,17 +51,18 @@ struct IslandContainer: View {
             && (state.view == .upload || state.view == .uploading || state.view == .choose)
 
         let greetingActive = state.mode == .expanded && state.view == .greeting
-        // His call: the notch grows into a dark call window, and he sits in its picture.
+        // His call: the notch grows into his call, in the chrome look, and he sits in its picture.
         let callActive = state.mode == .expanded && state.view.isCall
 
         return ZStack(alignment: .topLeading) {
-            // The island surface: a black notch at rest, Receipt Day's frosted panel when expanded.
+            // The island surface: a black notch at rest, Receipt Day's frosted panel when expanded,
+            // and the pearly chrome of his call while he is on one.
             let shape = IslandShape(width: islandWidth, height: islandHeight,
                                     cornerRadius: cornerRadius, topRadius: islandTopRadius)
             shape.fill(Color.black)
-                .shadow(color: callActive ? NotchTheme.callShadow : .clear, radius: 18, y: 8)
-                .opacity(state.mode == .expanded && !callActive ? 0 : 1)
+                .opacity(state.mode == .expanded ? 0 : 1)
             FrostedPanel(shape: shape).opacity(state.mode == .expanded && !callActive ? 1 : 0)
+            ChromeSurface(shape: shape, lift: 18, glow: 420).opacity(callActive ? 1 : 0)
 
             // Content
             if state.mode == .expanded {
@@ -123,7 +124,7 @@ struct IslandContainer: View {
                 .opacity(uploadActive || greetingActive ? 0 : 1)
                 .animation(.easeInOut(duration: 0.25), value: uploadActive || greetingActive)
 
-            // Over him in his call: his name, your picture, the countdown, "Call ended".
+            // Over him in his call: his picture's edge and "Call ended".
             if callActive {
                 ManagerCallFront(call: ManagerCall.shared, view: state.view)
                     .frame(width: islandWidth, height: islandHeight, alignment: .topLeading)

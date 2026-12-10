@@ -7,30 +7,44 @@ import SwiftUI
 /// `photo` and `tile` (through `IslandConst.viewLayouts`) to put him in his picture, and
 /// `ManagerCallView` draws round the same frames.
 enum CallLayout {
-    /// While it rings: a pill under the notch, his round picture on the left.
-    static let ringSize = CGSize(width: 440, height: 92)
-    static let photo = CGRect(x: 22, y: 36, width: 48, height: 48)
+    /// While it rings: a pill under the notch with a player bar in it, as the post's, and his
+    /// picture at the bar's left end.
+    static let ringSize = CGSize(width: 440, height: 96)
+    static let ringBar = CGRect(x: 10, y: 32, width: 420, height: 56)
+    static let photo = CGRect(x: 16, y: 36, width: 48, height: 48)
+    static let photoCorner: CGFloat = 12
 
-    /// On the call: the notch's own band on top, his video on the left, the chat on the right.
-    static let callSize = CGSize(width: IslandConst.expandedWidth, height: 220)
+    /// On the call: the notch's own band on top, his picture on the left, and on the right the
+    /// player bar (his name, the clock, the hang-up) over the chat.
+    static let callSize = CGSize(width: IslandConst.expandedWidth, height: 272)
     static let band: CGFloat = 40
-    static let tile = CGRect(x: 12, y: band, width: 252, height: 168)
-    static let chat = CGRect(x: tile.maxX + 12, y: band, width: callSize.width - tile.maxX - 24, height: tile.height)
+    static let tile = CGRect(x: 14, y: band, width: 212, height: 218)
+    static let tileCorner: CGFloat = 24
+    static let bar = CGRect(x: tile.maxX + 12, y: band, width: callSize.width - tile.maxX - 26, height: 60)
+    static let chat = CGRect(x: bar.minX, y: bar.maxY + 10, width: bar.width, height: tile.maxY - bar.maxY - 10)
 
     /// What he is cut to while he is in a call view: his picture. nil for any other view.
     static func botMask(for view: IslandView) -> (rect: CGRect, corner: CGFloat)? {
         switch view {
-        case .incoming: return (photo, photo.width / 2)
-        case .call:     return (tile, NotchTheme.cornerTile)
+        case .incoming: return (photo, photoCorner)
+        case .call:     return (tile, tileCorner)
         default:        return nil
         }
     }
 }
 
-/// His countdown, shown over his picture rather than said every second.
+/// His countdown, in the dial of the player bar rather than said every second.
 struct CallCountdown: Equatable {
     var what: String
     var seconds: Int
+    /// Where this countdown started, so the dial's ring can run down.
+    var from: Int
+
+    init(what: String, seconds: Int, from: Int? = nil) {
+        self.what = what
+        self.seconds = seconds
+        self.from = max(from ?? seconds, seconds)
+    }
 }
 
 /// The call he makes when he notices you drifting and tells you off. `ManagerHost` decides
@@ -194,9 +208,10 @@ final class ManagerCall: ObservableObject {
         call?.note(Lines.onlyHostCanUnmute, at: Date())
     }
 
-    /// The closing countdown over his picture. nil takes it away.
+    /// The closing countdown, in the player bar's dial. nil takes it away.
     func count(_ seconds: Int?, of what: String) {
-        let next = seconds.map { CallCountdown(what: what, seconds: $0) }
+        let start = countdown?.what == what ? countdown?.from : nil
+        let next = seconds.map { CallCountdown(what: what, seconds: $0, from: start) }
         guard next != countdown else { return }
         countdown = next
         keepAwake()

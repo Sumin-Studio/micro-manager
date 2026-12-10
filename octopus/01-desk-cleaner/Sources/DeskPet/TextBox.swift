@@ -13,7 +13,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
     var onChoice: ((Int) -> Void)?
 
     let field = NSTextField()
-    private let back = NSView()
+    private let back = BoxBack()
     private let caption = NSTextField(labelWithString: "")
     private var placeholder = ""
     private var chips: [Chip] = []
@@ -32,12 +32,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
         super.init(frame: frame)
         appearance = NSAppearance(named: style.boxIsDark ? .darkAqua : .aqua)
 
-        // A quiet pill. Plain on purpose: it should not pull the eye.
-        back.wantsLayer = true
-        back.layer?.backgroundColor = style.boxFill.cgColor
-        back.layer?.cornerRadius = style.boxCorner
-        back.layer?.borderWidth = style.boxBorderWidth
-        back.layer?.borderColor = style.boxBorder.cgColor
+        back.dress(style)
         addSubview(back)
 
         caption.font = captionFont
@@ -110,7 +105,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
         chipTitles = titles
         chips.forEach { $0.removeFromSuperview() }
         chips = titles.enumerated().map { place, title in
-            let chip = Chip(title: title, style: style)
+            let chip = Chip(title: title, style: style, first: place == 0)
             chip.tag = place
             chip.target = self
             chip.action = #selector(chosen(_:))
@@ -230,24 +225,96 @@ final class TextBox: NSView, NSTextFieldDelegate {
     }
 }
 
+/// The box's ground: a plain fill or a gradient, its border (lit along the top when there is a
+/// rim colour) and a shadow, all from DeskStyle. Drawn in `draw`, so a picture of the box has it.
+private final class BoxBack: NSView {
+    private var style = DeskStyle()
+
+    func dress(_ style: DeskStyle) {
+        self.style = style
+        wantsLayer = true
+        layer?.shadowColor = style.boxShadow.cgColor
+        layer?.shadowOpacity = style.boxShadow.alphaComponent > 0 ? 1 : 0
+        layer?.shadowRadius = style.boxShadowRadius
+        layer?.shadowOffset = CGSize(width: 0, height: -style.boxShadowY)
+        needsDisplay = true
+    }
+
+    private var shape: NSBezierPath {
+        let inset = style.boxBorderWidth / 2
+        return NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset),
+                            xRadius: style.boxCorner - inset, yRadius: style.boxCorner - inset)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let shape = shape
+        if style.boxGradient.count > 1, let fill = NSGradient(colors: style.boxGradient) {
+            // From the top left to the bottom right.
+            fill.draw(in: shape, angle: -35)
+        } else {
+            style.boxFill.setFill()
+            shape.fill()
+        }
+        guard style.boxBorderWidth > 0 else { return }
+        if let rim = style.boxRim, let edge = NSGradient(colors: [rim, style.boxBorder]) {
+            // Lit at the top, shaded at the bottom: the border is a gradient, cut to the line.
+            NSGraphicsContext.saveGraphicsState()
+            let line = shape.cgPath.copy(strokingWithWidth: style.boxBorderWidth, lineCap: .butt, lineJoin: .round, miterLimit: 10)
+            NSBezierPath(cgPath: line).addClip()
+            edge.draw(in: bounds, angle: -90)
+            NSGraphicsContext.restoreGraphicsState()
+        } else {
+            style.boxBorder.setStroke()
+            shape.lineWidth = style.boxBorderWidth
+            shape.stroke()
+        }
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: style.boxCorner, cornerHeight: style.boxCorner, transform: nil)
+        needsDisplay = true
+    }
+}
+
 /// One answer under his words: a small pill you can press.
 private final class Chip: NSButton {
     private let style: DeskStyle
 
-    init(title: String, style: DeskStyle) {
+    init(title: String, style: DeskStyle, first: Bool) {
         self.style = style
         super.init(frame: .zero)
         isBordered = false
         bezelStyle = .regularSquare
         setButtonType(.momentaryChange)
-        attributedTitle = NSAttributedString(string: title, attributes: [.font: style.chipFont, .foregroundColor: style.chipText])
+        let ink = first ? style.chipFirstText ?? style.chipText : style.chipText
+        attributedTitle = NSAttributedString(string: title, attributes: [.font: style.chipFont, .foregroundColor: ink])
         lineBreakMode = .byTruncatingTail
         wantsLayer = true
-        layer?.backgroundColor = style.chipFill.cgColor
-        layer?.borderColor = style.chipBorder.cgColor
-        layer?.borderWidth = 0.5
-        layer?.cornerRadius = style.chipCorner
-        layer?.cornerCurve = .continuous
+        layer?.shadowColor = style.chipShadow.cgColor
+        layer?.shadowOpacity = style.chipShadow.alphaComponent > 0 ? 1 : 0
+        layer?.shadowRadius = 2.5
+        layer?.shadowOffset = CGSize(width: 0, height: -1.5)
+    }
+
+    /// The pill is drawn here, under the title, so a picture of the box has it too.
+    override func draw(_ dirtyRect: NSRect) {
+        let pill = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), xRadius: style.chipCorner, yRadius: style.chipCorner)
+        if let bottom = style.chipFillBottom, let fill = NSGradient(colors: [style.chipFill, bottom]) {
+            fill.draw(in: pill, angle: -90)
+        } else {
+            style.chipFill.setFill()
+            pill.fill()
+        }
+        style.chipBorder.setStroke()
+        pill.lineWidth = 0.5
+        pill.stroke()
+        super.draw(dirtyRect)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: style.chipCorner, cornerHeight: style.chipCorner, transform: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }

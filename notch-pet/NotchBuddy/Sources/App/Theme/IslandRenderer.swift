@@ -75,6 +75,6 @@ enum IslandRenderer {
                                    lines: ringing ? [] : lines,
                                    replies: ringing || ended ? [] : [BubbleButton(answer: .thisIsWork, title: "This is work"),
                                                                      BubbleButton(answer: .blockIt, title: "Block it")],
-                                   countdown: ringing || ended ? nil : CallCountdown(what: reddit.name, seconds: 7))
+                                   countdown: ringing || ended ? nil : CallCountdown(what: reddit.name, seconds: 7, from: 10))
     }
 }

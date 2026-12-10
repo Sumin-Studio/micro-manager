@@ -169,25 +169,39 @@ final class DeskPetHost: ObservableObject {
             NSFont(name: name, size: size) ?? .monospacedSystemFont(ofSize: size, weight: weight)
         }
         var style = DeskStyle()
-        style.boxFill = NSColor(NotchTheme.paper).withAlphaComponent(0.97)
-        style.boxBorder = NSColor(NotchTheme.rule)
-        style.boxCorner = NotchTheme.cornerCard
+        // His box is his speech bubble on the desk: the chrome look of his call (Simon's pick).
+        style.boxFill = NSColor(NotchTheme.chromeTop)
+        style.boxGradient = [NSColor(NotchTheme.chromeTop), NSColor(NotchTheme.chromeBottom), NSColor(NotchTheme.chromeBlush)]
+        style.boxBorder = NSColor(NotchTheme.chromeEdge)
+        style.boxBorderWidth = 1
+        style.boxRim = NSColor(NotchTheme.chromeRim)
+        style.boxShadow = NSColor(NotchTheme.chromeShadow)
+        style.boxShadowRadius = 10
+        style.boxShadowY = 4
+        style.boxCorner = NotchTheme.cornerBubble
+        style.boxPadX = 14
+        style.boxPadY = 10
         style.boxIsDark = false
-        style.text = NSColor(NotchTheme.ink)
-        style.textHint = NSColor(NotchTheme.muted)
-        style.textQuestion = NSColor(NotchTheme.muted)
-        style.font = plex("IBMPlexMono-Regular", 12.5, .regular)
-        style.questionFont = plex("IBMPlexMono-Regular", 11, .regular)
+        style.text = NSColor(NotchTheme.chromeText)
+        style.textHint = NSColor(NotchTheme.chromeMuted)
+        style.textQuestion = NSColor(NotchTheme.chromeMuted)
+        style.font = NotchTheme.chromeSayNS
+        style.questionFont = NotchTheme.chromeSmallNS
         style.tagFont = plex("IBMPlexMono-Medium", 10, .medium)
         style.tagText = NSColor(NotchTheme.ink)
         style.tagFill = NSColor(NotchTheme.paper).withAlphaComponent(0.97)
         style.tagCorner = NotchTheme.cornerPill
-        // The answers under his words look like the hub's small buttons.
-        style.chipFont = plex("IBMPlexMono-Medium", 11.5, .medium)
-        style.chipText = NSColor(NotchTheme.ink)
-        style.chipFill = NSColor(NotchTheme.pill)
-        style.chipBorder = NSColor(NotchTheme.rule)
-        style.chipCorner = NotchTheme.cornerPill
+        // The answers under his words stand up like the tabs of his call, the first one pink.
+        style.chipFont = NotchTheme.chromeTabNS
+        style.chipText = NSColor(NotchTheme.chromeText)
+        style.chipFirstText = NSColor(NotchTheme.chromePink)
+        style.chipFill = NSColor(NotchTheme.chromeKnobTop)
+        style.chipFillBottom = NSColor(NotchTheme.chromeKnobBottom)
+        style.chipBorder = NSColor(NotchTheme.chromeEdge)
+        style.chipShadow = NSColor(NotchTheme.chromeShadow)
+        style.chipHeight = 28
+        style.chipCorner = 14
+        style.chipPadX = 12
         DeskStyle.current = style
     }
 }

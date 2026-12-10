@@ -359,12 +359,28 @@ Then with the cat (`cat.usdz` from `cat-avatar-blockout`, read from a copy): `av
 
 Open, and the user's to decide or design:
 
-- **The look.** It is a first pass in the app's tokens: dark, IBM Plex Mono, a red and a green. The real design is the user's, and every colour and font is a `call…` token in `NotchTheme`.
 - **The office scene** goes behind him in his picture (`CallBackdrop` in `ManagerCallView.swift`), when the Blender scene is ready.
 - **His name.** The caller is "Manager" (`Lines.caller`). The cat may get a name.
 - **What still comes in the bubble:** the session starting, the result, the nag outside a session and the Desktop tidy. Whether those should be calls too.
 - **While he walks over** he is both in the picture and on the desk. The picture could empty ("Manager is coming over") while he is out.
 - **An agent's approval during a call** takes the island, and the call carries on unseen behind it until it ends.
+
+## The call and his bubbles in chrome (11 Dec 2026)
+
+The user picked a look from a post on X: a phone's music player, light Y2K "chrome". Pearly white going lavender and pink, white knobs that stand up with a lit top edge, one glossy pink button, and a tab bar whose picked tab stands up and goes pink. It replaces the dark video call.
+
+- **The island** is pearly while he is on a call (`ChromeSurface`), not black.
+- **Ringing** is a player bar: his picture as rounded album art with pink rings going out, "Manager" with a small "1:1" tag, the meeting's title, then the decline button as a white dial whose ring runs out as the call rings out, and the answer as the glossy pink button.
+- **On the call** his picture is the big album art on the left (24 pt corners, a white edge). On the right, a player bar over the chat: his name and the meeting (or "Closing reddit.com" in pink while he counts down), the dial, and the glossy pink hang-up. The dial is the call's clock with its ring going round once a minute, and while he counts down to a close it is the time left in pink ("-0:07"), the ring running out. That countdown used to sit over his picture. The band by the notch keeps "Taking notes" on the left and your mic and camera on the right. His name tag over his picture went: the name is in the bar.
+- **Chat:** his lines stand up in white, yours are pale pink with deep red words, on a ground pressed into the surface.
+- **Your answers** are the tab bar, each with an icon: the first stands up in pink, the rest lie flat with thin lines between them. If they do not fit on one row they wrap, all standing.
+- **His bubbles** take the same look: the card under the notch (`BubbleView`, with the same tabs) and his box on the desk (`DeskStyle` from `DeskPetHost.applyStyle`: a pearly gradient, a border lit at the top, a soft shadow, standing chips with the first one pink).
+- **Type** is the system font (SF Pro, rounded on the tabs, narrow in the dial), not IBM Plex Mono, as in the post.
+- Every colour and font is a `chrome…` token in `NotchTheme`, and the parts (`ChromeSurface`, `ChromeRaised`, `ChromeSunk`, `ChromeGlossButton`, `ChromeDial`, `ChromeTabStyle`) are there too.
+
+Mine, not the user's: the "1:1" tag where the post has its "E", the first answer being the pink one, the icons on the answers, pale pink for your lines, and the sky-to-lilac ground behind him until the office scene.
+
+**Checked** with pictures drawn off screen by a small program that builds the real view files (the call ringing, counting down, with the clock, ended; the notch bubble; the desk box with the cat), and nothing on the user's screen. The app builds and the desk tests pass. **Not checked:** any of it live in the app, so not the animations, the desk box's shadow (a layer drawn off screen leaves it out; the picture adds the same one), or a Mac with a notch.
 
 ## Left over
 

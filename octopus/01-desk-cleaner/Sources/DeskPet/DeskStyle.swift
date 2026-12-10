@@ -22,6 +22,15 @@ public struct DeskStyle {
     public var boxGap: CGFloat = 10
     /// The box is drawn light-on-dark.
     public var boxIsDark = true
+    /// The box as a gradient from its top left to its bottom right, in place of `boxFill`.
+    /// Empty: plain `boxFill`.
+    public var boxGradient: [NSColor] = []
+    /// The border lit at the top: it goes from this colour down to `boxBorder`. nil: all `boxBorder`.
+    public var boxRim: NSColor? = nil
+    /// The soft shadow under the box.
+    public var boxShadow = NSColor.clear
+    public var boxShadowRadius: CGFloat = 0
+    public var boxShadowY: CGFloat = 0
 
     // Words.
     public var text = NSColor(white: 1, alpha: 0.92)
@@ -42,6 +51,12 @@ public struct DeskStyle {
     public var chipHeight: CGFloat = 24
     /// Between two chips, and between the words and the chips.
     public var chipGap: CGFloat = 6
+    /// The chip goes from `chipFill` at the top to this at the bottom. nil: all `chipFill`.
+    public var chipFillBottom: NSColor? = nil
+    /// The first answer's words, as a picked tab. nil: `chipText`, like the rest.
+    public var chipFirstText: NSColor? = nil
+    /// The soft shadow under each chip.
+    public var chipShadow = NSColor.clear
 
     // The name tag on a stand-in folder by the Dock.
     public var tagFont = NSFont.systemFont(ofSize: 10, weight: .medium)
