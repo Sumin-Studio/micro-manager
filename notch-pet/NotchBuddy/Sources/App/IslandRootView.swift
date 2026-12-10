@@ -62,7 +62,7 @@ struct IslandContainer: View {
             shape.fill(Color.black)
                 .opacity(state.mode == .expanded ? 0 : 1)
             FrostedPanel(shape: shape).opacity(state.mode == .expanded && !callActive ? 1 : 0)
-            ChromeSurface(shape: shape, lift: 18, glow: 420).opacity(callActive ? 1 : 0)
+            ChromeSurface(shape: shape, lift: 3).opacity(callActive ? 1 : 0)
 
             // Content
             if state.mode == .expanded {

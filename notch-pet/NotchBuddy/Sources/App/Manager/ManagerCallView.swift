@@ -2,7 +2,8 @@ import ManagerKit
 import SwiftUI
 
 // His call, drawn in the island in the chrome look Simon picked from a phone's music player
-// (Y2K), laid out as a call: his picture on the left with his name on it and the call's
+// (Y2K), kept crisp as the post is (near-white panes, one thin grey line round each part, almost
+// no shadow, pink only on the picked tab and the pink button), and laid out as a call: his picture on the left with his name on it and the call's
 // buttons in a bar under it, the glossy pink hang-up among them, and the chat on the right.
 // There is no closing countdown here: he can only close a tab from your window, out on the desk.
 // Two layers, because he sits between them: the island's one BotPlacement draws him over
@@ -26,7 +27,7 @@ struct ManagerCallView: View {
     }
 }
 
-/// Over him: his picture's white edge, his name on it, and "Call ended". No picture of you:
+/// Over him: his picture's thin dark edge, his name on it, and "Call ended". No picture of you:
 /// he is the only one on screen.
 struct ManagerCallFront: View {
     @ObservedObject var call: ManagerCall
@@ -37,7 +38,7 @@ struct ManagerCallFront: View {
         ZStack(alignment: .topLeading) {
             if view.isCall {
                 RoundedRectangle(cornerRadius: art.1, style: .continuous)
-                    .strokeBorder(NotchTheme.chromeRim, lineWidth: view == .incoming ? 1.5 : 2.5)
+                    .strokeBorder(NotchTheme.chromeArtEdge, lineWidth: 1)
                     .frame(width: art.0.width, height: art.0.height)
                     .offset(x: art.0.minX, y: art.0.minY)
             }
@@ -81,7 +82,8 @@ private struct CallRinging: View {
             .padding(.horizontal, 24)
             .frame(width: CallLayout.ringSize.width, height: bar.minY)
 
-            ChromeSurface(shape: Capsule(style: .continuous), lift: 4, glow: 150)
+            // His picture pokes out over the top of the bar, as the post's album art does.
+            ChromeSurface(shape: Capsule(style: .continuous))
                 .frame(width: bar.width, height: bar.height)
                 .offset(x: bar.minX, y: bar.minY)
 
@@ -104,11 +106,11 @@ private struct CallRinging: View {
                     }
                     .buttonStyle(ChromePressStyle())
                     .help("Decline")
-                    ChromeGlossButton(symbol: "phone.fill", size: 42, help: "Answer") { call.pickUp() }
+                    ChromeGlossButton(symbol: "phone.fill", size: 46, help: "Answer") { call.pickUp() }
                 }
             }
             .padding(.leading, photo.maxX + 12)
-            .padding(.trailing, CallLayout.ringSize.width - bar.maxX + 7)
+            .padding(.trailing, CallLayout.ringSize.width - bar.maxX + 5)
             .frame(width: CallLayout.ringSize.width, height: bar.height)
             .offset(y: bar.minY)
         }
@@ -126,13 +128,13 @@ private struct RingsOut: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm)) { timeline in
             let rang = call.call?.rang ?? timeline.date
             let left = 1 - timeline.date.timeIntervalSince(rang) / (Call.ringsFor / max(call.speed, 1))
-            ChromeDial(left: calm ? 1 : left, size: 42) {
+            ChromeDial(left: calm ? 1 : left, size: 46) {
                 Image(systemName: "phone.down.fill")
-                    .font(NotchTheme.chromeIcon(13))
-                    .foregroundColor(NotchTheme.chromeMuted)
+                    .font(NotchTheme.chromeIcon(14))
+                    .foregroundColor(NotchTheme.chromeRing)
             }
         }
-        .frame(width: 42, height: 42)
+        .frame(width: 46, height: 46)
     }
 }
 
@@ -151,7 +153,7 @@ private struct RingPulse: View {
                     let t = (time / 1.4 + Double(wave) * 0.5).truncatingRemainder(dividingBy: 1)
                     let grow = CGFloat(t) * picture.width * 0.18
                     let ring = Path(roundedRect: picture.insetBy(dx: -grow, dy: -grow), cornerRadius: corner + grow, style: .continuous)
-                    context.stroke(ring, with: .color(NotchTheme.chromePink.opacity(0.5 * (1 - t))), lineWidth: 2)
+                    context.stroke(ring, with: .color(NotchTheme.chromeEdge.opacity(0.55 * (1 - t))), lineWidth: 1)
                 }
             }
         }
@@ -202,6 +204,7 @@ private struct CallBand: View {
                 .truncationMode(.tail)
             TimelineView(.periodic(from: .now, by: 1)) { timeline in
                 Text(Call.clock(call.call?.length(at: timeline.date) ?? 0))
+                    .font(NotchTheme.chromeCount)
                     .monospacedDigit()
             }
             .fixedSize()
@@ -214,7 +217,7 @@ private struct CallBand: View {
     }
 }
 
-/// His notes, always on. A pink dot that breathes.
+/// His notes, always on. A grey dot that breathes: pink is kept for the pink button.
 private struct NotesChip: View {
     @Environment(\.accessibilityReduceMotion) private var calm
 
@@ -223,7 +226,7 @@ private struct NotesChip: View {
             TimelineView(.animation(minimumInterval: 1.0 / 15, paused: calm)) { timeline in
                 let t = timeline.date.timeIntervalSinceReferenceDate
                 Circle()
-                    .fill(NotchTheme.chromePink)
+                    .fill(NotchTheme.chromeRing)
                     .frame(width: 6, height: 6)
                     .opacity(calm ? 1 : 0.55 + 0.45 * (0.5 + 0.5 * cos(t * 2 * .pi / 1.6)))
             }
@@ -247,19 +250,19 @@ private struct CallControls: View {
     var body: some View {
         HStack(spacing: 12) {
             Button { call.pressMic() } label: {
-                CallKnob(symbol: "mic.slash.fill", tint: NotchTheme.chromePink)
+                CallKnob(symbol: "mic.slash.fill")
             }
             .buttonStyle(ChromePressStyle())
             .modifier(Shake(presses: CGFloat(call.micPresses)))
             .animation(.linear(duration: 0.4), value: call.micPresses)
             .help("Muted by the host")
-            CallKnob(symbol: "video.slash.fill", tint: NotchTheme.chromeMuted)
+            CallKnob(symbol: "video.slash.fill")
                 .help("Camera off")
-            ChromeGlossButton(symbol: "phone.down.fill", size: 44, help: "Hang up on him") { call.leave() }
+            ChromeGlossButton(symbol: "phone.down.fill", size: 46, help: "Hang up on him") { call.leave() }
         }
         .disabled(call.call?.phase != .live)
         .frame(width: CallLayout.controls.width, height: CallLayout.controls.height)
-        .background(ChromeSurface(shape: Capsule(style: .continuous), lift: 5, glow: 120))
+        .background(ChromeSurface(shape: Capsule(style: .continuous)))
         .opacity(call.call?.phase == .over ? 0.55 : 1)
         .animation(.easeOut(duration: 0.2), value: call.call?.phase)
     }
@@ -276,6 +279,7 @@ private struct CallTitle: View {
                 Text(Lines.caller)
                     .font(NotchTheme.chromeTitle)
                     .foregroundColor(NotchTheme.chromeInk)
+                    .tracking(-0.2)
                 CallKindTag()
             }
             Text(line)
@@ -294,7 +298,7 @@ private struct CallKindTag: View {
             .font(NotchTheme.chromeTag)
             .foregroundColor(NotchTheme.chromeTop)
             .padding(.horizontal, 3.5)
-            .frame(height: 14)
+            .frame(height: 14.5)
             .background(RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(NotchTheme.chromeBadge))
     }
 }
@@ -306,7 +310,7 @@ private struct CallBackdrop: View {
     var body: some View {
         RoundedRectangle(cornerRadius: corner, style: .continuous)
             .fill(LinearGradient(colors: [NotchTheme.chromeArtTop, NotchTheme.chromeArtBottom], startPoint: .top, endPoint: .bottom))
-            .shadow(color: NotchTheme.chromeShadow, radius: 6, y: 3)
+            .shadow(color: NotchTheme.chromeShadow.opacity(1.6), radius: 2, y: 1)
     }
 }
 
@@ -319,7 +323,7 @@ private struct CallChat: View {
 
     var body: some View {
         let lines = Array((call.call?.messages ?? []).suffix(Self.shown))
-        VStack(spacing: 8) {
+        ChromeTabbedPane(replies: call.replies, choose: { call.choose($0) }) {
             VStack(spacing: 6) {
                 ForEach(lines) { line in
                     CallLine(message: line)
@@ -335,7 +339,7 @@ private struct CallChat: View {
             }
             // minHeight 0 lets the lines run past the top, where they are cut and faded,
             // instead of making the chat taller than his picture. The padding keeps room
-            // for the raised lines' shadows inside the cut.
+            // for the raised lines' edges inside the cut.
             .padding(.horizontal, 2)
             .padding(.bottom, 3)
             .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
@@ -344,23 +348,19 @@ private struct CallChat: View {
                 LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18)],
                                startPoint: .top, endPoint: .bottom)
             )
-
-            if !call.replies.isEmpty {
-                ChromeAnswers(replies: call.replies) { call.choose($0) }
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-            }
+            .padding(.horizontal, 8)
+            .padding(.top, 8)
+            .padding(.bottom, call.replies.isEmpty ? 8 : 6)
         }
-        .padding(8)
         .frame(width: CallLayout.chat.width, height: CallLayout.chat.height)
-        .background(ChromeSunk(shape: RoundedRectangle(cornerRadius: NotchTheme.cornerBubble, style: .continuous)))
         .animation(.spring(response: 0.35, dampingFraction: 0.82), value: lines.last?.id)
         .animation(.easeOut(duration: 0.2), value: call.typing)
         .animation(.easeOut(duration: 0.2), value: call.replies)
     }
 }
 
-/// One line of the chat: his on the left, standing up in white; yours on the right in pink;
-/// the call's own in the middle.
+/// One line of the chat: his on the left, standing up in white; yours on the right, pressed
+/// into the pane in lavender; the call's own in the middle.
 private struct CallLine: View {
     let message: Call.Message
 
@@ -376,14 +376,14 @@ private struct CallLine: View {
         case .him:
             HStack(spacing: 0) {
                 words(NotchTheme.chromeText)
-                    .background(ChromeRaised(shape: RoundedRectangle(cornerRadius: 13, style: .continuous)))
+                    .background(ChromeRaised(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
                 Spacer(minLength: 36)
             }
         case .you:
             HStack(spacing: 0) {
                 Spacer(minLength: 36)
-                words(NotchTheme.chromeGlossInk)
-                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(NotchTheme.chromeGlossHalo))
+                words(NotchTheme.chromeText)
+                    .background(ChromeSunk(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
             }
         }
     }
@@ -418,7 +418,7 @@ private struct TypingDots: View {
         }
         .padding(.horizontal, 11)
         .frame(height: 26)
-        .background(ChromeRaised(shape: RoundedRectangle(cornerRadius: 13, style: .continuous)))
+        .background(ChromeRaised(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
     }
 }
 
@@ -433,8 +433,8 @@ private struct CallNameTag: View {
                 .foregroundColor(NotchTheme.chromeInk)
             CallKindTag()
         }
-        .padding(.horizontal, 11)
-        .frame(height: 28)
+        .padding(.horizontal, 10)
+        .frame(height: 25)
         .background(ChromeRaised(shape: Capsule(style: .continuous)))
         .fixedSize()
     }
@@ -447,7 +447,7 @@ private struct CallEndedCurtain: View {
         VStack(spacing: 4) {
             Image(systemName: "phone.down.fill")
                 .font(NotchTheme.chromeIcon(15))
-                .foregroundColor(NotchTheme.chromeGlossBottom)
+                .foregroundColor(NotchTheme.chromeMuted)
             Text(Lines.callEnded)
                 .font(NotchTheme.chromeTitle)
                 .foregroundColor(NotchTheme.chromeInk)
@@ -458,7 +458,7 @@ private struct CallEndedCurtain: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Solid: he has left the picture, as people do when a call ends.
-        .background(ChromeSurface(shape: RoundedRectangle(cornerRadius: CallLayout.tileCorner, style: .continuous), lift: 0, glow: 200))
+        .background(ChromeSurface(shape: RoundedRectangle(cornerRadius: CallLayout.tileCorner, style: .continuous)))
     }
 }
 
@@ -467,13 +467,12 @@ private struct CallEndedCurtain: View {
 /// A raised white knob with an icon, for your mic and camera.
 private struct CallKnob: View {
     let symbol: String
-    let tint: Color
 
     var body: some View {
         Image(systemName: symbol)
-            .font(NotchTheme.chromeIcon(13))
-            .foregroundColor(tint)
-            .frame(width: 38, height: 38)
+            .font(NotchTheme.chromeIcon(14))
+            .foregroundColor(NotchTheme.chromeTabInk)
+            .frame(width: 40, height: 40)
             .background(ChromeRaised(shape: Circle()))
     }
 }

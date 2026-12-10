@@ -45,52 +45,62 @@ enum NotchTheme {
     // MARK: Chrome: his call and his speech bubbles
     //
     // Simon's pick (10 Dec 2026, from a picture of a phone's music player on X): a light Y2K
-    // "chrome" look. Pearly white going lavender and pink, raised white knobs with a lit top
-    // edge, one glossy pink button, and a tab bar whose picked tab stands up and goes pink.
+    // "chrome" look, kept crisp (11 Dec, after a review against the post): near-white panes
+    // with one thin grey line round each part, a sunk lavender tray for the tabs with the
+    // picked tab a white tongue cut out of the pane above, almost no drop shadow, and pink on
+    // two things only: the picked tab and the one strong pink button.
     // The call (Manager/ManagerCallView), the bubble under the notch (ManagerBubble) and his
     // box on the desk (DeskPetHost.applyStyle) all take these.
-    static let chromeTop      = Color(red: 0.996, green: 0.992, blue: 1.000)       // #FEFDFF pearl
-    static let chromeBottom   = Color(red: 0.933, green: 0.914, blue: 0.957)       // #EEE9F4 pale lavender
-    static let chromeBlush    = Color(red: 0.984, green: 0.851, blue: 0.918)       // #FBD9EA the pink glow low on the right
-    static let chromeRim      = Color.white                                         // the lit top edge
-    static let chromeEdge     = Color(red: 0.827, green: 0.800, blue: 0.863)       // #D3CCDC the shaded bottom edge
-    static let chromeSunk     = Color(red: 0.588, green: 0.541, blue: 0.651).opacity(0.38) // inside a sunk panel's top edge
-    static let chromeShadow   = Color(red: 0.333, green: 0.278, blue: 0.408).opacity(0.20) // under anything raised
-    static let chromeKnobTop    = Color.white                                       // raised parts: knobs, his lines, tabs
-    static let chromeKnobBottom = Color(red: 0.929, green: 0.914, blue: 0.941)     // #EDE9F0
+    static let chromePanel    = Color(red: 0.984, green: 0.973, blue: 0.992)       // #FBF8FD a pane, and the tongue
+    static let chromeTop      = Color.white                                         // a bar: white at the top
+    static let chromeBottom   = Color(red: 0.945, green: 0.925, blue: 0.965)       // #F1ECF6 going lavender at the bottom
+    static let chromeTray     = Color(red: 0.918, green: 0.894, blue: 0.941)       // #EAE4F0 the sunk tray the tabs sit in
+    static let chromeRim      = Color.white                                         // the lit inside of a top edge
+    static let chromeEdge     = Color(red: 0.663, green: 0.643, blue: 0.682)       // #A9A4AE the thin line round every part
+    static let chromeSunk     = Color(red: 0.420, green: 0.380, blue: 0.478).opacity(0.22) // inside a sunk tray's top edge
+    static let chromeShadow   = Color(red: 0.227, green: 0.204, blue: 0.259).opacity(0.10) // the little there is, under a knob
+    static let chromeKnobTop    = Color.white                                       // raised parts: knobs, his lines, the name tag
+    static let chromeKnobBottom = Color(red: 0.953, green: 0.937, blue: 0.965)     // #F3EFF6
 
-    static let chromeInk      = Color(red: 0.067, green: 0.063, blue: 0.075)       // #111013 titles
+    static let chromeInk      = Color(red: 0.075, green: 0.067, blue: 0.086)       // #131116 titles
     static let chromeText     = Color(red: 0.180, green: 0.173, blue: 0.196)       // #2E2C32 what he says
-    static let chromeMuted    = Color(red: 0.522, green: 0.506, blue: 0.549)       // #85818C under the title, icons
-    static let chromeDivider  = Color(red: 0.820, green: 0.800, blue: 0.847)       // #D1CCD8 between tabs
-    static let chromeBadge    = Color(red: 0.694, green: 0.678, blue: 0.718)       // #B1ADB7 the small tag by his name
-    static let chromeRingTrack = Color(red: 0.882, green: 0.867, blue: 0.898)      // #E1DDE5
-    static let chromeRing     = Color(red: 0.490, green: 0.475, blue: 0.518)       // #7D7984 the clock's ring
+    static let chromeTabInk   = Color(red: 0.333, green: 0.318, blue: 0.357)       // #55515B a tab not picked, a knob's icon
+    static let chromeMuted    = Color(red: 0.522, green: 0.506, blue: 0.549)       // #85818C under the title, the call's own lines
+    static let chromeDivider  = Color(red: 0.812, green: 0.788, blue: 0.839)       // #CFC9D6 between tabs
+    static let chromeBadge    = Color(red: 0.580, green: 0.565, blue: 0.604)       // #94909A the small tag by his name
+    static let chromeRingTrack = Color(red: 0.796, green: 0.780, blue: 0.812)      // #CBC7CF the dial's horseshoe
+    static let chromeRing     = Color(red: 0.431, green: 0.416, blue: 0.455)       // #6E6A74 the part of it left, and its numbers
+    static let chromeArtEdge  = Color(red: 0.231, green: 0.212, blue: 0.251).opacity(0.6) // the dark line round his picture
 
-    static let chromePink       = Color(red: 0.918, green: 0.267, blue: 0.471)     // #EA4478 the picked tab, your lines, the countdown
-    static let chromeGlossTop   = Color(red: 1.000, green: 0.573, blue: 0.690)     // #FF92B0 the glossy button
-    static let chromeGlossBottom = Color(red: 0.890, green: 0.192, blue: 0.392)    // #E33164
-    static let chromeGlossHalo  = Color(red: 0.988, green: 0.835, blue: 0.878)     // #FCD5E0 the pale ring round it
-    static let chromeGlossInk   = Color(red: 0.537, green: 0.071, blue: 0.188)     // #891230 the icon on it
-    static let chromeShine      = Color.white.opacity(0.62)                         // the highlight on anything glossy
+    static let chromePink       = Color(red: 0.918, green: 0.267, blue: 0.471)     // #EA4478 the picked tab
+    static let chromePinkTop    = Color(red: 0.969, green: 0.463, blue: 0.624)     // #F7769F the pink button, lit from the top
+    static let chromePinkBottom = Color(red: 0.910, green: 0.282, blue: 0.498)     // #E8487F
+    static let chromePinkRim    = Color(red: 1.000, green: 0.620, blue: 0.753)     // #FF9EC0 the lighter ring just inside its edge
+    static let chromePinkEdge   = Color(red: 0.702, green: 0.094, blue: 0.298)     // #B3184C its thin dark outline
+    static let chromePinkInk    = Color(red: 0.545, green: 0.078, blue: 0.149)     // #8B1426 the big icon pressed into it
 
     /// His picture's ground, until the office scene from Blender goes there: pale sky to lilac.
     static let chromeArtTop     = Color(red: 0.851, green: 0.910, blue: 0.984)     // #D9E8FB
     static let chromeArtBottom  = Color(red: 0.949, green: 0.851, blue: 0.957)     // #F2D9F4
 
-    static let chromeTitle = Font.system(size: 15, weight: .bold)
-    static let chromeSay   = Font.system(size: 13, weight: .medium)                 // his words in a bubble
-    static let chromeBody  = Font.system(size: 12.5, weight: .regular)              // the chat's lines
-    static let chromeSmall = Font.system(size: 11, weight: .medium)
-    static let chromeTab   = Font.system(size: 12.5, weight: .bold, design: .rounded)
-    static let chromeCount = Font.system(size: 12.5, weight: .bold).width(.condensed)
-    static let chromeTag   = Font.system(size: 8.5, weight: .heavy, design: .rounded)
+    /// The thin line round every part.
+    static let chromeLine: CGFloat = 0.75
+
+    static let chromeTitle = Font.system(size: 15.5, weight: .heavy)
+    static let chromeSay   = Font.system(size: 13, weight: .semibold)               // his words in a bubble
+    static let chromeBody  = Font.system(size: 12.5, weight: .medium)               // the chat's lines
+    static let chromeSmall = Font.system(size: 11, weight: .semibold)
+    static let chromeTab   = Font.system(size: 13, weight: .heavy)
+    static let chromeTabSmall = Font.system(size: 11.5, weight: .heavy)            // tabs, when the full size will not fit
+    static let chromeCount = Font.system(size: 13, weight: .bold).width(.condensed) // the call's clock, a dial's numbers
+    static let chromeTag   = Font.system(size: 8.5, weight: .black)
     /// An icon on a knob or button, sized to it.
     static func chromeIcon(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy) }
     /// The same for the desk box, which is AppKit.
-    static var chromeSayNS: NSFont { .systemFont(ofSize: 13, weight: .medium) }
-    static var chromeSmallNS: NSFont { .systemFont(ofSize: 11, weight: .medium) }
-    static var chromeTabNS: NSFont { .rounded(size: 12, weight: .bold) }
+    static var chromeSayNS: NSFont { .systemFont(ofSize: 13, weight: .semibold) }
+    static var chromeSmallNS: NSFont { .systemFont(ofSize: 11, weight: .semibold) }
+    static var chromeTabNS: NSFont { .systemFont(ofSize: 13, weight: .heavy) }
+    static var chromeTabSmallNS: NSFont { .systemFont(ofSize: 11.5, weight: .heavy) }
 
     static let cornerBubble: CGFloat = 18
 }
@@ -155,55 +165,137 @@ struct FrostedPanel<S: Shape>: View {
 
 // MARK: - Chrome parts (the call and his speech bubbles)
 
-/// A pearly surface: white at the top going lavender, a pink glow low on the right, a lit top
-/// edge and a shaded bottom one. `lift` is the soft shadow under it (0 for none), `glow` how
-/// far the pink reaches.
+/// A bar, crisp: white at the top going lavender, the inside of its top edge lit, and one thin
+/// grey line round it. `lift` is a shadow under it, 0 (the default) for none: the post has
+/// almost none.
 struct ChromeSurface<S: Shape>: View {
     let shape: S
-    var lift: CGFloat = 14
-    var glow: CGFloat = 260
+    var lift: CGFloat = 0
 
     var body: some View {
         shape
             .fill(LinearGradient(colors: [NotchTheme.chromeTop, NotchTheme.chromeBottom], startPoint: .top, endPoint: .bottom))
-            .overlay(shape.fill(RadialGradient(colors: [NotchTheme.chromeBlush, NotchTheme.chromeBlush.opacity(0)],
-                                               center: UnitPoint(x: 0.94, y: 1.15), startRadius: 0, endRadius: glow)))
-            .overlay(shape.stroke(LinearGradient(colors: [NotchTheme.chromeRim, NotchTheme.chromeEdge],
-                                                 startPoint: .top, endPoint: .bottom), lineWidth: 1))
-            .shadow(color: lift > 0 ? NotchTheme.chromeShadow : .clear, radius: lift, y: lift * 0.45)
+            .overlay(shape.stroke(LinearGradient(colors: [NotchTheme.chromeRim, NotchTheme.chromeRim.opacity(0)],
+                                                 startPoint: .top, endPoint: .center), lineWidth: 3).clipShape(shape))
+            .overlay(shape.stroke(NotchTheme.chromeEdge, lineWidth: NotchTheme.chromeLine))
+            .shadow(color: lift > 0 ? NotchTheme.chromeShadow : .clear, radius: lift, y: lift * 0.4)
     }
 }
 
-/// Something standing up off the surface: a white knob, a tab, his lines.
+/// Something standing up off a pane: a white knob, his lines, the name tag. A thin grey line
+/// and the faintest shadow.
 struct ChromeRaised<S: Shape>: View {
     let shape: S
 
     var body: some View {
         shape
             .fill(LinearGradient(colors: [NotchTheme.chromeKnobTop, NotchTheme.chromeKnobBottom], startPoint: .top, endPoint: .bottom))
-            .overlay(shape.stroke(LinearGradient(colors: [NotchTheme.chromeRim, NotchTheme.chromeEdge],
-                                                 startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
-            .shadow(color: NotchTheme.chromeShadow, radius: 3, y: 1.5)
+            .overlay(shape.stroke(NotchTheme.chromeEdge, lineWidth: NotchTheme.chromeLine))
+            .shadow(color: NotchTheme.chromeShadow, radius: 1, y: 0.75)
     }
 }
 
-/// Something pressed into the surface: the chat's ground.
+/// Something pressed into a pane: the tray the tabs sit in, your lines in the chat.
 struct ChromeSunk<S: Shape>: View {
     let shape: S
 
     var body: some View {
         shape
-            .fill(NotchTheme.chromeBottom.shadow(.inner(color: NotchTheme.chromeSunk, radius: 3, y: 1.5)))
-            .overlay(shape.stroke(LinearGradient(colors: [NotchTheme.chromeEdge, NotchTheme.chromeRim],
-                                                 startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+            .fill(NotchTheme.chromeTray.shadow(.inner(color: NotchTheme.chromeSunk, radius: 2, y: 1.25)))
+            .overlay(shape.stroke(NotchTheme.chromeEdge, lineWidth: NotchTheme.chromeLine))
     }
 }
 
-/// The one glossy button, as the post's play button: a pale pink ring, a pink dome lit from
-/// the top, and the icon in deep red.
+/// A pane with a tray along its bottom for tabs, as the post's screen over its tab bar: the
+/// pane near white, the tray sunk and lavender, one thin grey line round the whole and along
+/// the tray's top. The picked tab's `ChromeTongue` is cut out of the pane above it.
+/// `tray` is the tray's height, 0 for none. `edged: false` leaves the line round it to the
+/// caller, to draw over what sits in the pane.
+struct ChromePane: View {
+    var corner: CGFloat = NotchTheme.cornerBubble
+    var tray: CGFloat = 0
+    var lift: CGFloat = 0
+    var edged = true
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        ZStack(alignment: .bottom) {
+            shape.fill(NotchTheme.chromePanel)
+            if tray > 0 {
+                // Wider and deeper than the pane, so its sunk shadow only shows along the top.
+                Rectangle()
+                    .fill(NotchTheme.chromeTray.shadow(.inner(color: NotchTheme.chromeSunk, radius: 2.5, y: 1.5)))
+                    .padding(.horizontal, -6)
+                    .padding(.bottom, -6)
+                    .frame(height: tray)
+                    .overlay(alignment: .top) {
+                        // Centred on the tray's top, where the tongue's own line meets it.
+                        Rectangle().fill(NotchTheme.chromeEdge).frame(height: NotchTheme.chromeLine)
+                            .offset(y: -NotchTheme.chromeLine / 2)
+                    }
+            }
+        }
+        .clipShape(shape)
+        .overlay(shape.stroke(NotchTheme.chromeEdge, lineWidth: NotchTheme.chromeLine).opacity(edged ? 1 : 0))
+        .shadow(color: lift > 0 ? NotchTheme.chromeShadow : .clear, radius: lift, y: lift * 0.4)
+    }
+}
+
+/// The picked tab: the pane above flowing down into the tray as a tongue, with soft inward
+/// curves where it leaves the tray's top line. Drawn as the picked tab's background, widened by
+/// `flare` each side and reaching up to the tray's top. On the first tab its left curve runs
+/// past the pane's edge and is cut by it, so the pane flows straight down into the tongue, as
+/// the post's "Home" does.
+struct ChromeTongue: View {
+    static let flare: CGFloat = 15
+    var flare: CGFloat = ChromeTongue.flare
+    var corner: CGFloat = 12
+
+    var body: some View {
+        ZStack {
+            TongueShape(flare: flare, corner: corner, closed: true).fill(NotchTheme.chromePanel)
+            TongueShape(flare: flare, corner: corner, closed: false)
+                .stroke(NotchTheme.chromeEdge, style: StrokeStyle(lineWidth: NotchTheme.chromeLine, lineCap: .round))
+        }
+    }
+}
+
+/// The tongue's outline: down from the tray's top line on the left, round the bottom and back
+/// up on the right. `closed` closes it along the top (and a hair above it, to cover the line).
+struct TongueShape: Shape {
+    var flare: CGFloat
+    var corner: CGFloat
+    var closed: Bool
+
+    func path(in r: CGRect) -> Path {
+        let left = r.minX + flare, right = r.maxX - flare, top = r.minY, bottom = r.maxY
+        let round = min(corner, (right - left) / 2, (bottom - top - flare))
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: top))
+        p.addCurve(to: CGPoint(x: left, y: top + flare), control1: CGPoint(x: r.minX + flare * 0.62, y: top),
+                   control2: CGPoint(x: left, y: top + flare * 0.38))
+        p.addLine(to: CGPoint(x: left, y: bottom - round))
+        p.addArc(tangent1End: CGPoint(x: left, y: bottom), tangent2End: CGPoint(x: left + round, y: bottom), radius: round)
+        p.addLine(to: CGPoint(x: right - round, y: bottom))
+        p.addArc(tangent1End: CGPoint(x: right, y: bottom), tangent2End: CGPoint(x: right, y: bottom - round), radius: round)
+        p.addLine(to: CGPoint(x: right, y: top + flare))
+        p.addCurve(to: CGPoint(x: r.maxX, y: top), control1: CGPoint(x: right, y: top + flare * 0.38),
+                   control2: CGPoint(x: r.maxX - flare * 0.62, y: top))
+        if closed {
+            p.addLine(to: CGPoint(x: r.maxX, y: top - 1))
+            p.addLine(to: CGPoint(x: r.minX, y: top - 1))
+            p.closeSubpath()
+        }
+        return p
+    }
+}
+
+/// The one pink button, as the post's play button: a strong pink dome lit from the top, a
+/// lighter ring just inside its edge and a thin dark-pink line round it, and a big deep-red
+/// icon pressed into it. No shine.
 struct ChromeGlossButton: View {
     let symbol: String
-    var size: CGFloat = 44
+    var size: CGFloat = 46
     let help: String
     let action: () -> Void
 
@@ -211,23 +303,19 @@ struct ChromeGlossButton: View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .fill(NotchTheme.chromeGlossHalo)
-                    .shadow(color: NotchTheme.chromeShadow, radius: 3, y: 1.5)
+                    .fill(LinearGradient(colors: [NotchTheme.chromePinkTop, NotchTheme.chromePinkBottom],
+                                         startPoint: .top, endPoint: .bottom))
                 Circle()
-                    .fill(LinearGradient(colors: [NotchTheme.chromeGlossTop, NotchTheme.chromeGlossBottom],
-                                         startPoint: .top, endPoint: .bottom))
-                    .padding(size * 0.08)
-                // The shine: an oval of light on its top half.
-                Ellipse()
-                    .fill(LinearGradient(colors: [NotchTheme.chromeShine, NotchTheme.chromeShine.opacity(0)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: size * 0.56, height: size * 0.32)
-                    .offset(y: -size * 0.19)
+                    .strokeBorder(NotchTheme.chromePinkRim.opacity(0.85), lineWidth: 1.5)
+                    .padding(0.75)
+                Circle()
+                    .strokeBorder(NotchTheme.chromePinkEdge, lineWidth: 0.9)
                 Image(systemName: symbol)
-                    .font(NotchTheme.chromeIcon(size * 0.32))
-                    .foregroundColor(NotchTheme.chromeGlossInk)
+                    .font(NotchTheme.chromeIcon(size * 0.42))
+                    .foregroundStyle(NotchTheme.chromePinkInk.shadow(.inner(color: .black.opacity(0.4), radius: 1.2, y: 1.2)))
             }
             .frame(width: size, height: size)
+            .shadow(color: NotchTheme.chromeShadow, radius: 1.5, y: 1)
             .contentShape(Circle())
         }
         .buttonStyle(ChromePressStyle())
@@ -235,60 +323,53 @@ struct ChromeGlossButton: View {
     }
 }
 
-/// A raised white knob with a ring round its edge, as the post's time-left dial. The ring
-/// shows `left` of the whole, ending at the top.
+/// A raised white knob with a thick horseshoe gauge round it, open at the bottom, as the post's
+/// time-left dial. The dark part is `left` of the whole, from the bottom left round.
 struct ChromeDial<Label: View>: View {
     let left: Double
     var tint: Color = NotchTheme.chromeRing
-    var size: CGFloat = 44
+    var size: CGFloat = 46
     @ViewBuilder let label: Label
 
     var body: some View {
+        let width = size * 0.1, sweep = 0.75
         ZStack {
             ChromeRaised(shape: Circle())
             Circle()
-                .stroke(NotchTheme.chromeRingTrack, lineWidth: 3)
-                .padding(5)
+                .trim(from: 0, to: sweep)
+                .stroke(NotchTheme.chromeRingTrack, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(135))
+                .padding(size * 0.15)
             Circle()
-                .trim(from: 1 - max(0, min(1, left)), to: 1)
-                .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .padding(5)
+                .trim(from: 0, to: sweep * max(0, min(1, left)))
+                .stroke(tint, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(135))
+                .padding(size * 0.15)
             label
         }
         .frame(width: size, height: size)
     }
 }
 
-/// One tab of a chrome tab bar. The picked one stands up and goes pink, as the post's "Home",
-/// and the rest lie flat. `raised` stands every one up, for tabs that have wrapped to rows.
-struct ChromeTabStyle: ButtonStyle {
-    var picked = false
-    var raised = false
-
+/// Buttons lift a touch under the mouse and sink when pressed.
+struct ChromePressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(NotchTheme.chromeTab)
-            .foregroundColor(picked ? NotchTheme.chromePink : NotchTheme.chromeText)
-            .lineLimit(1)
-            .padding(.horizontal, 11)
-            .frame(height: 30)
-            .background {
-                if picked || raised { ChromeRaised(shape: Capsule(style: .continuous)) }
-            }
-            .contentShape(Capsule(style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .opacity(configuration.isPressed ? 0.8 : 1)
-            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
+        ChromePressed(configuration: configuration)
     }
 }
 
-/// Pressed buttons sink a little.
-struct ChromePressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
+private struct ChromePressed: View {
+    let configuration: ButtonStyle.Configuration
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .brightness(hovering && enabled && !configuration.isPressed ? 0.03 : 0)
+            .scaleEffect(configuration.isPressed ? 0.93 : hovering && enabled ? 1.04 : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
-            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
+            .onHover { hovering = $0 }
+            .animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(.spring(response: 0.25, dampingFraction: 0.75), value: hovering)
     }
 }

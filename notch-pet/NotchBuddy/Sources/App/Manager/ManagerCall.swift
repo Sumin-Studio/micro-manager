@@ -10,17 +10,18 @@ enum CallLayout {
     /// While it rings: a pill under the notch with a player bar in it, as the post's, and his
     /// picture at the bar's left end.
     static let ringSize = CGSize(width: 440, height: 96)
-    static let ringBar = CGRect(x: 10, y: 32, width: 420, height: 56)
-    static let photo = CGRect(x: 16, y: 36, width: 48, height: 48)
-    static let photoCorner: CGFloat = 12
+    static let ringBar = CGRect(x: 10, y: 34, width: 420, height: 56)
+    /// It pokes out over the top of the bar.
+    static let photo = CGRect(x: 18, y: 27, width: 56, height: 56)
+    static let photoCorner: CGFloat = 13
 
     /// On the call: the notch's own band on top, his picture on the left with the call's
     /// buttons in a bar under it, and the chat on the right, the whole height.
     static let callSize = CGSize(width: IslandConst.expandedWidth, height: 298)
     static let band: CGFloat = 40
-    static let tile = CGRect(x: 14, y: band, width: 212, height: 186)
+    static let tile = CGRect(x: 14, y: band, width: 204, height: 186)
     static let tileCorner: CGFloat = 24
-    static let controls = CGRect(x: tile.minX, y: tile.maxY + 10, width: tile.width, height: 52)
+    static let controls = CGRect(x: tile.minX, y: tile.maxY + 9, width: tile.width, height: 54)
     static let chat = CGRect(x: tile.maxX + 12, y: band, width: callSize.width - tile.maxX - 26, height: controls.maxY - band)
 
     /// What he is cut to while he is in a call view: his picture. nil for any other view.

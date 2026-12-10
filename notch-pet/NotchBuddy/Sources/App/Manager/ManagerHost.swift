@@ -88,6 +88,11 @@ final class ManagerHost: ObservableObject {
     }
     /// The answers under his words on the desk, in order.
     private var deskButtons: [BubbleButton] = []
+
+    /// The icon beside one of his answers in the desk box, by its words.
+    func deskSymbol(for title: String) -> String? {
+        deskButtons.first { $0.title == title }?.answer.symbol
+    }
     /// When he next walks the floor.
     private var rounds = Rounds()
     private var saidCannotReach = false

@@ -58,6 +58,33 @@ public struct DeskStyle {
     /// The soft shadow under each chip.
     public var chipShadow = NSColor.clear
 
+    // The answers as a tab bar instead of chips, as in the manager's call: they sit in a sunk
+    // tray along the bottom of the box, and the picked one (the first, or the one under the
+    // mouse) is a tongue of the box cut down into the tray, its words in `chipFirstText`.
+    // nil: the chips above.
+    public var trayFill: NSColor? = nil
+    /// The soft shade just inside the tray's top edge.
+    public var trayShade = NSColor.clear
+    /// The thin line between two tabs.
+    public var tabDivider = NSColor.clear
+    /// The tabs' words when the full size will not fit. nil: `chipFont`.
+    public var chipSmallFont: NSFont? = nil
+    /// The icon beside an answer, from its words. nil: no icons.
+    public var chipSymbol: (@MainActor (String) -> String?)? = nil
+    /// How tall a tab is, the tray above it that the tongue comes down through, and the tray
+    /// left under it.
+    public var tabRow: CGFloat = 32
+    public var tabRise: CGFloat = 4
+    public var tabBelow: CGFloat = 6
+    /// From the box's edge to the first tab.
+    public var tabSide: CGFloat = 10
+    /// Room either side of a tab's words, full size and small.
+    public var tabPad: CGFloat = 13
+    public var tabPadSmall: CGFloat = 9
+    /// The tongue: how far its top curves out into the tray's line, and its bottom corners.
+    public var tongueFlare: CGFloat = 15
+    public var tongueCorner: CGFloat = 12
+
     // The name tag on a stand-in folder by the Dock.
     public var tagFont = NSFont.systemFont(ofSize: 10, weight: .medium)
     public var tagText = NSColor(white: 1, alpha: 0.92)

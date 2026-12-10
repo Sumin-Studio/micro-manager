@@ -169,18 +169,20 @@ final class DeskPetHost: ObservableObject {
             NSFont(name: name, size: size) ?? .monospacedSystemFont(ofSize: size, weight: weight)
         }
         var style = DeskStyle()
-        // His box is his speech bubble on the desk: the chrome look of his call (Simon's pick).
-        style.boxFill = NSColor(NotchTheme.chromeTop)
-        style.boxGradient = [NSColor(NotchTheme.chromeTop), NSColor(NotchTheme.chromeBottom), NSColor(NotchTheme.chromeBlush)]
+        // His box is his speech bubble on the desk, drawn to match the one under the notch:
+        // the crisp chrome look of his call (Simon's pick). A near-white pane, one thin grey
+        // line, the faintest shadow.
+        style.boxFill = NSColor(NotchTheme.chromePanel)
+        style.boxGradient = []
         style.boxBorder = NSColor(NotchTheme.chromeEdge)
-        style.boxBorderWidth = 1
-        style.boxRim = NSColor(NotchTheme.chromeRim)
+        style.boxBorderWidth = NotchTheme.chromeLine
+        style.boxRim = nil
         style.boxShadow = NSColor(NotchTheme.chromeShadow)
-        style.boxShadowRadius = 10
-        style.boxShadowY = 4
+        style.boxShadowRadius = 2
+        style.boxShadowY = 1
         style.boxCorner = NotchTheme.cornerBubble
-        style.boxPadX = 14
-        style.boxPadY = 10
+        style.boxPadX = 16
+        style.boxPadY = 12
         style.boxIsDark = false
         style.text = NSColor(NotchTheme.chromeText)
         style.textHint = NSColor(NotchTheme.chromeMuted)
@@ -191,17 +193,21 @@ final class DeskPetHost: ObservableObject {
         style.tagText = NSColor(NotchTheme.ink)
         style.tagFill = NSColor(NotchTheme.paper).withAlphaComponent(0.97)
         style.tagCorner = NotchTheme.cornerPill
-        // The answers under his words stand up like the tabs of his call, the first one pink.
+        // The answers under his words are the tab bar of his call and of his bubble under the
+        // notch: a sunk tray, the picked one a tongue of the box in pink, icons from the answer.
         style.chipFont = NotchTheme.chromeTabNS
-        style.chipText = NSColor(NotchTheme.chromeText)
+        style.chipSmallFont = NotchTheme.chromeTabSmallNS
+        style.chipText = NSColor(NotchTheme.chromeTabInk)
         style.chipFirstText = NSColor(NotchTheme.chromePink)
-        style.chipFill = NSColor(NotchTheme.chromeKnobTop)
-        style.chipFillBottom = NSColor(NotchTheme.chromeKnobBottom)
-        style.chipBorder = NSColor(NotchTheme.chromeEdge)
-        style.chipShadow = NSColor(NotchTheme.chromeShadow)
-        style.chipHeight = 28
-        style.chipCorner = 14
-        style.chipPadX = 12
+        style.trayFill = NSColor(NotchTheme.chromeTray)
+        style.trayShade = NSColor(NotchTheme.chromeSunk)
+        style.tabDivider = NSColor(NotchTheme.chromeDivider)
+        style.tabRow = ChromeTabs.row
+        style.tabRise = ChromeTabs.rise
+        style.tabBelow = ChromeTabs.below
+        style.tabSide = ChromeTabs.side
+        style.tongueFlare = ChromeTongue.flare
+        style.chipSymbol = { ManagerHost.shared.deskSymbol(for: $0) }
         DeskStyle.current = style
     }
 }

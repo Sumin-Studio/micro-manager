@@ -33,65 +33,149 @@ final class BubbleModel: ObservableObject {
     var onAnswer: (ManagerAnswer) -> Void = { _ in }
 }
 
-/// His words under the notch, in the chrome look of his call (Simon's pick): a pearly card,
-/// and your answers as its tab bar. All of it from NotchTheme.
+/// His words under the notch, in the chrome look of his call (Simon's pick): a crisp pane with
+/// your answers as the tab bar along its bottom. The desk box is drawn to match. All of it from
+/// NotchTheme.
 struct BubbleView: View {
     @ObservedObject var model: BubbleModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        ChromeTabbedPane(replies: model.buttons, choose: { model.onAnswer($0.answer) }) {
             Text(model.line)
                 .font(NotchTheme.chromeSay)
                 .foregroundColor(NotchTheme.chromeText)
                 .fixedSize(horizontal: false, vertical: true)
-            if !model.buttons.isEmpty {
-                ChromeAnswers(replies: model.buttons) { model.onAnswer($0.answer) }
-            }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 13)
+                .padding(.bottom, model.buttons.isEmpty ? 13 : 11)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(width: ManagerBubble.width, alignment: .leading)
-        // The panel's own shadow goes round it, so none of SwiftUI's.
-        .background(ChromeSurface(shape: RoundedRectangle(cornerRadius: NotchTheme.cornerBubble, style: .continuous), lift: 0, glow: 220))
+        .frame(width: ManagerBubble.width)
+        // Room for its faint shadow inside the panel, which has none of its own.
+        .padding(4)
     }
 }
 
-/// Your answers, as the post's tab bar: the first stands up and goes pink, the rest sit in a
-/// row with thin lines between them. When they do not fit on one row they wrap, all standing.
-struct ChromeAnswers: View {
+/// A pane with words (or the chat) on top and your answers as its tab bar along the bottom.
+struct ChromeTabbedPane<Content: View>: View {
+    let replies: [BubbleButton]
+    let choose: (BubbleButton) -> Void
+    var corner: CGFloat = NotchTheme.cornerBubble
+    var lift: CGFloat = 0
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        VStack(spacing: 0) {
+            content
+            if !replies.isEmpty {
+                ChromeTabs(replies: replies, choose: choose)
+                    .transition(.opacity)
+            }
+        }
+        .background(ChromePane(corner: corner, tray: replies.isEmpty ? 0 : ChromeTabs.height, edged: false))
+        // The first tab's tongue reaches past the edge and is cut by it; the line goes on top.
+        .clipShape(shape)
+        .overlay(shape.stroke(NotchTheme.chromeEdge, lineWidth: NotchTheme.chromeLine))
+        .background(shape.fill(NotchTheme.chromePanel).shadow(color: lift > 0 ? NotchTheme.chromeShadow : .clear,
+                                                               radius: lift, y: lift * 0.4))
+    }
+}
+
+/// Your answers, as the post's tab bar: they sit in the pane's sunk tray with thin lines between
+/// them, and the picked one is a white tongue cut out of the pane above, its words in pink.
+/// The tongue rests on the first answer and goes to whichever one the mouse is on.
+/// If the answers will not fit, the words get smaller, and then only the first keeps its words.
+struct ChromeTabs: View {
     let replies: [BubbleButton]
     let choose: (BubbleButton) -> Void
 
+    /// How tall the tray is: the tabs, the room over them that the tongue reaches up through,
+    /// and the tray left showing under it.
+    static let height: CGFloat = rise + row + below
+    static let rise: CGFloat = 4
+    static let row: CGFloat = 32
+    static let below: CGFloat = 6
+    /// Less than the tongue's curve, so the first tab's tongue runs into the pane's edge.
+    static let side: CGFloat = 10
+
+    @State private var hovered: String?
+    @Namespace private var tongue
+
+    private var picked: String? { hovered ?? replies.first?.id }
+
+    private enum Fit { case full, small, icons }
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 2) {
-                ForEach(Array(replies.enumerated()), id: \.element.id) { place, reply in
-                    // No line beside the one standing up, as in the post.
-                    if place > 1 {
-                        Rectangle()
-                            .fill(NotchTheme.chromeDivider)
-                            .frame(width: 1, height: 16)
-                    }
-                    Button { choose(reply) } label: { label(reply) }
-                        .buttonStyle(ChromeTabStyle(picked: place == 0))
-                }
-                Spacer(minLength: 0)
-            }
-            HubWrap(spacing: 6) {
-                ForEach(replies) { reply in
-                    Button { choose(reply) } label: { label(reply) }
-                        .buttonStyle(ChromeTabStyle(picked: reply == replies.first, raised: true))
-                }
-            }
+            row(.full)
+            row(.small)
+            row(.icons)
         }
-        .padding(.vertical, 2)
+        .padding(.horizontal, Self.side)
+        .padding(.top, Self.rise)
+        .padding(.bottom, Self.below)
+        .frame(height: Self.height)
     }
 
-    private func label(_ reply: BubbleButton) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: reply.answer.symbol)
-            Text(reply.title)
+    private func row(_ fit: Fit) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(replies.enumerated()), id: \.element.id) { place, reply in
+                if place > 0 {
+                    // A thin line between two tabs, never beside the tongue.
+                    Rectangle()
+                        .fill(NotchTheme.chromeDivider)
+                        .frame(width: 1, height: 16)
+                        .opacity(reply.id == picked || replies[place - 1].id == picked ? 0 : 1)
+                }
+                tab(reply, words: fit != .icons || place == 0, small: fit == .small, fit: fit)
+            }
+            Spacer(minLength: 0)
         }
+        .frame(height: Self.row)
+    }
+
+    private func tab(_ reply: BubbleButton, words: Bool, small: Bool, fit: Fit) -> some View {
+        let isPicked = reply.id == picked
+        return Button { choose(reply) } label: {
+            HStack(spacing: 5) {
+                Image(systemName: reply.answer.symbol)
+                    .font(NotchTheme.chromeIcon(small ? 11 : 12))
+                if words { Text(reply.title) }
+            }
+            .font(small ? NotchTheme.chromeTabSmall : NotchTheme.chromeTab)
+            .foregroundColor(isPicked ? NotchTheme.chromePink : NotchTheme.chromeTabInk)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, small ? 9 : 13)
+            .frame(height: Self.row)
+            .background(alignment: .top) {
+                if isPicked {
+                    ChromeTongue()
+                        .padding(.horizontal, -ChromeTongue.flare)
+                        .padding(.top, -Self.rise)
+                        .matchedGeometryEffect(id: "tongue-\(fit)", in: tongue)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ChromeTabPress())
+        .help(words ? "" : reply.title)
+        .onHover { inside in
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
+                if inside { hovered = reply.id } else if hovered == reply.id { hovered = nil }
+            }
+        }
+    }
+}
+
+/// A tab sinks a little when pressed. Its hover is the tongue coming to it.
+private struct ChromeTabPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 
@@ -149,7 +233,8 @@ final class ManagerBubble {
         let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        // Crisp, as the post: a thin line round it and the faintest shadow, drawn in the view.
+        panel.hasShadow = false
         // Above the island (the main menu's level + 3), so an open island never hides what he says.
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 5)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]

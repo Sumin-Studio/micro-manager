@@ -18,6 +18,8 @@ final class TextBox: NSView, NSTextFieldDelegate {
     private var placeholder = ""
     private var chips: [Chip] = []
     private var chipTitles: [String] = []
+    /// The tab under the mouse, when the answers are a tab bar. The tongue goes to it.
+    private var hovered: Int?
 
     // How it looks comes from DeskStyle, read once when the box is made.
     private let style = DeskStyle.current
@@ -27,6 +29,9 @@ final class TextBox: NSView, NSTextFieldDelegate {
     private var padY: CGFloat { style.boxPadY }
     private var minWidth: CGFloat { style.boxMinWidth }
     private var maxWidth: CGFloat { style.boxMaxWidth }
+    /// The answers are a tab bar along the bottom, not chips.
+    private var tabbed: Bool { style.trayFill != nil }
+    private var trayHeight: CGFloat { tabbed && !chips.isEmpty ? style.tabRise + style.tabRow + style.tabBelow : 0 }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -103,15 +108,37 @@ final class TextBox: NSView, NSTextFieldDelegate {
     private func setChoices(_ titles: [String]) {
         guard titles != chipTitles else { return }
         chipTitles = titles
+        hovered = nil
         chips.forEach { $0.removeFromSuperview() }
         chips = titles.enumerated().map { place, title in
-            let chip = Chip(title: title, style: style, first: place == 0)
+            let chip = Chip(title: title, style: style, first: place == 0, tabbed: tabbed)
             chip.tag = place
             chip.target = self
             chip.action = #selector(chosen(_:))
+            chip.onHover = { [weak self] inside in
+                guard let self else { return }
+                if inside { self.hovered = place } else if self.hovered == place { self.hovered = nil }
+                self.showPicked(animated: true)
+            }
             addSubview(chip)
             return chip
         }
+        back.tongue = nil
+    }
+
+    /// The tongue under the picked tab, its words in the picked colour, and lines between the rest.
+    private func showPicked(animated: Bool) {
+        guard tabbed, !chips.isEmpty else { back.tabs = nil; return }
+        let picked = min(hovered ?? 0, chips.count - 1)
+        for (place, chip) in chips.enumerated() { chip.picked = place == picked }
+        let lines = chips.indices.dropLast().filter { $0 != picked && $0 + 1 != picked }.map { chips[$0].frame.maxX + 0.5 }
+        back.tabs = BoxBack.Tabs(tray: trayHeight, lines: lines, row: chips[0].frame)
+        back.move(tongue: chips[picked].frame, animated: animated)
+    }
+
+    /// The tabs' widths, each laid out as `fit`: in the last fit, the first keeps its words.
+    private func tabWidths(_ fit: Chip.Fit) -> [CGFloat] {
+        chips.enumerated().map { place, chip in chip.width(fit == .icon && place == 0 ? .full : fit) }
     }
 
     @objc private func chosen(_ sender: NSButton) {
@@ -163,13 +190,19 @@ final class TextBox: NSView, NSTextFieldDelegate {
             width = max(width, captionSize.width)
             height += captionSize.height + 3
         }
-        let places = chipPlaces(width: inner)
-        if !chips.isEmpty {
+        var tabs: CGFloat = 0
+        if tabbed, !chips.isEmpty {
+            // Wide enough for the tabs at full size, if the box may be that wide.
+            let full = tabWidths(.full)
+            tabs = full.reduce(0, +) + CGFloat(full.count - 1) + style.tabSide * 2
+            height += trayHeight
+        } else if !chips.isEmpty {
+            let places = chipPlaces(width: inner)
             width = max(width, places.widest)
             height += places.height + style.chipGap + 2
         }
         // A little spare room so the caret never forces a wrap.
-        let wanted = NSSize(width: min(max(width + padX * 2 + 10, minWidth), maxWidth), height: height)
+        let wanted = NSSize(width: min(max(width + padX * 2 + 10, minWidth, tabs), maxWidth), height: height)
         if wanted != wantedSize {
             wantedSize = wanted
             onResize?()
@@ -186,7 +219,23 @@ final class TextBox: NSView, NSTextFieldDelegate {
     private func arrange() {
         back.frame = bounds
         var inner = bounds.insetBy(dx: padX, dy: padY)
-        if !chips.isEmpty {
+        if tabbed, !chips.isEmpty {
+            // One row along the bottom: full size if it fits, then smaller, then only the
+            // first with its words and the rest as icons.
+            let room = bounds.width - style.tabSide * 2
+            let fit: Chip.Fit = [Chip.Fit.full, .small].first { fit in
+                tabWidths(fit).reduce(0, +) + CGFloat(chips.count - 1) <= room
+            } ?? .icon
+            var x = style.tabSide
+            for (place, (chip, width)) in zip(chips, tabWidths(fit)).enumerated() {
+                chip.fit = fit == .icon && place == 0 ? .full : fit
+                chip.frame = NSRect(x: x, y: style.tabBelow, width: width, height: style.tabRow)
+                x += width + 1
+            }
+            inner.origin.y += trayHeight
+            inner.size.height -= trayHeight
+            showPicked(animated: false)
+        } else if !chips.isEmpty {
             // The chips sit along the bottom, the words above them.
             let places = chipPlaces(width: inner.width - 4)
             for (chip, place) in zip(chips, places.frames) {
@@ -226,9 +275,22 @@ final class TextBox: NSView, NSTextFieldDelegate {
 }
 
 /// The box's ground: a plain fill or a gradient, its border (lit along the top when there is a
-/// rim colour) and a shadow, all from DeskStyle. Drawn in `draw`, so a picture of the box has it.
+/// rim colour) and a shadow, all from DeskStyle. With the answers as a tab bar it also draws the
+/// sunk tray along the bottom, the lines between tabs and the tongue of the box cut down into
+/// the tray under the picked one. Drawn in `draw`, so a picture of the box has it.
 private final class BoxBack: NSView {
     private var style = DeskStyle()
+
+    /// The tray's height, where the lines between tabs go, and the tabs' row (for its height).
+    struct Tabs: Equatable {
+        var tray: CGFloat
+        var lines: [CGFloat]
+        var row: NSRect
+    }
+    var tabs: Tabs? { didSet { if tabs != oldValue { needsDisplay = true } } }
+    /// The picked tab's frame, as drawn now. It glides to a new tab.
+    var tongue: NSRect?
+    private var glide: Timer?
 
     func dress(_ style: DeskStyle) {
         self.style = style
@@ -238,6 +300,30 @@ private final class BoxBack: NSView {
         layer?.shadowRadius = style.boxShadowRadius
         layer?.shadowOffset = CGSize(width: 0, height: -style.boxShadowY)
         needsDisplay = true
+    }
+
+    /// Puts the tongue under `frame`, gliding there from where it was if `animated`.
+    func move(tongue frame: NSRect, animated: Bool) {
+        glide?.invalidate()
+        guard animated, let from = tongue, from != frame else {
+            tongue = frame
+            needsDisplay = true
+            return
+        }
+        let start = Date()
+        glide = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
+            let done: Bool = MainActor.assumeIsolated {
+                guard let self else { return true }
+                let t = min(1, Date().timeIntervalSince(start) / 0.22)
+                let ease = 1 - pow(1 - t, 3)
+                func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * ease }
+                self.tongue = NSRect(x: mix(from.minX, frame.minX), y: frame.minY,
+                                     width: mix(from.width, frame.width), height: frame.height)
+                self.needsDisplay = true
+                return t >= 1
+            }
+            if done { timer.invalidate() }
+        }
     }
 
     private var shape: NSBezierPath {
@@ -255,6 +341,12 @@ private final class BoxBack: NSView {
             style.boxFill.setFill()
             shape.fill()
         }
+        if let tabs, let tray = style.trayFill {
+            NSGraphicsContext.saveGraphicsState()
+            shape.addClip()
+            drawTray(tabs, tray)
+            NSGraphicsContext.restoreGraphicsState()
+        }
         guard style.boxBorderWidth > 0 else { return }
         if let rim = style.boxRim, let edge = NSGradient(colors: [rim, style.boxBorder]) {
             // Lit at the top, shaded at the bottom: the border is a gradient, cut to the line.
@@ -270,6 +362,48 @@ private final class BoxBack: NSView {
         }
     }
 
+    /// The tray, its top line, the lines between tabs and the tongue. Clipped to the box.
+    private func drawTray(_ tabs: Tabs, _ tray: NSColor) {
+        let top = tabs.tray, line = style.boxBorderWidth
+        tray.setFill()
+        NSRect(x: 0, y: 0, width: bounds.width, height: top).fill()
+        if let shade = NSGradient(colors: [style.trayShade, style.trayShade.withAlphaComponent(0)]) {
+            shade.draw(in: NSRect(x: 0, y: top - 3.5, width: bounds.width, height: 3.5), angle: -90)
+        }
+        style.boxBorder.setFill()
+        NSRect(x: 0, y: top - line / 2, width: bounds.width, height: line).fill()
+
+        style.tabDivider.setFill()
+        for x in tabs.lines {
+            NSRect(x: x - 0.5, y: tabs.row.midY - 8, width: 1, height: 16).fill()
+        }
+
+        guard let tab = tongue else { return }
+        let flare = style.tongueFlare, left = tab.minX, right = tab.maxX, bottom = tab.minY
+        let round = min(style.tongueCorner, tab.width / 2, top - bottom - flare)
+        let outline = NSBezierPath()
+        outline.move(to: NSPoint(x: left - flare, y: top))
+        outline.curve(to: NSPoint(x: left, y: top - flare), controlPoint1: NSPoint(x: left - flare * 0.38, y: top),
+                      controlPoint2: NSPoint(x: left, y: top - flare * 0.38))
+        outline.line(to: NSPoint(x: left, y: bottom + round))
+        outline.appendArc(from: NSPoint(x: left, y: bottom), to: NSPoint(x: left + round, y: bottom), radius: round)
+        outline.line(to: NSPoint(x: right - round, y: bottom))
+        outline.appendArc(from: NSPoint(x: right, y: bottom), to: NSPoint(x: right, y: bottom + round), radius: round)
+        outline.line(to: NSPoint(x: right, y: top - flare))
+        outline.curve(to: NSPoint(x: right + flare, y: top), controlPoint1: NSPoint(x: right, y: top - flare * 0.38),
+                      controlPoint2: NSPoint(x: right + flare * 0.38, y: top))
+        let fill = outline.copy() as! NSBezierPath
+        fill.line(to: NSPoint(x: right + flare, y: top + 1))
+        fill.line(to: NSPoint(x: left - flare, y: top + 1))
+        fill.close()
+        style.boxFill.setFill()
+        fill.fill()
+        style.boxBorder.setStroke()
+        outline.lineWidth = line
+        outline.lineCapStyle = .round
+        outline.stroke()
+    }
+
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: style.boxCorner, cornerHeight: style.boxCorner, transform: nil)
@@ -277,19 +411,41 @@ private final class BoxBack: NSView {
     }
 }
 
-/// One answer under his words: a small pill you can press.
+/// One answer under his words: a small pill you can press, or with the answers as a tab bar,
+/// a tab: its icon and words on the tray (the tongue under it is the box's).
 private final class Chip: NSButton {
-    private let style: DeskStyle
+    /// How a tab shows: its words full size, smaller, or only its icon.
+    enum Fit { case full, small, icon }
 
-    init(title: String, style: DeskStyle, first: Bool) {
+    private let style: DeskStyle
+    private let words: String
+    private let symbol: String?
+    private let tabbed: Bool
+    /// The picked tab: the tongue is under it and its words take the picked colour.
+    var picked = false { didSet { if picked != oldValue { needsDisplay = true } } }
+    var fit = Fit.full { didSet { if fit != oldValue { needsDisplay = true; toolTip = fit == .icon ? words : nil } } }
+    /// The mouse came onto it (true) or left it (false).
+    var onHover: ((Bool) -> Void)?
+    private var tracking: NSTrackingArea?
+
+    init(title: String, style: DeskStyle, first: Bool, tabbed: Bool) {
         self.style = style
+        self.words = title
+        self.symbol = tabbed ? style.chipSymbol?(title) : nil
+        self.tabbed = tabbed
         super.init(frame: .zero)
         isBordered = false
         bezelStyle = .regularSquare
         setButtonType(.momentaryChange)
+        lineBreakMode = .byTruncatingTail
+        if tabbed {
+            // The tab draws its own icon and words.
+            self.title = ""
+            setAccessibilityLabel(words)
+            return
+        }
         let ink = first ? style.chipFirstText ?? style.chipText : style.chipText
         attributedTitle = NSAttributedString(string: title, attributes: [.font: style.chipFont, .foregroundColor: ink])
-        lineBreakMode = .byTruncatingTail
         wantsLayer = true
         layer?.shadowColor = style.chipShadow.cgColor
         layer?.shadowOpacity = style.chipShadow.alphaComponent > 0 ? 1 : 0
@@ -297,8 +453,45 @@ private final class Chip: NSButton {
         layer?.shadowOffset = CGSize(width: 0, height: -1.5)
     }
 
-    /// The pill is drawn here, under the title, so a picture of the box has it too.
+    private func font(_ fit: Fit) -> NSFont { fit == .small ? style.chipSmallFont ?? style.chipFont : style.chipFont }
+
+    private func icon(_ fit: Fit, ink: NSColor) -> NSImage? {
+        guard let symbol else { return nil }
+        let size = font(fit).pointSize - 1
+        return NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: .heavy)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [ink])))
+    }
+
+    /// How wide the tab is, laid out as `fit`.
+    func width(_ fit: Fit) -> CGFloat {
+        let iconWidth = icon(fit, ink: .black)?.size.width ?? 0
+        let text = fit == .icon && iconWidth > 0 ? 0 : (words as NSString).size(withAttributes: [.font: font(fit)]).width
+        let gap: CGFloat = iconWidth > 0 && text > 0 ? 5 : 0
+        return ceil(iconWidth + gap + text + (fit == .small ? style.tabPadSmall : style.tabPad) * 2)
+    }
+
+    /// The pill is drawn here, under the title, so a picture of the box has it too. A tab
+    /// draws its icon and words, centred.
     override func draw(_ dirtyRect: NSRect) {
+        if tabbed {
+            let ink = picked ? style.chipFirstText ?? style.chipText : style.chipText
+            let image = icon(fit, ink: ink)
+            let font = font(fit)
+            let text = fit == .icon && image != nil ? "" : words
+            let textSize = (text as NSString).size(withAttributes: [.font: font])
+            let iconWidth = image?.size.width ?? 0
+            let gap: CGFloat = iconWidth > 0 && !text.isEmpty ? 5 : 0
+            var x = (bounds.width - iconWidth - gap - textSize.width) / 2
+            if let image {
+                image.draw(in: NSRect(x: x, y: (bounds.height - image.size.height) / 2, width: image.size.width, height: image.size.height),
+                           from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                x += iconWidth + gap
+            }
+            (text as NSString).draw(at: NSPoint(x: x, y: (bounds.height - textSize.height) / 2),
+                                    withAttributes: [.font: font, .foregroundColor: ink])
+            return
+        }
         let pill = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), xRadius: style.chipCorner, yRadius: style.chipCorner)
         if let bottom = style.chipFillBottom, let fill = NSGradient(colors: [style.chipFill, bottom]) {
             fill.draw(in: pill, angle: -90)
@@ -316,6 +509,17 @@ private final class Chip: NSButton {
         super.setFrameSize(newSize)
         layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: style.chipCorner, cornerHeight: style.chipCorner, transform: nil)
     }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseEntered(with event: NSEvent) { onHover?(true) }
+    override func mouseExited(with event: NSEvent) { onHover?(false) }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
