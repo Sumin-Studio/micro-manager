@@ -54,6 +54,8 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     /// How long after a clip starts its first big hit lands, for the model in use. The
     /// manager waits this long to shut a tab, so the tab goes as his arms come down.
     private(set) static var lands: [String: Double] = [:]
+    /// How long each clip of the model in use plays for, at its speed.
+    private(set) static var lengths: [String: Double] = [:]
 
     private lazy var view: SCNView = {
         let v = SCNView(frame: .zero)
@@ -116,12 +118,15 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
                 pace(read.tuning)
                 read.onMark = { [weak self] clip, kind in self?.landed(clip, kind) }
                 var lands: [String: Double] = [:]
+                var lengths: [String: Double] = [:]
                 for clip in read.clipNames {
                     if let hit = read.marks(of: clip).first(where: { $0.kind == "hit" }) {
                         lands[clip] = hit.at / read.tuning.speed(of: clip)
                     }
+                    if let length = read.length(of: clip) { lengths[clip] = length / read.tuning.speed(of: clip) }
                 }
                 Self.lands = lands
+                Self.lengths = lengths
                 // A change in the Studio, or to the tuning file, shows at once.
                 tuningSink = AvatarRegistry.shared.tunings.sink { [weak self] new in
                     MainActor.assumeIsolated { self?.retune(new) }
@@ -345,6 +350,19 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     /// its clip, or the stand-in's time.
     static var fall: Double { AvatarRegistry.shared.kind == .scene ? lands["emerge"] ?? standInFall : standInFall }
     static var crouch: Double { AvatarRegistry.shared.kind == .scene ? lands["retreat"] ?? standInCrouch : standInCrouch }
+
+    /// The model in use has a hit mark in this clip, so a moment can wait for it.
+    static func marks(_ clip: String) -> Bool { AvatarRegistry.shared.kind == .scene && lands[clip] != nil }
+
+    /// After he lands, the rest of his `emerge` clip: he gets his balance back before he goes on.
+    static var settle: Double { rest(of: "emerge", after: fall) ?? 0.22 }
+    /// After he takes off, the rest of his `retreat` clip: he is gone into the notch as it ends.
+    static var rise: Double { rest(of: "retreat", after: crouch) ?? 0.32 }
+
+    private static func rest(of clip: String, after mark: Double) -> Double? {
+        guard AvatarRegistry.shared.kind == .scene, lands[clip] != nil, let length = lengths[clip] else { return nil }
+        return max(0.1, length - mark)
+    }
 
     private func later(_ seconds: Double, _ work: @escaping @MainActor (SceneAvatar) -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in

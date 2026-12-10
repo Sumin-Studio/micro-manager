@@ -351,7 +351,7 @@ public final class Summon {
     /// called as he touches down), and walks over from there if it is far. `walking` is how
     /// he goes over: `.march` is quick and cross, `.stroll` slow.
     /// Returns false, and does nothing, while he is listening or in the middle of a tidy.
-    public func visit(at screenPoint: NSPoint, from start: NSPoint? = nil, fall: Double = 0.45,
+    public func visit(at screenPoint: NSPoint, from start: NSPoint? = nil, fall: Double = 0.45, settle: Double = 0.22,
                       saying line: String?, choices: [String] = [], landed: (() -> Void)? = nil,
                       walking: CharacterView.Pose = .march, stand: CharacterView.Pose = .scold) async -> Bool {
         guard state == .hidden || state == .telling || state == .visiting else { return false }
@@ -372,11 +372,14 @@ public final class Summon {
             // In the mood of the walk to come (cross for a march), so he lands as he goes on.
             stage.sprite.pose = walking
             stage.appear()
-            await show.drop(from: top, to: NSPoint(x: top.x, y: min(target.y, top.y - 60)), in: fall)
+            // As far as he falls in that time: a short pop for a clip that lands early.
+            let bottom = max(min(target.y, top.y - 60), top.y - Self.reach(falling: fall))
+            await show.drop(from: top, to: NSPoint(x: top.x, y: bottom), in: fall)
             guard visitTurn == mine, state == .visiting else { return false }
             out("landed")
             landed?()
-            try? await Task.sleep(for: .milliseconds(220))
+            // He gets his balance back (the rest of his landing clip) before he goes on.
+            try? await Task.sleep(for: .milliseconds(Int(settle * 1000)))
             guard visitTurn == mine, state == .visiting else { return false }
         } else {
             stage.appear()
@@ -388,6 +391,15 @@ public final class Summon {
         }
         arrive(as: stand, saying: line, choices: choices)
         return true
+    }
+
+    /// How fast he falls out of the notch, in points a second each second.
+    public static let gravity: CGFloat = 9000
+
+    /// How far he falls in `seconds`: the drop out of the notch takes the time to the landing
+    /// mark in his clip, so a clip that lands early makes a short drop.
+    public static func reach(falling seconds: Double) -> CGFloat {
+        0.5 * gravity * CGFloat(seconds * seconds)
     }
 
     /// While he is out: he walks to a point as `walking` and stands there as `stand`.

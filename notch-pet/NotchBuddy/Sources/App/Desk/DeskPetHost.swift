@@ -118,6 +118,13 @@ final class DeskPetHost: ObservableObject {
     /// The height of his middle when he stands on the Dock line, in screen points.
     var floorHeight: CGFloat { summon?.floorHeight ?? 60 }
 
+    /// Where he lands when he drops straight out of the notch with nowhere to go: as far
+    /// down as his fall takes him, and no lower than the Dock line.
+    var landingSpot: NSPoint {
+        let top = notchPoint
+        return NSPoint(x: top.x, y: max(floorHeight, top.y - max(60, Summon.reach(falling: SceneAvatar.fall))))
+    }
+
     /// He drops out of the notch, lands below it and goes to a point on the screen, then
     /// stands there as `stand`. `walking` is how he goes over (cross: `.march`; calm: `.stroll`).
     /// `landed` is called as he touches down. False if he is in the middle of a tidy or
@@ -125,8 +132,8 @@ final class DeskPetHost: ObservableObject {
     func comeDown(to screenPoint: NSPoint, saying line: String?, choices: [String] = [],
                   walking: CharacterView.Pose = .march, stand: CharacterView.Pose = .scold,
                   landed: (() -> Void)? = nil) async -> Bool {
-        await summon?.visit(at: screenPoint, from: notchPoint, fall: SceneAvatar.fall, saying: line, choices: choices,
-                            landed: landed, walking: walking, stand: stand) ?? false
+        await summon?.visit(at: screenPoint, from: notchPoint, fall: SceneAvatar.fall, settle: SceneAvatar.settle,
+                            saying: line, choices: choices, landed: landed, walking: walking, stand: stand) ?? false
     }
 
     /// He is already out: he goes over to another point (a march to a new window, a stroll).
@@ -137,7 +144,7 @@ final class DeskPetHost: ObservableObject {
 
     /// He walks under the notch and springs back up into it.
     func goUp() async {
-        await summon?.goUp(into: notchPoint, crouch: SceneAvatar.crouch)
+        await summon?.goUp(into: notchPoint, crouch: SceneAvatar.crouch, rise: SceneAvatar.rise)
     }
 
     /// Where he is on the screen while he is out on the desk. Nil while he is away.

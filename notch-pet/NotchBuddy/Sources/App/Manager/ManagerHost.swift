@@ -450,11 +450,23 @@ final class ManagerHost: ObservableObject {
     private func landed(clip: String, kind: String, poked: Bool) {
         guard kind == "hit" else { return }
         if clip == "close" { slammed() }
+        if let waiting = onMark, waiting.clip == clip {
+            onMark = nil
+            effect(waiting.moment)
+        }
         // Poked, he thumps the desk back at you: a small burst of its own.
         if poked, bigEffects, Date().timeIntervalSince(lastThump) > 0.6 {
             lastThump = Date()
             effect(.thump)
         }
+    }
+
+    /// An effect waiting for the hit mark of the clip he is playing: his point, the card up.
+    private var onMark: (clip: String, moment: Moment)?
+
+    /// The moment's effect on the hit mark in `clip`, or now if the model has no mark there.
+    private func effect(_ moment: Moment, onTheMarkOf clip: String) {
+        if SceneAvatar.marks(clip) { onMark = (clip, moment) } else { effect(moment) }
     }
 
     /// The moment's effect over the screen. Returns how long he waits before he speaks.
@@ -631,10 +643,9 @@ final class ManagerHost: ObservableObject {
         return NSPoint(x: frame.midX, y: frame.minY + frame.height * 0.55)
     }
 
-    /// Under the notch, standing on the Dock line: where he lands for a calm visit.
-    private var floorSpot: NSPoint {
-        NSPoint(x: DeskPetHost.shared.notchPoint.x, y: DeskPetHost.shared.floorHeight)
-    }
+    /// Straight under the notch, as far down as he falls: where he stands for a calm visit.
+    /// The cat's clip lands early, so that is a short pop; the stand-in falls to the Dock line.
+    private var landingSpot: NSPoint { DeskPetHost.shared.landingSpot }
 
     /// He leaves the call if he is on one (it folds away first), drops out of the notch and
     /// goes to `target`, walking as `walking`, then stands as `stand` saying `line`.
@@ -645,6 +656,7 @@ final class ManagerHost: ObservableObject {
                           then: (@MainActor @Sendable () -> Void)? = nil) {
         guard whereabouts.goDown() else { return }
         deskTurn += 1
+        onMark = nil
         let mine = deskTurn
         bubble.hide()
         if let line { held = Held(line: line, buttons: buttons, seconds: nil, thenLeave: nil, pose: stand) }
@@ -729,9 +741,11 @@ final class ManagerHost: ObservableObject {
     private func review(_ report: Report) {
         let line = Lines.sessionOver(report)
         if whereabouts.place == .notch, !call.holdsTheIsland {
-            comeDown(to: floorSpot, saying: line, walking: .walk, stand: .present,
-                     landing: { [weak self] in self?.effect(.review) },
-                     then: { [weak self] in self?.goBackUp(after: 9) })
+            comeDown(to: landingSpot, saying: line, walking: .walk, stand: .present,
+                     then: { [weak self] in
+                         self?.effect(.review, onTheMarkOf: "present")
+                         self?.goBackUp(after: 9)
+                     })
         } else {
             say(line, for: 10, after: effect(.review), thenLeave: 4, pose: .present)
         }
@@ -752,15 +766,15 @@ final class ManagerHost: ObservableObject {
         walkTheFloor()
     }
 
-    /// He drops out of the notch, strolls along the floor, has a look at what you are doing
-    /// and goes back up. One time in two he says something.
+    /// He drops out of the notch, strolls off down to the Dock line, has a look at what you
+    /// are doing and goes back up. One time in two he says something.
     func walkTheFloor() {
         guard whereabouts.place == .notch, !call.holdsTheIsland else { return }
         out("manager: walking the floor")
         let screen = NSScreen.screens.first?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let start = floorSpot
+        let start = landingSpot
         let side: CGFloat = Bool.random() ? -1 : 1
-        let stop = NSPoint(x: start.x + side * min(screen.width * 0.28, 420), y: start.y)
+        let stop = NSPoint(x: start.x + side * min(screen.width * 0.28, 420), y: DeskPetHost.shared.floorHeight)
         let line = Bool.random() ? Lines.walkingTheFloor(task: session?.task ?? "your task") : nil
         comeDown(to: start, walking: .walk, stand: .watch, then: { [weak self] in
             guard let self else { return }
@@ -915,9 +929,11 @@ final class ManagerHost: ObservableObject {
             say(line, for: 6, after: effect(.session))
             return
         }
-        comeDown(to: floorSpot, saying: line, walking: .walk, stand: .point,
-                 landing: { [weak self] in self?.effect(.session) },
-                 then: { [weak self] in self?.goBackUp(after: 4.5) })
+        comeDown(to: landingSpot, saying: line, walking: .walk, stand: .point,
+                 then: { [weak self] in
+                     self?.effect(.session, onTheMarkOf: "point")
+                     self?.goBackUp(after: 4.5)
+                 })
     }
 
     /// A browser that is open and whose tabs macOS does not let him read. It asks for nothing.
