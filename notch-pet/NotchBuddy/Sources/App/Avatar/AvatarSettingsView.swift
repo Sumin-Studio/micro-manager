@@ -42,12 +42,12 @@ struct AvatarSettingsView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer()
-                            Button("Choose USDZ…") { pickModel() }
+                            Button("Choose model…") { pickModel() }
                             if !modelPath.isEmpty {
                                 Button("Clear") { setModel(nil) }
                             }
                         }
-                        Text("Export from Blender with avatar/blender/export_avatar.py. It writes the model and its clip list side by side: pick the .usdz. He reads it again by himself when you export again. Any other USDZ works too: with no clip list next to it, he plays the built-in animations on its bones, matched by their names. See docs/AVATAR.md.")
+                        Text("Export from Blender with avatar/blender/export_avatar.py. It writes the model and its clip list side by side: pick the .usdz. He reads it again by himself when you export again. Any other USDZ or GLB works too: with no clip list next to it, he plays the built-in animations on its bones, matched by their names. See docs/AVATAR.md.")
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -113,7 +113,8 @@ struct AvatarSettingsView: View {
 
     private func pickModel() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [UTType.usdz, UTType(filenameExtension: "usdc") ?? .usdz, UTType(filenameExtension: "dae") ?? .usdz, UTType(filenameExtension: "obj") ?? .usdz]
+        // A GLB is read by AvatarKit itself: SceneKit cannot open one.
+        panel.allowedContentTypes = ["usdz", "glb", "usdc", "dae", "obj"].compactMap { UTType(filenameExtension: $0) }
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         if panel.runModal() == .OK, let url = panel.url { setModel(url.path) }

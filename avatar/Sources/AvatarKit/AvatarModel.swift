@@ -145,7 +145,14 @@ public final class AvatarModel {
         self.exact = exact
         let scene: SCNScene
         do {
-            scene = try SCNScene(url: url, options: [.checkConsistency: false])
+            if GLB.isGLB(url) {
+                // SceneKit cannot open a GLB, so it is read here (see GLB.swift).
+                let read = try GLB.read(contentsOf: url)
+                scene = read.scene
+                notes += read.notes
+            } else {
+                scene = try SCNScene(url: url, options: [.checkConsistency: false])
+            }
         } catch {
             throw Problem.cannotRead(error.localizedDescription)
         }

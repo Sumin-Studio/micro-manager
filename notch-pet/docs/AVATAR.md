@@ -387,9 +387,15 @@ It prints the same list the Avatar page shows and draws four moments of every cl
 
 ### A model somebody else made
 
-Any USDZ can be picked on the Avatar page, not only one made with our export. A model
-with no `.clips.json` next to it has no clips the app knows, so it borrows the built-in
-model's: every clip is played on the other model's own bones.
+Any USDZ or GLB can be picked on the Avatar page, not only one made with our export. A
+model with no `.clips.json` next to it has no clips the app knows, so it borrows the
+built-in model's: every clip is played on the other model's own bones.
+
+- **A GLB is read by the app itself**, since SceneKit cannot open one (`GLB` in
+  `AvatarKit`). It takes the shapes, the bones and the pictures. Animation inside the
+  GLB is not read: the model borrows ours. Export it as one plain `.glb` with its
+  pictures inside and no compression (no Draco, no meshopt). FBX and VRM are not read:
+  export those as GLB first.
 
 - **Bones are matched by name.** `BoneMatch` reads the words in each bone's name and works
   out which of 23 parts it is (root, hips, spine, chest, neck, head, two eyes, two ears,
@@ -415,7 +421,13 @@ The Avatar page says how many parts were matched and which had no bone. To see i
 without the app, give `avatar-check` the built-in model to borrow from:
 
 ```bash
-cd avatar && swift run avatar-check /someone/elses.usdz /folder/for/pictures --borrow blender/export/octopus.usdz
+cd avatar && swift run avatar-check /someone/elses.glb /folder/for/pictures --borrow blender/export/octopus.usdz
+```
+
+To watch it move in a browser, with nothing on the desktop:
+
+```bash
+cd preview && swift run preview /someone/elses.glb --borrow ../avatar/blender/export/octopus.usdz
 ```
 
 It is a best guess, not a retargeting tool: feet are not pinned to the floor, and fingers
