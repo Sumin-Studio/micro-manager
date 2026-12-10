@@ -575,3 +575,38 @@ each bone at a different moment).
   Studio page is open.
 - **More than one armature, or constraints and drivers** that are not baked into keys.
 - **Any Blender but 5.1.** The script uses slotted actions, which came in with 4.4, so it will not run on anything older.
+
+## The cat blockout (first pass, desktop only)
+
+`avatar/blender/make_cat_blockout.py` builds `cat_blockout.blend`: a predicted rig for the
+humanoid cat manager, a stand-in body of boxes and balls, and nine clips, keyed pose to
+pose in an Animal Crossing style. Exported, it is `export/cat.usdz` and `cat.clips.json`,
+and `export/preview/` has an MP4 of each clip and a contact sheet. Run on Blender 5.2.3,
+exported, and read by `avatar-check` (9 of 24 clips, eyes found).
+
+Clips: `idle`, `walk`, `carry`, `watch`, `suspicious`, `scold` (`tap` on 13 and 22),
+`march` (`tap` on each footfall), `close` (one-paw bonk, `hit` on 13), `notice` (once,
+`hit` on 5). The other 15 fall back to stand-ins.
+
+The rig is called `Cat`, 23 bones. Name the real rig's bones the same and the clips play on
+it with no changes:
+
+| Bone | What it is |
+|---|---|
+| `root` | everything, on the floor. Hops and the whole-body squash are on it. Does not deform |
+| `hips`, `spine`, `chest`, `neck`, `head` | up the middle. The head is about half of him |
+| `eyeL`, `eyeR` | each pivots in the middle of its eyeball. Only scaled in clips, never turned |
+| `ear.L`, `ear.R` | from the top of the head out to the tip |
+| `tail_1`, `tail_2`, `tail_3` | from the hips out to the tip |
+| `upper_arm.L`, `paw.L` (and `.R`) | stubby arm, then the round paw. No fingers |
+| `thigh.L`, `shin.L`, `foot.L` (and `.R`) | short leg, then the foot pointing forward |
+
+Every clip is written in plain words in the script (`fwd`, `out`, `turn`, `size`, `move`),
+so a pose can be changed there and the file made again, or the keys moved by hand in
+Blender. Making the file again writes over hand changes, so pick one way per clip.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_cat_blockout.py -- avatar/blender/cat_blockout.blend --force
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/export_avatar.py -- avatar/blender/export cat
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/make_cat_blockout.py -- --preview avatar/blender/export/preview
+```

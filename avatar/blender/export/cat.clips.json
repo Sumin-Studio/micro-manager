@@ -1,0 +1,69 @@
+{
+  "blender": "5.2.3 LTS",
+  "clips": {
+    "carry": {
+      "end": 29,
+      "start": 1
+    },
+    "close": {
+      "end": 56,
+      "marks": {
+        "hit": [
+          44
+        ]
+      },
+      "start": 32
+    },
+    "idle": {
+      "end": 107,
+      "start": 59
+    },
+    "march": {
+      "end": 130,
+      "marks": {
+        "tap": [
+          115,
+          125
+        ]
+      },
+      "start": 110
+    },
+    "notice": {
+      "end": 153,
+      "marks": {
+        "hit": [
+          137
+        ]
+      },
+      "start": 133
+    },
+    "scold": {
+      "end": 186,
+      "marks": {
+        "tap": [
+          168,
+          177
+        ]
+      },
+      "start": 156
+    },
+    "suspicious": {
+      "end": 237,
+      "start": 189
+    },
+    "walk": {
+      "end": 264,
+      "start": 240
+    },
+    "watch": {
+      "end": 315,
+      "start": 267
+    }
+  },
+  "exported": "2026-12-10T20:05:32+13:00",
+  "first": 0,
+  "fps": 24.0,
+  "last": 315,
+  "source": "cat_blockout.blend",
+  "version": 1
+}
