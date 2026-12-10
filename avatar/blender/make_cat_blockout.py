@@ -1,8 +1,8 @@
-"""Builds a blocked-out cat manager: a predicted rig, a rough stand-in body and the nine
+"""Builds a blocked-out cat manager: a predicted rig, a generic blob body and the nine
 desktop clips, so the app can run end to end before the real model is rigged.
 
 It is a first pass, not the final animation. The point is the rig's bone names, the clip
-names, the timing and the hit marks. The body is boxes and balls, there to be thrown away:
+names, the timing and the hit marks. The body is smooth blobs, there to be thrown away:
 the animations are on the bones, so a real mesh on a rig with the same bone names moves
 the same way.
 
@@ -82,17 +82,26 @@ BONES = {
     "foot.R":      ((-0.075, 0, 0.05),  (-0.075, -0.07, 0.05), "shin.R",    True,  True),
 }
 
-FUR = (0.93, 0.62, 0.32, 1.0)
-CREAM = (0.98, 0.9, 0.78, 1.0)
-NAVY = (0.07, 0.1, 0.26, 1.0)
-WHITE = (0.95, 0.95, 0.95, 1.0)
-RED = (0.78, 0.08, 0.1, 1.0)
-BLACK = (0.03, 0.03, 0.035, 1.0)
-PINK = (0.95, 0.5, 0.55, 1.0)
-COLOURS = {"fur": FUR, "cream": CREAM, "navy": NAVY, "white": WHITE, "red": RED, "black": BLACK, "pink": PINK}
+# --- the stand-in body -------------------------------------------------------------------
+# A generic blob cat after Simon's picture: a big round cream head, two pointed ears with
+# peach insides, square black glasses, a navy pill of a body in a suit with a white shirt
+# front and a red tie, stubby arms with round paws, short legs, dark round shoes and a
+# little tail. Smooth shapes, no detail. Each part follows one bone, except the body,
+# which bends across hips, spine and chest.
+
+FUR = (0.96, 0.86, 0.68, 1.0)
+CREAM = (1.0, 0.95, 0.86, 1.0)
+PEACH = (0.98, 0.66, 0.56, 1.0)
+NAVY = (0.09, 0.13, 0.32, 1.0)
+WHITE = (0.96, 0.96, 0.95, 1.0)
+RED = (0.82, 0.12, 0.12, 1.0)
+BLACK = (0.04, 0.04, 0.05, 1.0)
+PINK = (0.95, 0.52, 0.58, 1.0)
+COLOURS = {"fur": FUR, "cream": CREAM, "peach": PEACH, "navy": NAVY, "white": WHITE,
+           "red": RED, "black": BLACK, "pink": PINK}
 
 
-def material(name, colour):
+def material(name, colour, rough=0.75):
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = colour
     if mat.node_tree is None:
@@ -101,93 +110,114 @@ def material(name, colour):
         for node in mat.node_tree.nodes:
             if node.type == "BSDF_PRINCIPLED":
                 node.inputs["Base Color"].default_value = colour
-                node.inputs["Roughness"].default_value = 0.7
+                node.inputs["Roughness"].default_value = rough
     return mat
 
 
-# --- the stand-in body -------------------------------------------------------------------
+def body_share(z):
+    """How the body is shared out by height: {bone: weight}."""
+    def ramp(a, b):
+        t = min(max((z - a) / (b - a), 0.0), 1.0)
+        return t * t * (3 - 2 * t)
+    up1 = ramp(0.22, 0.32)   # hips -> spine
+    up2 = ramp(0.33, 0.43)   # spine -> chest
+    return {"hips": 1 - up1, "spine": up1 * (1 - up2), "chest": up1 * up2}
+
 
 def build_mesh():
-    """Boxes and balls, each one moved by one bone. Returns the object and its owners."""
+    """Returns the object and, for each vertex, {bone: weight}."""
     bm = bmesh.new()
     owner = {}
     slots = list(COLOURS)
 
-    def place(verts, bone, colour):
+    def place(verts, bone, colour, smooth=True):
         faces = set()
         for v in verts:
             owner[v] = bone
             faces.update(v.link_faces)
         for f in faces:
             f.material_index = slots.index(colour)
-            f.smooth = False
+            f.smooth = smooth
+
+    def ball(bone, colour, centre, radii, segments=24, rings=16, smooth=True):
+        made = bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=1.0)
+        for v in made["verts"]:
+            v.co = Vector((v.co.x * radii[0], v.co.y * radii[1], v.co.z * radii[2])) + Vector(centre)
+        place(made["verts"], bone, colour, smooth)
+        return made["verts"]
+
+    def pill(bone, colour, start, end, radius, flat=1.0, segments=20, rings=14):
+        """A capsule from `start` to `end`. `flat` squeezes it front to back."""
+        start, end = Vector(start), Vector(end)
+        axis = end - start
+        half = axis.length / 2
+        made = bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=1.0)
+        turn = Vector((0, 0, 1)).rotation_difference(axis.normalized()).to_matrix()
+        middle = (start + end) / 2
+        for v in made["verts"]:
+            p = Vector((v.co.x * radius, v.co.y * radius * flat, v.co.z * radius))
+            p.z += half if v.co.z > 0 else -half
+            v.co = turn @ p + middle
+        place(made["verts"], bone, colour)
+        return made["verts"]
+
+    def cone(bone, colour, start, end, radius, flat=0.6, segments=16):
+        start, end = Vector(start), Vector(end)
+        made = bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=radius,
+                                     radius2=radius * 0.12, depth=(end - start).length)
+        turn = Vector((0, 0, 1)).rotation_difference((end - start).normalized()).to_matrix()
+        middle = (start + end) / 2
+        for v in made["verts"]:
+            v.co = turn @ Vector((v.co.x, v.co.y * flat, v.co.z)) + middle
+        place(made["verts"], bone, colour)
 
     def box(bone, colour, centre, half):
         made = bmesh.ops.create_cube(bm, size=2.0)
         for v in made["verts"]:
             v.co = Vector((v.co.x * half[0], v.co.y * half[1], v.co.z * half[2])) + Vector(centre)
-        place(made["verts"], bone, colour)
+        place(made["verts"], bone, colour, smooth=False)
 
-    def ball(bone, colour, centre, radii, segments=10, rings=7):
-        made = bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=1.0)
-        for v in made["verts"]:
-            v.co = Vector((v.co.x * radii[0], v.co.y * radii[1], v.co.z * radii[2])) + Vector(centre)
-        place(made["verts"], bone, colour)
-
-    def along(bone, colour, start, end, thick, cone=False, sides=6):
-        """A stiff piece from `start` to `end`: a six-sided tube, or a four-sided cone."""
-        start, end = Vector(start), Vector(end)
-        length = (end - start).length
-        if cone:
-            made = bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=thick, radius2=0.0, depth=length)
-        else:
-            made = bmesh.ops.create_cone(bm, cap_ends=True, segments=sides, radius1=thick, radius2=thick * 0.85, depth=length)
-        turn = Vector((0, 0, 1)).rotation_difference((end - start).normalized()).to_matrix()
-        middle = (start + end) / 2
-        for v in made["verts"]:
-            v.co = turn @ v.co + middle
-        place(made["verts"], bone, colour)
-
-    # Body: trousers, then the jacket, a white shirt front and a red tie.
-    box("hips", "navy", (0, 0, 0.2), (0.13, 0.1, 0.05))
-    box("spine", "navy", (0, 0, 0.31), (0.14, 0.105, 0.06))
-    box("chest", "navy", (0, 0, 0.41), (0.15, 0.11, 0.06))
-    box("chest", "white", (0, -0.108, 0.42), (0.05, 0.006, 0.045))
-    box("chest", "red", (0, -0.117, 0.39), (0.018, 0.006, 0.065))
-    # The head, half of him: a chunky ball, a muzzle, a nose.
-    ball("head", "fur", (0, 0, 0.70), (0.25, 0.21, 0.21))
-    ball("head", "cream", (0, -0.185, 0.615), (0.075, 0.04, 0.045), 8, 5)
-    box("head", "pink", (0, -0.228, 0.645), (0.015, 0.008, 0.01))
-    # Square black glasses, on the head, round the eyes.
+    # The body: one navy pill from the hips to the chest, bending across three bones.
+    for v in pill("BODY", "navy", (0, 0, 0.2), (0, 0, 0.42), 0.15, flat=0.78):
+        owner[v] = body_share(v.co.z)
+    ball("chest", "white", (0, -0.1, 0.405), (0.06, 0.025, 0.055), 16, 10)
+    cone("chest", "red", (0, -0.122, 0.43), (0, -0.124, 0.34), 0.026, flat=0.35, segments=8)
+    # The head, half of him, and his face.
+    ball("head", "fur", (0, 0, 0.70), (0.26, 0.22, 0.215), 32, 20)
+    ball("head", "cream", (0, -0.185, 0.615), (0.085, 0.045, 0.05), 20, 12)
+    ball("head", "pink", (0, -0.232, 0.645), (0.016, 0.01, 0.011), 10, 6)
+    ball("eyeL", "black", BONES["eyeL"][0], (0.026, 0.016, 0.034), 14, 10)
+    ball("eyeR", "black", BONES["eyeR"][0], (0.026, 0.016, 0.034), 14, 10)
+    # Square black glasses.
     for x in (0.095, -0.095):
-        y, z, r, t = -0.226, 0.68, 0.055, 0.009
+        y, z, r, t = -0.228, 0.68, 0.052, 0.008
         box("head", "black", (x, y, z + r), (r + t, 0.006, t))
         box("head", "black", (x, y, z - r), (r + t, 0.006, t))
         box("head", "black", (x + r, y, z), (t, 0.006, r))
         box("head", "black", (x - r, y, z), (t, 0.006, r))
-    box("head", "black", (0, -0.226, 0.69), (0.03, 0.006, 0.007))
-    # Eyes: each on its own bone, with its middle on the bone's head.
-    ball("eyeL", "black", BONES["eyeL"][0], (0.03, 0.02, 0.04), 8, 6)
-    ball("eyeR", "black", BONES["eyeR"][0], (0.03, 0.02, 0.04), 8, 6)
-    # Ears and tail.
+    box("head", "black", (0, -0.228, 0.69), (0.03, 0.006, 0.006))
+    # Ears, with a peach inside facing front.
     for side in ("L", "R"):
-        head, tail = BONES["ear." + side][:2]
-        along("ear." + side, "fur", head, tail, 0.065, cone=True)
-    for name, thick in (("tail_1", 0.03), ("tail_2", 0.027), ("tail_3", 0.024)):
+        head, tail = (Vector(p) for p in BONES["ear." + side][:2])
+        base = head - (tail - head) * 0.25
+        cone("ear." + side, "fur", base, tail, 0.075)
+        cone("ear." + side, "peach", base + Vector((0, -0.022, 0.01)), tail + Vector((0, -0.012, -0.03)), 0.045, flat=0.4)
+    # A little tail, three pills that overlap at the joints.
+    for name, r in (("tail_1", 0.03), ("tail_2", 0.027), ("tail_3", 0.025)):
         head, tail = BONES[name][:2]
-        along(name, "fur", head, tail, thick)
-    # Stubby arms: a navy sleeve and a round paw. Short legs and black shoes.
+        pill(name, "fur", head, tail, r, segments=12, rings=8)
+    # Stubby arms in navy sleeves, round paws, short legs, round dark shoes.
     for side, sign in (("L", 1), ("R", -1)):
         head, tail = BONES["upper_arm." + side][:2]
-        along("upper_arm." + side, "navy", head, tail, 0.045)
-        ball("paw." + side, "fur", BONES["paw." + side][0], (0.045, 0.045, 0.045), 8, 6)
-        for part in ("thigh", "shin"):
-            head, tail = BONES[part + "." + side][:2]
-            along(part + "." + side, "navy", head, tail, 0.045)
-        box("foot." + side, "black", (0.075 * sign, -0.025, 0.025), (0.045, 0.065, 0.025))
+        pill("upper_arm." + side, "navy", head, tail, 0.045, segments=14, rings=10)
+        ball("paw." + side, "fur", BONES["paw." + side][0], (0.05, 0.05, 0.05), 16, 10)
+        head, _ = BONES["thigh." + side][:2]
+        pill("thigh." + side, "navy", head, (0.075 * sign, 0, 0.115), 0.05, segments=14, rings=10)
+        pill("shin." + side, "navy", (0.075 * sign, 0, 0.115), (0.075 * sign, 0, 0.06), 0.047, segments=14, rings=10)
+        ball("foot." + side, "black", (0.075 * sign, -0.025, 0.03), (0.052, 0.075, 0.032), 16, 10)
 
     bm.verts.index_update()
-    by_index = {v.index: bone for v, bone in owner.items()}
+    by_index = {v.index: (bone if isinstance(bone, dict) else {bone: 1.0}) for v, bone in owner.items()}
     mesh = bpy.data.meshes.new("CatStandIn")
     bm.to_mesh(mesh)
     bm.free()
@@ -225,8 +255,10 @@ def build_rig():
 
 def skin(obj, rig, owner):
     groups = {name: obj.vertex_groups.new(name=name) for name in BONES if BONES[name][4]}
-    for index, bone in owner.items():
-        groups[bone].add([index], 1.0, "REPLACE")
+    for index, shares in owner.items():
+        for bone, weight in shares.items():
+            if weight > 0.001:
+                groups[bone].add([index], weight, "REPLACE")
     obj.parent = rig
     modifier = obj.modifiers.new("Armature", "ARMATURE")
     modifier.object = rig
@@ -621,61 +653,53 @@ def build(out_path, force=False):
 
 
 # --- previews ----------------------------------------------------------------------------
+# Used here for a plain look (Workbench, a grey floor) and by make_office_scene.py for the
+# office. Nothing here is saved into the .blend.
 
-def preview(folder):
-    """One MP4 per clip and a contact sheet, drawn with Workbench. Nothing is saved."""
+CLIP_ORDER = ["idle", "walk", "carry", "watch", "suspicious", "notice", "scold", "march", "close"]
+
+
+def add_label(camera, size=0.09, at=(-0.68, 0.6, -1.0), colour=(0.1, 0.1, 0.12, 1.0)):
+    """A caption that rides on the camera: the clip, the frame, and HIT or TAP."""
+    text_data = bpy.data.curves.new("Label", "FONT")
+    text_data.size = size
+    label = bpy.data.objects.new("Label", text_data)
+    bpy.context.scene.collection.objects.link(label)
+    label.parent = camera
+    label.location = at
+    mat = material("label", colour)
+    if mat.node_tree:
+        # Lit or not, the words stay their colour.
+        nodes = mat.node_tree.nodes
+        out = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
+        emit = nodes.new("ShaderNodeEmission")
+        emit.inputs["Color"].default_value = colour
+        mat.node_tree.links.new(emit.outputs[0], out.inputs["Surface"])
+    label.data.materials.append(mat)
+    return text_data
+
+
+def render_clips(folder, text_data, shots=6, loops_in_video=3, loops_in_reel=2, size=360):
+    """For each clip: an MP4, six moments on the contact sheet, and its part of the reel
+    (every clip back to back, in the order the manager uses them)."""
+    import shutil
     import numpy as np
 
     os.makedirs(folder, exist_ok=True)
     scene = bpy.context.scene
     rig = next(o for o in scene.objects if o.type == "ARMATURE")
-    rig.data.show_bone_colors = False
     rig.hide_render = True
-
-    scene.render.engine = "BLENDER_WORKBENCH"
-    shading = scene.display.shading
-    shading.light = "STUDIO"
-    shading.color_type = "MATERIAL"
-    shading.show_shadows = True
-    shading.show_cavity = True
-    scene.render.resolution_x = scene.render.resolution_y = 360
-    scene.render.resolution_percentage = 100
-    scene.render.film_transparent = False
-    if scene.world is None:
-        scene.world = bpy.data.worlds.new("World")
-
-    # A floor so the bob and the squash read.
-    bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, 0))
-    floor = bpy.context.active_object
-    floor.data.materials.append(material("floor", (0.82, 0.86, 0.9, 1.0)))
-
-    camera_data = bpy.data.cameras.new("PreviewCam")
-    camera_data.type = "ORTHO"
-    camera_data.ortho_scale = 1.45
-    camera = bpy.data.objects.new("PreviewCam", camera_data)
-    scene.collection.objects.link(camera)
-    camera.location = (1.15, -2.3, 1.05)
-    look = Vector((0, 0, 0.5)) - camera.location
-    camera.rotation_euler = look.to_track_quat("-Z", "Y").to_euler()
-    scene.camera = camera
-
-    text_data = bpy.data.curves.new("Label", "FONT")
-    text_data.size = 0.09
-    label = bpy.data.objects.new("Label", text_data)
-    scene.collection.objects.link(label)
-    label.parent = camera
-    label.location = (-0.68, 0.6, -1.0)
-    label.data.materials.append(material("label", (0.1, 0.1, 0.12, 1.0)))
-
-    names = [c().name for c in CLIPS]
-    shots = 6
+    if hasattr(scene.render.image_settings, "media_type"):
+        scene.render.image_settings.media_type = "IMAGE"
+    scene.render.image_settings.file_format = "PNG"
+    reel = os.path.join(folder, "_frames_reel")
+    os.makedirs(reel, exist_ok=True)
+    reel_count = 0
     sheet = []
-    video = True
-    for name in names:
+    for name in [n for n in CLIP_ORDER if n in bpy.data.actions]:
         action = bpy.data.actions[name]
         rig.animation_data.action = action
         first, last = int(action.frame_start), int(action.frame_end)
-        scene.frame_start, scene.frame_end = first, last
         marks = {int(m.frame): m.name for m in action.pose_markers}
 
         def caption(frame):
@@ -684,23 +708,32 @@ def preview(folder):
                 word += "  " + marks[frame].upper()
             text_data.body = word
 
-        # The clip as a video. A loop plays three times.
-        if video:
-            frames_dir = os.path.join(folder, "_frames_" + name)
-            os.makedirs(frames_dir, exist_ok=True)
-            # Draw each frame with its caption, then join them as a video.
-            scene.render.image_settings.media_type = "IMAGE"
-            scene.render.image_settings.file_format = "PNG"
-            count = 0
-            repeats = 3 if action.use_cyclic else 1
-            for _ in range(repeats):
-                for frame in range(first, last + (0 if action.use_cyclic else 1)):
-                    scene.frame_set(frame)
-                    caption(frame)
-                    scene.render.filepath = os.path.join(frames_dir, "%04d.png" % count)
-                    bpy.ops.render.render(write_still=True)
-                    count += 1
-            print("CAT drew", name, count, "frames")
+        frames_dir = os.path.join(folder, "_frames_" + name)
+        os.makedirs(frames_dir, exist_ok=True)
+        one_pass = list(range(first, last + (0 if action.use_cyclic else 1)))
+        drawn = []
+        for frame in one_pass:
+            scene.frame_set(frame)
+            caption(frame)
+            path = os.path.join(frames_dir, "%04d.png" % len(drawn))
+            scene.render.filepath = path
+            bpy.ops.render.render(write_still=True)
+            drawn.append(path)
+        # Loops play again from the frames already drawn.
+        count = len(drawn)
+        for _ in range(loops_in_video - 1 if action.use_cyclic else 0):
+            for path in drawn:
+                shutil.copy(path, os.path.join(frames_dir, "%04d.png" % count))
+                count += 1
+        for _ in range(loops_in_reel if action.use_cyclic else 1):
+            for path in drawn:
+                shutil.copy(path, os.path.join(reel, "%05d.png" % reel_count))
+                reel_count += 1
+        # A short still beat between clips in the reel.
+        for _ in range(8):
+            shutil.copy(drawn[-1], os.path.join(reel, "%05d.png" % reel_count))
+            reel_count += 1
+        print("CAT drew", name, len(drawn), "frames")
 
         # Six moments for the contact sheet, each mark among them.
         moments = sorted(set([first + round(i * (last - first) / (shots - 1)) for i in range(shots)]))
@@ -709,19 +742,14 @@ def preview(folder):
                 moments.append(frame)
         moments = sorted(moments)
         while len(moments) > shots:
-            spare = [m for m in moments if m not in marks and m not in (first,)]
+            spare = [m for m in moments if m not in marks and m != first]
             moments.remove(spare[len(spare) // 2])
         row = []
-        scene.render.image_settings.media_type = "IMAGE"
-        scene.render.image_settings.file_format = "PNG"
         for frame in moments:
-            scene.frame_set(frame)
-            caption(frame)
-            path = os.path.join(folder, "_still.png")
-            scene.render.filepath = path
-            bpy.ops.render.render(write_still=True)
+            path = drawn[min(frame - first, len(drawn) - 1)]
             image = bpy.data.images.load(path)
-            pixels = np.array(image.pixels[:], dtype=np.float32).reshape(image.size[1], image.size[0], 4)
+            w, h = image.size
+            pixels = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)
             bpy.data.images.remove(image)
             row.append(pixels)
         while len(row) < shots:
@@ -735,13 +763,12 @@ def preview(folder):
     out.filepath_raw = os.path.join(folder, "contact_sheet.png")
     out.file_format = "PNG"
     out.save()
-    os.remove(os.path.join(folder, "_still.png"))
     print("CAT sheet", out.filepath_raw)
     stitch(folder)
 
 
 def stitch(folder):
-    """Joins each clip's drawn frames into an MP4 with Blender's own video editor, then
+    """Joins each folder of drawn frames into an MP4 with Blender's own video editor, then
     throws the frames away. Blender has its own FFmpeg, so nothing else is needed."""
     import shutil
 
@@ -750,9 +777,12 @@ def stitch(folder):
             continue
         source = os.path.join(folder, name)
         files = sorted(f for f in os.listdir(source) if f.endswith(".png"))
+        first = bpy.data.images.load(os.path.join(source, files[0]))
+        w, h = first.size
+        bpy.data.images.remove(first)
         scene = bpy.data.scenes.new("video_" + name)
         scene.render.fps = FPS
-        scene.render.resolution_x = scene.render.resolution_y = 360
+        scene.render.resolution_x, scene.render.resolution_y = w, h
         scene.render.resolution_percentage = 100
         editor = scene.sequence_editor_create()
         strips = editor.strips if hasattr(editor, "strips") else editor.sequences
@@ -771,8 +801,34 @@ def stitch(folder):
         scene.render.use_file_extension = False
         scene.render.filepath = os.path.join(folder, name[len("_frames_"):] + ".mp4")
         bpy.ops.render.render(animation=True, scene=scene.name)
+        bpy.data.scenes.remove(scene)
         shutil.rmtree(source)
-        print("CAT video", scene.render.filepath)
+        print("CAT video", os.path.join(folder, name[len("_frames_"):] + ".mp4"))
+
+
+def preview(folder):
+    """The plain look: Workbench, a grey floor, an orthographic camera from the front and
+    a little to his left."""
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    shading = scene.display.shading
+    shading.light = "STUDIO"
+    shading.color_type = "MATERIAL"
+    shading.show_shadows = True
+    shading.show_cavity = True
+    scene.render.resolution_x = scene.render.resolution_y = 360
+    scene.render.resolution_percentage = 100
+    bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, 0))
+    bpy.context.active_object.data.materials.append(material("floor", (0.82, 0.86, 0.9, 1.0)))
+    camera_data = bpy.data.cameras.new("PreviewCam")
+    camera_data.type = "ORTHO"
+    camera_data.ortho_scale = 1.45
+    camera = bpy.data.objects.new("PreviewCam", camera_data)
+    scene.collection.objects.link(camera)
+    camera.location = (1.15, -2.3, 1.05)
+    camera.rotation_euler = (Vector((0, 0, 0.5)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+    scene.camera = camera
+    render_clips(folder, add_label(camera))
 
 
 if __name__ == "__main__":

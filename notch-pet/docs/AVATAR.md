@@ -579,10 +579,16 @@ each bone at a different moment).
 ## The cat blockout (first pass, desktop only)
 
 `avatar/blender/make_cat_blockout.py` builds `cat_blockout.blend`: a predicted rig for the
-humanoid cat manager, a stand-in body of boxes and balls, and nine clips, keyed pose to
-pose in an Animal Crossing style. Exported, it is `export/cat.usdz` and `cat.clips.json`,
-and `export/preview/` has an MP4 of each clip and a contact sheet. Run on Blender 5.2.3,
-exported, and read by `avatar-check` (9 of 24 clips, eyes found).
+humanoid cat manager, a generic blob body after the reference picture (round head, suit,
+tie, square glasses, no detail), and nine clips, keyed pose to pose in an Animal Crossing
+style. Exported, it is `export/cat.usdz` and `cat.clips.json`, and `export/preview/` has an
+MP4 of each clip, a reel of all nine and a contact sheet. Run on Blender 5.2.3, exported,
+and read by `avatar-check` (9 of 24 clips, eyes found).
+
+`avatar/blender/make_office_scene.py` puts him on a desk in a small low-poly office (desk,
+monitor, keyboard, mug, plant, chair, window, poster, clock) and saves that as its own file,
+`office_test.blend`, for looking only. It is never exported. `export/preview/office/` has
+every clip drawn there in EEVEE, the reel and a contact sheet.
 
 Clips: `idle`, `walk`, `carry`, `watch`, `suspicious`, `scold` (`tap` on 13 and 22),
 `march` (`tap` on each footfall), `close` (one-paw bonk, `hit` on 13), `notice` (once,
@@ -609,4 +615,5 @@ Blender. Making the file again writes over hand changes, so pick one way per cli
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_cat_blockout.py -- avatar/blender/cat_blockout.blend --force
 /Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/export_avatar.py -- avatar/blender/export cat
 /Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/make_cat_blockout.py -- --preview avatar/blender/export/preview
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/make_office_scene.py -- avatar/blender/office_test.blend --preview avatar/blender/export/preview/office
 ```
