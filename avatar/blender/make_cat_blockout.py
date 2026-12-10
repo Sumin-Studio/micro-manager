@@ -1,4 +1,4 @@
-"""Builds a blocked-out cat manager: a predicted rig, a generic blob body and the nine
+"""Builds a blocked-out cat manager: a predicted rig, a generic blob body and the
 desktop clips, so the app can run end to end before the real model is rigged.
 
 It is a first pass, not the final animation. The point is the rig's bone names, the clip
@@ -567,8 +567,53 @@ def clip_notice():
     return c
 
 
+def clip_emerge():
+    """Out of the notch and down onto the desk: he starts squeezed thin above the frame, as
+    if still in the notch at the top of the screen, pops out feet first with his arms up,
+    drops, lands with a big squash (the hit), bounces once and settles to rest. The drop
+    is on the root, so it reads in a preview. Plays once and ends at rest."""
+    c = Clip("emerge", 26, loops=False)
+    land = 12
+    c.move(1, up=2.6).size(1, "root", 0.7, 1.35)
+    c.move(4, up=2.45).size(4, "root", 0.72, 1.32)
+    c.move(7, up=1.6).size(7, "root", 0.8, 1.25)
+    c.move(land - 1, up=0.22).size(land - 1, "root", 0.84, 1.2)
+    c.move(land).size(land, "root", 1.3, 0.7).mark("hit", land)
+    c.move(15, up=0.05).size(15, "root", 0.92, 1.1)
+    c.move(18).size(18, "root", 1.06, 0.94)
+    c.move(21).size(21, "root", 1.0, 1.0).move(27).size(27, "root")
+    c.pair(1, "upper_arm", out=2.5).pair(land - 1, "upper_arm", out=2.3)
+    c.pair(land, "upper_arm", out=1.0, fwd=0.2).pair(16, "upper_arm", out=0.6).pair(22, "upper_arm").pair(27, "upper_arm")
+    c.pair(1, "thigh").pair(land - 1, "thigh", fwd=0.15).pair(land, "thigh").pair(27, "thigh")
+    c.pair(1, "ear", fwd=-0.1).pair(land - 1, "ear", fwd=-0.25).pair(land, "ear", fwd=0.35, out=0.2)
+    c.pair(16, "ear", fwd=-0.1).pair(20, "ear", fwd=0.08).pair(24, "ear").pair(27, "ear")
+    c.pose(1, "head").pose(land, "head", fwd=0.1).pose(16, "head", fwd=-0.04).pose(21, "head").pose(27, "head")
+    c.pose(1, "tail_1", fwd=0.5).pose(land, "tail_1", fwd=-0.2).pose(17, "tail_1", fwd=0.15).pose(22, "tail_1").pose(27, "tail_1")
+    return c
+
+
+def clip_retreat():
+    """Back up into the notch: from rest he crouches, holds it, then springs straight up
+    (the hit is the take-off), stretching thin, and is gone out of the top of the frame.
+    It ends up there, not at rest: the app hides him and shows the notch when it ends."""
+    c = Clip("retreat", 20, loops=False)
+    off = 8
+    c.move(1).size(1, "root")
+    c.move(5).size(5, "root", 1.15, 0.84).move(off - 1).size(off - 1, "root", 1.17, 0.82)
+    c.move(off, up=0.15).size(off, "root", 0.8, 1.3).mark("hit", off)
+    c.move(12, up=1.4).size(12, "root", 0.74, 1.36)
+    c.move(16, up=2.8).size(16, "root", 0.72, 1.36).move(21, up=3.2).size(21, "root", 0.72, 1.36)
+    c.pair(1, "upper_arm").pair(5, "upper_arm", fwd=-0.45, out=0.2).pair(off - 1, "upper_arm", fwd=-0.5, out=0.2)
+    c.pair(off, "upper_arm", out=2.5).pair(21, "upper_arm", out=2.6)
+    c.pair(1, "thigh").pair(5, "thigh", fwd=0.25).pair(off - 1, "thigh", fwd=0.25).pair(off, "thigh", fwd=-0.1).pair(21, "thigh")
+    c.pose(1, "head").pose(5, "head", fwd=0.1).pose(off, "head", fwd=-0.1).pose(21, "head", fwd=-0.05)
+    c.pair(1, "ear").pair(5, "ear", fwd=0.15).pair(off, "ear", fwd=-0.3).pair(21, "ear", fwd=-0.35)
+    c.pose(1, "tail_1").pose(off, "tail_1", fwd=-0.35).pose(21, "tail_1", fwd=-0.4)
+    return c
+
+
 CLIPS = [clip_idle, clip_walk, clip_carry, clip_watch, clip_suspicious, clip_scold,
-         clip_march, clip_close, clip_notice]
+         clip_march, clip_close, clip_notice, clip_emerge, clip_retreat]
 
 
 # --- keying ------------------------------------------------------------------------------
@@ -656,7 +701,10 @@ def build(out_path, force=False):
 # Used here for a plain look (Workbench, a grey floor) and by make_office_scene.py for the
 # office. Nothing here is saved into the .blend.
 
-CLIP_ORDER = ["idle", "walk", "carry", "watch", "suspicious", "notice", "scold", "march", "close"]
+# The order the manager uses them: on duty in the notch, he catches you, pops out onto
+# the desk, tells you off, marches over, shuts the tab and goes back up.
+CLIP_ORDER = ["idle", "walk", "carry", "watch", "suspicious", "notice", "emerge", "scold",
+              "march", "close", "retreat"]
 
 
 def add_label(camera, size=0.09, at=(-0.68, 0.6, -1.0), colour=(0.1, 0.1, 0.12, 1.0)):

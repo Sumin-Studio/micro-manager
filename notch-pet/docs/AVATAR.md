@@ -580,9 +580,9 @@ each bone at a different moment).
 
 `avatar/blender/make_cat_blockout.py` builds `cat_blockout.blend`: a predicted rig for the
 humanoid cat manager, a generic blob body after the reference picture (round head, suit,
-tie, square glasses, no detail), and nine clips, keyed pose to pose in an Animal Crossing
+tie, square glasses, no detail), and eleven clips (nine the app uses now, two proposed), keyed pose to pose in an Animal Crossing
 style. Exported, it is `export/cat.usdz` and `cat.clips.json`, and `export/preview/` has an
-MP4 of each clip, a reel of all nine and a contact sheet. Run on Blender 5.2.3, exported,
+MP4 of each clip, a reel of them all and a contact sheet. Run on Blender 5.2.3, exported,
 and read by `avatar-check` (9 of 24 clips, eyes found).
 
 `avatar/blender/make_office_scene.py` puts him on a desk in a small low-poly office (desk,
@@ -593,6 +593,22 @@ every clip drawn there in EEVEE, the reel and a contact sheet.
 Clips: `idle`, `walk`, `carry`, `watch`, `suspicious`, `scold` (`tap` on 13 and 22),
 `march` (`tap` on each footfall), `close` (one-paw bonk, `hit` on 13), `notice` (once,
 `hit` on 5). The other 15 fall back to stand-ins.
+
+**Two proposed clips, not in `ClipList` yet.** He is either in a call in the notch or
+out on the desk, never both. When he gets cross he pops out of the notch and drops onto
+the desk, and when it is over he jumps back up into it. The blockout has a clip for each
+way. The app does not ask for them yet (`avatar-check` lists them as not on the list),
+and the names are a proposal for whoever adds the states:
+
+| Clip | Loop | What it is | Mark |
+|---|---|---|---|
+| `emerge` | no | Starts squeezed thin above the frame, as if in the notch, drops feet first with his arms up, lands with a big squash, bounces once and settles. Ends at rest. 26 frames | `hit` on the landing, frame 12 |
+| `retreat` | no | From rest: crouch, hold, spring straight up and stretch out of the top of the frame. Ends up there, not at rest, so the app should hide him when it ends. 20 frames | `hit` on the take-off, frame 8 |
+
+The up and down travel is on the `root` bone (2.6 units above the desk at the top of
+`emerge`, 3.2 at the end of `retreat`), so it reads in a preview. The app may rather move
+him itself, from the notch to the desk: if so these are easy to make in place, with the
+same squash and stretch and the `root` kept on the floor.
 
 The rig is called `Cat`, 23 bones. Name the real rig's bones the same and the clips play on
 it with no changes:

@@ -14,56 +14,74 @@
       },
       "start": 32
     },
-    "idle": {
-      "end": 107,
-      "start": 59
-    },
-    "march": {
-      "end": 130,
-      "marks": {
-        "tap": [
-          115,
-          125
-        ]
-      },
-      "start": 110
-    },
-    "notice": {
-      "end": 153,
+    "emerge": {
+      "end": 85,
       "marks": {
         "hit": [
-          137
+          70
         ]
       },
-      "start": 133
+      "start": 59
     },
-    "scold": {
-      "end": 186,
+    "idle": {
+      "end": 136,
+      "start": 88
+    },
+    "march": {
+      "end": 159,
       "marks": {
         "tap": [
-          168,
-          177
+          144,
+          154
         ]
       },
-      "start": 156
+      "start": 139
+    },
+    "notice": {
+      "end": 182,
+      "marks": {
+        "hit": [
+          166
+        ]
+      },
+      "start": 162
+    },
+    "retreat": {
+      "end": 205,
+      "marks": {
+        "hit": [
+          192
+        ]
+      },
+      "start": 185
+    },
+    "scold": {
+      "end": 238,
+      "marks": {
+        "tap": [
+          220,
+          229
+        ]
+      },
+      "start": 208
     },
     "suspicious": {
-      "end": 237,
-      "start": 189
+      "end": 289,
+      "start": 241
     },
     "walk": {
-      "end": 264,
-      "start": 240
+      "end": 316,
+      "start": 292
     },
     "watch": {
-      "end": 315,
-      "start": 267
+      "end": 367,
+      "start": 319
     }
   },
-  "exported": "2026-12-10T20:13:19+13:00",
+  "exported": "2026-12-10T20:35:11+13:00",
   "first": 0,
   "fps": 24.0,
-  "last": 315,
+  "last": 367,
   "source": "cat_blockout.blend",
   "version": 1
 }
