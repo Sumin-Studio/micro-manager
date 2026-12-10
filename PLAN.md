@@ -322,6 +322,48 @@ Open, and the user's to do or decide:
 - **The sounds themselves**, and whether he speaks out loud. See `notch-pet/docs/SOUNDS.md`.
 - **Signing.** There is no signing identity on this Mac (`security find-identity` finds none). A release build needs a Developer ID Application certificate from an Apple Developer account. `project.yml` still names the fork's team (`DEVELOPMENT_TEAM`) and the fork's entitlements file: both have to become the user's. Until then macOS forgets permissions on every rebuild.
 
+## The call in the notch: the foundations (10 Dec 2026)
+
+The user's idea: the notch pet should feel like a fake video call. He calls you to check how you are doing, and the notch reads like a Google Meet window. It should be funny. This is the first pass: behaviour and a first look, all from `NotchTheme`, for the user to design over.
+
+- **A telling-off is a call.** At the scold the island opens into a pill under the notch: "Incoming call", "Auto-answer on", his round picture with rings going out, the meeting's title ("Quick sync re: reddit.com") and a red and a green button. It rings for 2.5 seconds and then he answers for you. Decline and he answers anyway ("Declining is turned off for this call").
+- **The call.** The pill opens out into a dark call window the width of the island. On top: a red "Taking notes" dot, the title, a clock, your microphone (muted by him: press it and the chat says "Only the host can unmute you"), your camera (off) and Leave. On the left his video: him, cut to the picture, with his name and talking bars. (A picture of you in the corner was here at first. The user had it taken out: he is the only one on screen.) On the right the chat: his lines as bubbles, after a moment of typing, the call's own lines in grey, and your answers as chips. Press one and your words go in the chat on the right before he answers.
+- **Up the ladder.** His walk over is said in the same call. The countdown goes over his picture as a red pill, and is said in the chat once. The close is said there with a "Reopen" chip.
+- **Hanging up.** He hangs up after "Good." when you are back on task, after "5 more minutes" or "This is work", after a close or a reopen, at the end of a session, and after 45 quiet seconds, longer than any wait on the ladder (a guess stops at a telling-off, so a call about one would never end). His picture goes and "Call ended" shows with the call's length, then the island folds. A call nobody picked up before you went back to work is a missed call. If you hang up he takes it personally: at the next step he rings back and starts with "We got cut off."
+- **The effects come out of his picture** while the call is on screen, sized to him there.
+- **Try it.** The Manager page has "He calls you" with a "Try it" button: he rings once, says a line and hangs up. Nothing is watched or closed.
+- **The rules are in ManagerKit**: `Call` (ringing, picked up, the chat, hung up), with 12 tests, and every word in `Lines` under "A call". The app's `ManagerCall` times it and opens and folds the island. `ManagerCallView` draws it.
+- **Sounds:** `ring`, `pickup` and `hangup` are asked for. There are no files yet.
+
+Checked on 10 Dec 2026 in practice runs at real and double speed, on this Mac's screen (no notch), by window captures: the ring and the auto-answer, picking up by link, the microphone note, "5 more minutes" with your words in the chat and the hang-up, hanging up on him and his ring back with "We got cut off", the countdown pill, back to work with "Good." and the hang-up, and "Try it". Pictures of the ring, the call and "Call ended" from `micromanager://render`.
+
+**Not checked:** the buttons clicked with a mouse (they were pressed by link, which runs the same code). A Mac with a notch: the top band keeps the notch's width clear in the middle, but it has not been seen on one. The 3D model in the picture (the placeholder was used). Hearing anything.
+
+## A call or the desk, never both (10 Dec 2026)
+
+The user's words: "if they're calling me, I shouldn't see them on the screen walking around ... If they get mad, they kind of pop out of the notch and then come down. That's kind of where they spawn from, but they shouldn't be calling and existing on the screen at the same time." And: "I actually wanted him to be on the desktop more often."
+
+- **Where he is** is `Whereabouts` in ManagerKit: in the notch, on a call, on his way down, on the desk, on his way up. It says where his words go: the bubble, the call, his desk box, or held until he gets there. Anything said while he falls or rises waits and is said as he lands or as he is home. 13 tests.
+- **The ladder.** He rings when he notices you (the side-eye) and checks in on the call: "Is reddit.com part of “Write the report”?". The telling-off is on the same call. At the walk over he says his line, leaves the call ("Manager left the call", and the island folds), drops out of the notch and marches to your window. The countdown, "5 more minutes", "This is work" and the close are all said out there, with your answers as buttons under his words. After a close he stands by your window with his arms crossed (`wait`), and if all is still well a few seconds later he says "I'll be upstairs." and goes back up. Back on task: "Thank you." and up he goes.
+- **Coming down and going up.** The desk stage sits under the menu bar, so he seems to come out from behind the notch. He drops straight down from under the notch, falling faster as he goes, in the time to the landing mark of his `emerge` clip, and in the mood of the visit (cross for a march). Going up, he walks to under the notch, crouches for the time to the take-off mark of `retreat` and springs up. While he is out the notch copy of him is not drawn (`AppState.outOnDesk`). With no mark (or no clip) the waits are 0.45 s and 0.3 s, and the app squashes and stretches him in their place.
+- **More time on the desk.** He comes down to start a session (`point`, "I'm watching you") and to give the result (`present`, the report card), then goes back up. In a calm session he walks the floor every 8 to 14 minutes (`Rounds` in ManagerKit): he drops out, strolls along the bottom of the screen (`stroll`), has a look (`watch`), one time in two says something ("Just stretching my legs. Carry on with “Write the report”."), and goes back up. Only with you at the Mac (under a minute idle), nothing wrong, no call and no tidy on; if not, he tries again a minute later. "Walks the floor" on the Manager page switches it off.
+- **Six new clips** for the cat: `emerge`, `retreat`, `point`, `present` (one-shots, each with a hit mark) and `stroll`, `wait` (loops, standing in with `walk` and `suspicious`). Two new states, `strolling` and `waiting`. `ClipList` has 30 clips.
+- **The desk box has buttons.** `TextBox.tell(_:choices:)` puts small buttons under his words, and a press comes back through `Summon.onChoice`.
+- **Practice:** `micromanager://manager/floor` makes him walk the floor now.
+
+Checked on 10 Dec 2026 in practice runs at two and three times speed, by window captures of the island and the desk: the kickoff drop and spring up, the check-in call, the telling-off on the call, leaving the call and the drop at the walk over, the countdown and the buttons by the window, a press of "5 more minutes" (with the mouse) and him going back up, the close, waiting by the window and "I'll be upstairs.", back on task while he is on the desk, a walk of the floor and the review. The notch is empty while he is out.
+
+**Not checked:** the cat's real clips and marks (the export is not done; the placeholder was used). A Mac with a notch. A walk of the floor coming by itself after 8 minutes (the link was used).
+
+Open, and the user's to decide or design:
+
+- **The look.** It is a first pass in the app's tokens: dark, IBM Plex Mono, a red and a green. The real design is the user's, and every colour and font is a `call…` token in `NotchTheme`.
+- **The office scene** goes behind him in his picture (`CallBackdrop` in `ManagerCallView.swift`), when the Blender scene is ready.
+- **His name.** The caller is "Manager" (`Lines.caller`). The cat may get a name.
+- **What still comes in the bubble:** the session starting, the result, the nag outside a session and the Desktop tidy. Whether those should be calls too.
+- **While he walks over** he is both in the picture and on the desk. The picture could empty ("Manager is coming over") while he is out.
+- **An agent's approval during a call** takes the island, and the call carries on unseen behind it until it ends.
+
 ## Left over
 
 - **The scroll check is rough.** It knows a wheel moved in the last few seconds while a web page was in front, nothing more. It cannot tell a feed from a long document except by the pauses.

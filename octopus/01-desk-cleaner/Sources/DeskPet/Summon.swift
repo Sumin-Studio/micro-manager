@@ -96,6 +96,7 @@ public final class Summon {
         stage.box.onCancel = { [weak self] in self?.hide() }
         stage.box.onTyped = { [weak self] in self?.userTyped() }
         stage.onPutBack = { [weak self] in self?.putBack() }
+        stage.box.onChoice = { [weak self] in self?.chose($0) }
         stage.lastTidyCount = { [weak self] in self?.lastTidyCount ?? 0 }
         listen.onWords = { [weak self] words in
             guard let self, self.state == .listening, !self.typed else { return }
@@ -337,24 +338,79 @@ public final class Summon {
     private var visitTurn = 0
     /// He has reached the window. Until then a new pose or line waits: he is still walking.
     private var arrived = false
+    /// A pose and words asked for while he was still on his way. He takes them up when he gets there.
+    private var waiting: (pose: CharacterView.Pose, line: String?, choices: [String])?
+    /// One of the answers under his words was pressed: its place in the list he was given.
+    public var onChoice: ((Int) -> Void)?
 
-    /// He comes out and marches to a point on the screen (screen coordinates: where the
-    /// middle of his body ends up), then stands there telling you off.
+    /// He comes out and goes to a point on the screen (screen coordinates: where the middle
+    /// of his body ends up), then stands there as `stand`, saying `line` with `choices` under it.
+    ///
+    /// With `from` he does not walk out from the Dock: he drops out of that point (the notch)
+    /// in `fall` seconds, lands straight below it at the height of `screenPoint` (`landed` is
+    /// called as he touches down), and walks over from there if it is far. `walking` is how
+    /// he goes over: `.march` is quick and cross, `.stroll` slow.
     /// Returns false, and does nothing, while he is listening or in the middle of a tidy.
-    public func visit(at screenPoint: NSPoint, saying line: String?) async -> Bool {
+    public func visit(at screenPoint: NSPoint, from start: NSPoint? = nil, fall: Double = 0.45,
+                      saying line: String?, choices: [String] = [], landed: (() -> Void)? = nil,
+                      walking: CharacterView.Pose = .march, stand: CharacterView.Pose = .scold) async -> Bool {
         guard state == .hidden || state == .telling || state == .visiting else { return false }
+        let alreadyOut = state == .visiting && stage.isShowing
         visitTurn += 1
         let mine = visitTurn
         arrived = false
+        waiting = nil
         hideLater?.cancel()
         listen.stop()
         setState(.visiting)
-        stage.appear()
-        await show.march(to: stage.window.convertPoint(fromScreen: screenPoint))
-        guard visitTurn == mine, state == .visiting else { return false }
-        arrived = true
-        strike(.scold, saying: line)
+        let target = stage.window.convertPoint(fromScreen: screenPoint)
+        if let start, !alreadyOut {
+            let top = stage.window.convertPoint(fromScreen: start)
+            // Away from the Dock before the stage shows, so he never flashes up there first.
+            stage.isAway = true
+            stage.boxFollowsHim = true
+            // In the mood of the walk to come (cross for a march), so he lands as he goes on.
+            stage.sprite.pose = walking
+            stage.appear()
+            await show.drop(from: top, to: NSPoint(x: top.x, y: min(target.y, top.y - 60)), in: fall)
+            guard visitTurn == mine, state == .visiting else { return false }
+            out("landed")
+            landed?()
+            try? await Task.sleep(for: .milliseconds(220))
+            guard visitTurn == mine, state == .visiting else { return false }
+        } else {
+            stage.appear()
+        }
+        let here = stage.sprite.frame
+        if hypot(here.midX - target.x, here.midY - target.y) > 24 {
+            await show.go(to: target, as: walking, speed: walking == .march ? 760 : 300)
+            guard visitTurn == mine, state == .visiting else { return false }
+        }
+        arrive(as: stand, saying: line, choices: choices)
         return true
+    }
+
+    /// While he is out: he walks to a point as `walking` and stands there as `stand`.
+    /// False if he is not out, or another move took over on the way.
+    public func move(to screenPoint: NSPoint, as walking: CharacterView.Pose = .stroll, then stand: CharacterView.Pose,
+                     saying line: String? = nil, choices: [String] = []) async -> Bool {
+        guard state == .visiting else { return false }
+        visitTurn += 1
+        let mine = visitTurn
+        arrived = false
+        waiting = nil
+        await show.go(to: stage.window.convertPoint(fromScreen: screenPoint), as: walking,
+                      speed: walking == .march ? 760 : walking == .stroll ? 220 : 520)
+        guard visitTurn == mine, state == .visiting else { return false }
+        arrive(as: stand, saying: line, choices: choices)
+        return true
+    }
+
+    private func arrive(as stand: CharacterView.Pose, saying line: String?, choices: [String]) {
+        arrived = true
+        let next = waiting ?? (stand, line, choices)
+        waiting = nil
+        strike(next.pose, saying: next.line, choices: next.choices)
     }
 
     /// The space he takes up on the screen while he is out. Nil while he is away.
@@ -363,19 +419,38 @@ public final class Summon {
         return stage.window.convertToScreen(stage.sprite.frame)
     }
 
+    /// Where the middle of him is when he stands on the Dock line, in screen coordinates.
+    /// For a host that wants him to land on the floor.
+    public var floorHeight: CGFloat {
+        if stage.home == .zero { stage.place() }
+        return stage.window.convertPoint(toScreen: NSPoint(x: stage.home.midX, y: stage.home.midY)).y
+    }
+
     /// Change his pose and his words while he stands there. nil takes the words away.
-    public func strike(_ pose: CharacterView.Pose, saying line: String?) {
-        guard state == .visiting, arrived else { return }
+    /// `choices` are answers you can press under the words (see `onChoice`). Asked for
+    /// while he is still on his way, it waits until he gets there.
+    public func strike(_ pose: CharacterView.Pose, saying line: String?, choices: [String] = []) {
+        guard state == .visiting else { return }
+        guard arrived else {
+            waiting = (pose, line, choices)
+            return
+        }
         stage.sprite.pose = pose
         stage.boxFollowsHim = true
         if let line {
-            out("says: \(line)")
-            stage.box.tell(line)
+            out("says: \(line)\(choices.isEmpty ? "" : " [" + choices.joined(separator: " | ") + "]")")
+            stage.box.tell(line, choices: choices)
             stage.box.isHidden = false
             stage.placeBox()
         } else {
             stage.box.isHidden = true
         }
+    }
+
+    private func chose(_ place: Int) {
+        guard state == .visiting else { return }
+        out("chose: \(place)")
+        onChoice?(place)
     }
 
     /// He walks home and goes away, with a last line by the Dock if there is one.
@@ -384,6 +459,7 @@ public final class Summon {
         visitTurn += 1
         let mine = visitTurn
         arrived = false
+        waiting = nil
         await show.comeHome()
         guard visitTurn == mine, state == .visiting else { return }
         stage.boxFollowsHim = false
@@ -393,6 +469,32 @@ public final class Summon {
             setState(.hidden)
             stage.disappear()
         }
+    }
+
+    /// He walks to just under `top` (the notch, in screen coordinates), crouches, springs up
+    /// into it and is gone. `crouch` is the time to the take-off mark in his `retreat` clip.
+    public func goUp(into top: NSPoint, crouch: Double = 0.3, rise: Double = 0.32) async {
+        guard state == .visiting else { return }
+        visitTurn += 1
+        let mine = visitTurn
+        arrived = false
+        waiting = nil
+        stage.box.isHidden = true
+        let end = stage.window.convertPoint(fromScreen: top)
+        let here = stage.sprite.frame
+        if abs(here.midX - end.x) > 6 {
+            await show.go(to: NSPoint(x: end.x, y: here.midY), as: .walk, speed: 620)
+            guard visitTurn == mine, state == .visiting else { return }
+        }
+        await show.springUp(to: end, crouch: crouch, rise: rise)
+        guard visitTurn == mine, state == .visiting else { return }
+        out("gone up")
+        stage.boxFollowsHim = false
+        stage.isAway = false
+        stage.sprite.pose = .idle
+        setState(.hidden)
+        stage.disappear()
+        stage.place()
     }
 
     // MARK: Tidying without being asked

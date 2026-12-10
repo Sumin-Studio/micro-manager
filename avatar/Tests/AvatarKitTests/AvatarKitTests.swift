@@ -13,9 +13,10 @@ private func fixture(_ name: String) -> URL {
 // MARK: The list
 
 @Test func theListHasEveryClipOnce() {
-    #expect(ClipList.names.count == 24)
-    #expect(Set(ClipList.names).count == 24)
-    #expect(ClipList.oneShots == ["gulp", "blink", "greet", "happy", "surprised", "annoyed", "listening", "box", "notice"])
+    #expect(ClipList.names.count == 30)
+    #expect(Set(ClipList.names).count == 30)
+    #expect(ClipList.oneShots == ["gulp", "blink", "greet", "happy", "surprised", "annoyed", "listening", "box", "notice",
+                                  "emerge", "retreat", "point", "present"])
     // Every stand-in is itself on the list, and is a loop.
     for entry in ClipList.all {
         if let other = entry.standIn { #expect(ClipList.entry(other)?.loops == true) }
@@ -30,6 +31,8 @@ private func fixture(_ name: String) -> URL {
     #expect(ClipList.resolve("carry", in: []) == nil)
     #expect(ClipList.resolve("suspicious", in: ["watch", "idle"]) == "watch")
     #expect(ClipList.resolve("close", in: ["alert", "idle"]) == "alert")
+    #expect(ClipList.resolve("stroll", in: ["walk", "idle"]) == "walk")
+    #expect(ClipList.resolve("wait", in: ["watch", "idle"]) == "watch")
     // A one-shot has no stand-in: it is skipped.
     #expect(ClipList.resolve("gulp", in: ["idle", "blink"]) == nil)
     #expect(ClipList.resolve("not on the list", in: ["idle"]) == nil)
@@ -38,14 +41,14 @@ private func fixture(_ name: String) -> URL {
 @Test func coverageSaysWhatIsThereAndWhatStandsIn() {
     let coverage = Coverage(available: ["idle", "walk", "blink", "wobble"])
     #expect(coverage.found == 3)
-    #expect(coverage.wanted == 24)
+    #expect(coverage.wanted == 30)
     #expect(coverage.unknown == ["wobble"])
     func status(_ name: String) -> Coverage.Status? { coverage.rows.first { $0.name == name }?.status }
     #expect(status("idle") == .found)
     #expect(status("march") == .standIn("walk"))
     #expect(status("scold") == .standIn("idle"))
     #expect(status("gulp") == .missing)
-    #expect(coverage.summary.hasPrefix("3 of 24 clips."))
+    #expect(coverage.summary.hasPrefix("3 of 30 clips."))
     #expect(coverage.summary.contains("Not on the list: wobble."))
     #expect(Coverage(available: []).rows.allSatisfy { $0.status == .missing })
 }

@@ -78,7 +78,7 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         case .scolding: hop(0.35); shake = 0.8; scoldT = 0
         case .marching: shake = 0.3
         case .closing:  syTarget = 0.7; sxTarget = 1.22; slamT = 0
-        case .watching, .suspicious: break   // he is staring: no blink
+        case .watching, .suspicious, .waiting: break   // he is staring: no blink
         default:        if old != .idle { blink() }
         }
     }
@@ -89,7 +89,7 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         case .thinking:            c = Self.thinking
         case .approval, .question, .error, .ratelimit: c = Self.alert
         case .scolding, .marching, .closing: c = Self.alert
-        case .suspicious:          c = Self.suspicious
+        case .suspicious, .waiting: c = Self.suspicious
         case .finished:            c = Self.happy
         case .dizzy:               c = Self.thinking
         default:                   c = listening ? Self.listen : Self.amber
@@ -133,9 +133,31 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         mouthTarget = 0
         chewT = 0
     }
-    /// He has no clips. The start he gives when he catches you is his surprised face.
+    /// He has no clips. The start he gives when he catches you is his surprised face. Out of
+    /// the notch he is thin as he falls and flat as he lands; back up, a crouch, then a stretch.
     override func playClip(_ name: String) {
-        if name == "notice" { triggerEmote(.surprised, duration: 1.0, silent: true) }
+        switch name {
+        case "notice":
+            triggerEmote(.surprised, duration: 1.0, silent: true)
+        case "emerge":
+            sxTarget = 0.8; syTarget = 1.24
+            later(SceneAvatar.standInFall) { $0.sxTarget = 1.3; $0.syTarget = 0.72 }
+        case "retreat":
+            sxTarget = 1.24; syTarget = 0.78
+            later(SceneAvatar.standInCrouch) { $0.sxTarget = 0.8; $0.syTarget = 1.28 }
+        case "point":
+            triggerEmote(.wink, duration: 0.8, silent: true)
+        case "present":
+            hop(0.4)
+        default:
+            break
+        }
+    }
+
+    private func later(_ seconds: Double, _ work: @escaping @MainActor (PlaceholderAvatar) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            MainActor.assumeIsolated { if let self { work(self) } }
+        }
     }
     override func slap() { shake = 1; dizzy = min(1, dizzy + 0.5); triggerEmote(.annoyed, duration: 1.0, silent: true) }
     override func greet() { hop(0.8); blink() }
@@ -224,6 +246,7 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
             case .walking:  return (7, 0.10, 0.05)
             case .carrying: return (5.5, 0.06, 0.03)
             case .marching: return (9, 0.16, 0.07)
+            case .strolling: return (4.5, 0.05, 0.04)
             default:        return (0, 0, 0)
             }
         }()
@@ -414,6 +437,7 @@ final class PlaceholderAvatar: AvatarRendererBase, AvatarRenderer {
         switch state {
         case .working, .thinking, .searching: return true
         case .walking, .carrying, .watching, .scolding, .marching, .closing: return true
+        case .strolling, .waiting: return true
         default: return false
         }
     }

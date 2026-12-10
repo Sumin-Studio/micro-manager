@@ -32,6 +32,17 @@ public struct DeskStyle {
     public var font = NSFont.systemFont(ofSize: 13)
     public var questionFont = NSFont.systemFont(ofSize: 11)
 
+    // The answers under his words, while the manager has him out (one chip each).
+    public var chipFont = NSFont.systemFont(ofSize: 11.5, weight: .medium)
+    public var chipText = NSColor(white: 1, alpha: 0.92)
+    public var chipFill = NSColor(white: 1, alpha: 0.12)
+    public var chipBorder = NSColor(white: 1, alpha: 0.18)
+    public var chipCorner: CGFloat = 7
+    public var chipPadX: CGFloat = 10
+    public var chipHeight: CGFloat = 24
+    /// Between two chips, and between the words and the chips.
+    public var chipGap: CGFloat = 6
+
     // The name tag on a stand-in folder by the Dock.
     public var tagFont = NSFont.systemFont(ofSize: 10, weight: .medium)
     public var tagText = NSColor(white: 1, alpha: 0.92)

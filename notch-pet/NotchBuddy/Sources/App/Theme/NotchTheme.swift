@@ -41,6 +41,28 @@ enum NotchTheme {
     static let cornerPanel: CGFloat = 14
     static let cornerCard: CGFloat = 10
     static let cornerPill: CGFloat = 7
+
+    // MARK: The call (Manager/ManagerCallView)
+    //
+    // When he tells you off he calls you: the notch grows into a dark video call. It stays
+    // black so it reads as the notch itself, the way a phone's island takes a call.
+    static let callSurface = Color.black                                          // the notch, grown
+    static let callTile    = Color(red: 0.122, green: 0.122, blue: 0.133)        // #1F1F22 his picture, until the office scene
+    static let callPanel   = Color.white.opacity(0.06)                            // the chat's ground
+    static let callInk     = Color(red: 0.961, green: 0.957, blue: 0.945)        // #F5F4F1 words on dark
+    static let callMuted   = callInk.opacity(0.52)
+    static let callFaint   = callInk.opacity(0.12)                                // hairlines, his bubbles' edge
+    static let callHim     = Color.white.opacity(0.10)                            // his bubbles
+    static let callYou     = Color(red: 0.286, green: 0.459, blue: 0.851)        // #4975D9 yours
+    static let callRed     = Color(red: 0.898, green: 0.282, blue: 0.302)        // #E5484D hang up, muted, notes
+    static let callGreen   = Color(red: 0.188, green: 0.643, blue: 0.424)        // #30A46C pick up
+    static let callShadow  = Color.black.opacity(0.35)
+
+    static let callName  = Font.plex(size: 13, weight: .semibold)
+    static let callText  = Font.plex(size: 11.5)
+    static let callSmall = Font.plex(size: 10, weight: .medium)
+    static let callCount = Font.plex(size: 12, weight: .semibold)
+    static let cornerTile: CGFloat = 12
 }
 
 extension Font {

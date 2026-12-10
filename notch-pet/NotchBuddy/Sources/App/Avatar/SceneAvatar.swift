@@ -234,6 +234,8 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         case .scolding: return "scold"
         case .marching: return "march"
         case .closing: return "close"
+        case .strolling: return "stroll"
+        case .waiting: return "wait"
         }
     }
 
@@ -251,7 +253,7 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         case .thinking, .dizzy:    return PlaceholderAvatar.thinking
         case .approval, .question, .error, .ratelimit: return PlaceholderAvatar.alert
         case .scolding, .marching, .closing: return PlaceholderAvatar.alert
-        case .suspicious:          return PlaceholderAvatar.suspicious
+        case .suspicious, .waiting: return PlaceholderAvatar.suspicious
         case .finished:            return PlaceholderAvatar.happy
         default:                   return listening ? PlaceholderAvatar.listen : PlaceholderAvatar.amber
         }
@@ -314,9 +316,40 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     }
     func gulp() { once("gulp") { squash(sx: 1.14, sy: 0.82) } }
     /// One of the model's one-shot clips by name. "notice" is the start he gives when he
-    /// catches you: without a clip for it he jumps a little.
+    /// catches you: without a clip for it he jumps a little. Without "emerge" he is thin as he
+    /// drops out of the notch and flat as he lands; without "retreat" he crouches, then
+    /// stretches up as he springs.
     override func playClip(_ name: String) {
-        once(name) { if name == "notice" { hop(0.18); squash(sx: 0.9, sy: 1.14) } }
+        once(name) {
+            switch name {
+            case "notice":
+                hop(0.18); squash(sx: 0.9, sy: 1.14)
+            case "emerge":
+                squash(sx: 0.82, sy: 1.22)
+                later(Self.standInFall) { $0.squash(sx: 1.3, sy: 0.72) }
+            case "retreat":
+                squash(sx: 1.24, sy: 0.78)
+                later(Self.standInCrouch) { $0.squash(sx: 0.8, sy: 1.28) }
+            default:
+                break
+            }
+        }
+    }
+
+    /// The drop out of the notch and the crouch before he springs back up, for a model
+    /// with no `emerge` or `retreat` clip (and so no mark to time them by).
+    static let standInFall = 0.45
+    static let standInCrouch = 0.3
+
+    /// How long he falls, and how long he crouches, for the model in use: to the hit mark in
+    /// its clip, or the stand-in's time.
+    static var fall: Double { AvatarRegistry.shared.kind == .scene ? lands["emerge"] ?? standInFall : standInFall }
+    static var crouch: Double { AvatarRegistry.shared.kind == .scene ? lands["retreat"] ?? standInCrouch : standInCrouch }
+
+    private func later(_ seconds: Double, _ work: @escaping @MainActor (SceneAvatar) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            MainActor.assumeIsolated { if let self { work(self) } }
+        }
     }
     override func blink() { model?.playOnce("blink") }
     override func squash() { squash(sx: 1.1, sy: 0.9) }

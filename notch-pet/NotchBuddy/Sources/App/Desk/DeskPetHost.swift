@@ -69,7 +69,10 @@ final class DeskPetHost: ObservableObject {
         summon.onStateChange = { [weak self, weak summon] new in
             self?.state = new
             self?.lastTidyCount = summon?.lastTidyCount ?? 0
+            // One of him at a time: while he is out on the desk the notch does not draw him.
+            AppState.shared.outOnDesk = new != .hidden
         }
+        summon.onChoice = { [weak self] place in self?.onChoice(place) }
         summon.start()
         self.summon = summon
         lastTidyCount = summon.lastTidyCount
@@ -101,18 +104,48 @@ final class DeskPetHost: ObservableObject {
 
     // MARK: The manager's visit
 
-    /// He marches to a point on the screen and stands there. False if he is in the
-    /// middle of a tidy or listening to you: the tidy comes first.
-    func visit(at screenPoint: NSPoint, saying line: String?) async -> Bool {
-        await summon?.visit(at: screenPoint, saying: line) ?? false
+    /// One of the answers under his words on the desk was pressed: its place in the list.
+    var onChoice: (Int) -> Void = { _ in }
+
+    /// Where he drops out of and springs back into: just under the middle of the notch, in
+    /// screen points. The menu bar is drawn over the stage, so he comes out from behind it.
+    var notchPoint: NSPoint {
+        let screen = NSScreen.screens.first?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let notch = AppState.shared.hasNotch ? AppState.shared.notchHeight : NSStatusBar.system.thickness
+        return NSPoint(x: screen.midX, y: screen.maxY - notch * 0.6)
+    }
+
+    /// The height of his middle when he stands on the Dock line, in screen points.
+    var floorHeight: CGFloat { summon?.floorHeight ?? 60 }
+
+    /// He drops out of the notch, lands below it and goes to a point on the screen, then
+    /// stands there as `stand`. `walking` is how he goes over (cross: `.march`; calm: `.stroll`).
+    /// `landed` is called as he touches down. False if he is in the middle of a tidy or
+    /// listening to you: the tidy comes first.
+    func comeDown(to screenPoint: NSPoint, saying line: String?, choices: [String] = [],
+                  walking: CharacterView.Pose = .march, stand: CharacterView.Pose = .scold,
+                  landed: (() -> Void)? = nil) async -> Bool {
+        await summon?.visit(at: screenPoint, from: notchPoint, fall: SceneAvatar.fall, saying: line, choices: choices,
+                            landed: landed, walking: walking, stand: stand) ?? false
+    }
+
+    /// He is already out: he goes over to another point (a march to a new window, a stroll).
+    func move(to screenPoint: NSPoint, as walking: CharacterView.Pose, then stand: CharacterView.Pose,
+              saying line: String? = nil, choices: [String] = []) async -> Bool {
+        await summon?.move(to: screenPoint, as: walking, then: stand, saying: line, choices: choices) ?? false
+    }
+
+    /// He walks under the notch and springs back up into it.
+    func goUp() async {
+        await summon?.goUp(into: notchPoint, crouch: SceneAvatar.crouch)
     }
 
     /// Where he is on the screen while he is out on the desk. Nil while he is away.
     var whereHeIs: NSRect? { summon?.whereHeIs }
 
-    /// Change his pose and his words while he stands at the window.
-    func strike(_ pose: CharacterView.Pose, saying line: String?) {
-        summon?.strike(pose, saying: line)
+    /// Change his pose and his words while he is out. `choices` go under the words.
+    func strike(_ pose: CharacterView.Pose, saying line: String?, choices: [String] = []) {
+        summon?.strike(pose, saying: line, choices: choices)
     }
 
     /// He walks back to the Dock and goes away.
@@ -142,6 +175,12 @@ final class DeskPetHost: ObservableObject {
         style.tagText = NSColor(NotchTheme.ink)
         style.tagFill = NSColor(NotchTheme.paper).withAlphaComponent(0.97)
         style.tagCorner = NotchTheme.cornerPill
+        // The answers under his words look like the hub's small buttons.
+        style.chipFont = plex("IBMPlexMono-Medium", 11.5, .medium)
+        style.chipText = NSColor(NotchTheme.ink)
+        style.chipFill = NSColor(NotchTheme.pill)
+        style.chipBorder = NSColor(NotchTheme.rule)
+        style.chipCorner = NotchTheme.cornerPill
         DeskStyle.current = style
     }
 }

@@ -11,6 +11,11 @@ open class CharacterView: NSView {
         case idle, listen, think, walk, grab, carry, drop, bow
         /// The manager's: coming over, telling you off, shutting the tab.
         case march, scold, close
+        /// The manager's: dropping out of the notch, springing back up into it.
+        case emerge, retreat
+        /// The manager's calm visits: walking the floor, looking at your window, arms
+        /// crossed after a close, "I'm watching you", holding up the report card.
+        case stroll, watch, wait, point, present
     }
 
     /// Size of the whole view on screen, in points.

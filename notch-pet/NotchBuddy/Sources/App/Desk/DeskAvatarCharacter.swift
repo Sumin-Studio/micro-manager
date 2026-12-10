@@ -72,7 +72,8 @@ struct DeskAvatarView: View {
 }
 
 /// The app's avatar, standing on the desk pet's stage. It turns the desk pet's poses
-/// (listen, think, walk, carry, bow, march, scold, close) into the avatar's states and gestures.
+/// (listen, think, walk, carry, bow, march, scold, close, emerge, retreat, stroll, watch,
+/// wait, point, present) into the avatar's states and gestures.
 ///
 /// Each pose maps to a state in docs/AVATAR.md, so the 3D character needs no clips of
 /// its own for the desk.
@@ -117,7 +118,7 @@ final class DeskAvatarCharacter: CharacterView {
     }
 
     override var facesLeft: Bool {
-        didSet { if pose == .walk || pose == .carry || pose == .march { model.walkingLeft = facesLeft } }
+        didSet { if pose == .walk || pose == .carry || pose == .march || pose == .stroll { model.walkingLeft = facesLeft } }
     }
 
     private func apply(_ pose: Pose, after old: Pose) {
@@ -157,6 +158,33 @@ final class DeskAvatarCharacter: CharacterView {
         case .close:
             model.walkingLeft = nil
             model.state = .closing
+        // Out of the notch and back into it: one-shots over him standing still. The stage
+        // moves him; the clip is the squash and stretch (the app's own when there is no clip).
+        // He drops in the mood of the visit (cross for a march), so the state stays as it is.
+        case .emerge:
+            model.walkingLeft = nil
+            renderer.playClip("emerge")
+        case .retreat:
+            model.walkingLeft = nil
+            model.state = .idle
+            renderer.playClip("retreat")
+        case .stroll:
+            model.walkingLeft = facesLeft
+            model.state = .strolling
+        case .watch:
+            model.walkingLeft = nil
+            model.state = .watching
+        case .wait:
+            model.walkingLeft = nil
+            model.state = .waiting
+        case .point:
+            model.walkingLeft = nil
+            model.state = .watching
+            renderer.playClip("point")
+        case .present:
+            model.walkingLeft = nil
+            model.state = .idle
+            renderer.playClip("present")
         }
     }
 }

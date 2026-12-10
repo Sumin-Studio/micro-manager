@@ -196,7 +196,8 @@ struct HubWorkerCard: View {
         case .error, .ratelimit, .dizzy:      return NotchTheme.accent
         case .scolding, .marching, .closing:  return NotchTheme.accent
         case .finished:                       return NotchTheme.ok
-        case .idle, .sleeping, .walking, .watching: return NotchTheme.muted
+        case .idle, .sleeping, .walking, .watching, .strolling: return NotchTheme.muted
+        case .waiting:                        return NotchTheme.warn
         }
     }
 

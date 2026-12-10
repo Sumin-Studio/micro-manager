@@ -29,6 +29,9 @@ asked for, whether or not there is a file.
 | `shut` | He closes the tab or hides the app |
 | `relief` | You are back on task after a telling-off |
 | `review` | The session is over and he gives the result |
+| `ring` | His call rings in the notch |
+| `pickup` | The call is picked up, by you or by him for you |
+| `hangup` | The call ends, whoever hung up |
 
 ## Your agents, in the notch
 

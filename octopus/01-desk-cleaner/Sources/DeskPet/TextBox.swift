@@ -9,11 +9,15 @@ final class TextBox: NSView, NSTextFieldDelegate {
     var onTyped: (() -> Void)?
     /// The box wants a different size.
     var onResize: (() -> Void)?
+    /// One of the answers under his words was pressed: its place in the list.
+    var onChoice: ((Int) -> Void)?
 
     let field = NSTextField()
     private let back = NSView()
     private let caption = NSTextField(labelWithString: "")
     private var placeholder = ""
+    private var chips: [Chip] = []
+    private var chipTitles: [String] = []
 
     // How it looks comes from DeskStyle, read once when the box is made.
     private let style = DeskStyle.current
@@ -76,6 +80,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
         field.isSelectable = true
         caption.stringValue = question ?? ""
         caption.isHidden = question == nil
+        setChoices([])
         resize()
     }
 
@@ -86,15 +91,54 @@ final class TextBox: NSView, NSTextFieldDelegate {
         resize()
     }
 
-    /// He says something. Not editable.
-    func tell(_ message: String) {
+    /// He says something. Not editable. `choices` are answers you can press, under the words.
+    func tell(_ message: String, choices: [String] = []) {
         field.isEditable = false
         field.isSelectable = false
         field.drawsBackground = false
         field.backgroundColor = .clear
         field.stringValue = message
         caption.isHidden = true
+        setChoices(choices)
         resize()
+    }
+
+    /// The same answers as before keep their buttons, so a press is never lost to a redraw
+    /// (the countdown says a new line every second).
+    private func setChoices(_ titles: [String]) {
+        guard titles != chipTitles else { return }
+        chipTitles = titles
+        chips.forEach { $0.removeFromSuperview() }
+        chips = titles.enumerated().map { place, title in
+            let chip = Chip(title: title, style: style)
+            chip.tag = place
+            chip.target = self
+            chip.action = #selector(chosen(_:))
+            addSubview(chip)
+            return chip
+        }
+    }
+
+    @objc private func chosen(_ sender: NSButton) {
+        onChoice?(sender.tag)
+    }
+
+    /// Where the chips go, in rows that fit `width`, from the top left. And how tall they are.
+    private func chipPlaces(width: CGFloat) -> (frames: [NSRect], height: CGFloat, widest: CGFloat) {
+        guard !chips.isEmpty else { return ([], 0, 0) }
+        var frames: [NSRect] = []
+        var x: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for chip in chips {
+            let w = min(chip.wantedWidth, width)
+            if x > 0, x + w > width {
+                x = 0
+                row += 1
+            }
+            frames.append(NSRect(x: x, y: row * (style.chipHeight + style.chipGap), width: w, height: style.chipHeight))
+            x += w + style.chipGap
+            widest = max(widest, x - style.chipGap)
+        }
+        return (frames, (row + 1) * style.chipHeight + row * style.chipGap, widest)
     }
 
     // MARK: Size
@@ -124,6 +168,11 @@ final class TextBox: NSView, NSTextFieldDelegate {
             width = max(width, captionSize.width)
             height += captionSize.height + 3
         }
+        let places = chipPlaces(width: inner)
+        if !chips.isEmpty {
+            width = max(width, places.widest)
+            height += places.height + style.chipGap + 2
+        }
         // A little spare room so the caret never forces a wrap.
         let wanted = NSSize(width: min(max(width + padX * 2 + 10, minWidth), maxWidth), height: height)
         if wanted != wantedSize {
@@ -141,7 +190,17 @@ final class TextBox: NSView, NSTextFieldDelegate {
     /// Places the parts by hand, so the size is always exactly what `resize` chose.
     private func arrange() {
         back.frame = bounds
-        let inner = bounds.insetBy(dx: padX, dy: padY)
+        var inner = bounds.insetBy(dx: padX, dy: padY)
+        if !chips.isEmpty {
+            // The chips sit along the bottom, the words above them.
+            let places = chipPlaces(width: inner.width - 4)
+            for (chip, place) in zip(chips, places.frames) {
+                chip.frame = NSRect(x: inner.minX + 2 + place.minX, y: inner.minY + places.height - place.maxY,
+                                    width: place.width, height: place.height)
+            }
+            inner.origin.y += places.height + style.chipGap + 2
+            inner.size.height -= places.height + style.chipGap + 2
+        }
         if caption.isHidden {
             field.frame = inner
         } else {
@@ -168,5 +227,39 @@ final class TextBox: NSView, NSTextFieldDelegate {
             return true
         }
         return false
+    }
+}
+
+/// One answer under his words: a small pill you can press.
+private final class Chip: NSButton {
+    private let style: DeskStyle
+
+    init(title: String, style: DeskStyle) {
+        self.style = style
+        super.init(frame: .zero)
+        isBordered = false
+        bezelStyle = .regularSquare
+        setButtonType(.momentaryChange)
+        attributedTitle = NSAttributedString(string: title, attributes: [.font: style.chipFont, .foregroundColor: style.chipText])
+        lineBreakMode = .byTruncatingTail
+        wantsLayer = true
+        layer?.backgroundColor = style.chipFill.cgColor
+        layer?.borderColor = style.chipBorder.cgColor
+        layer?.borderWidth = 0.5
+        layer?.cornerRadius = style.chipCorner
+        layer?.cornerCurve = .continuous
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    var wantedWidth: CGFloat {
+        ceil(attributedTitle.size().width) + style.chipPadX * 2
+    }
+
+    /// The stage never becomes the app in front, so the first click has to count.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override var isHighlighted: Bool {
+        didSet { alphaValue = isHighlighted ? 0.6 : 1 }
     }
 }

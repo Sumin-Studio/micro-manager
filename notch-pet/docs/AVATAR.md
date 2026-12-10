@@ -66,6 +66,8 @@ session, play it from the hub (Avatar, click a state) or with a link:
 | `scolding` | telling you off | red, angry brows, a hop and a shake every 0.75 s, a `!` above him | `scold` |
 | `marching` | walking over to the window | red, angry brows, fast heavy steps, leans into the walk | `march` |
 | `closing` | shutting the tab | red, angry brows, slams flat every 0.95 s, a `×` above him | `close` |
+| `strolling` | walking the floor on the desk in a calm session | amber, an easy amble, small steps | `stroll` |
+| `waiting` | arms crossed by your window after a close | orange, held still, no blinking | `wait` |
 
 In `suspicious` and the three angry states his own colour shows even in the notch, where the
 pill's colour normally covers the state's colour.
@@ -91,6 +93,8 @@ Everything the 3D character has to be able to play. Loops run for as long as the
 | `scold` | yes | `scolding` | `alert` |
 | `march` | yes | `marching` | `walk` |
 | `close` | yes | `closing` | `alert` |
+| `stroll` | yes | `strolling` | `walk` |
+| `wait` | yes | `waiting` | `suspicious` |
 | `gulp` | no | a file is dropped on him | the app squashes him |
 | `blink` | no | every few seconds, and when asked | he does not blink |
 | `greet` | no | the app starts | the app hops him |
@@ -100,6 +104,10 @@ Everything the 3D character has to be able to play. Loops run for as long as the
 | `listening` | no | he starts listening | the app leans him forward |
 | `box` | no | turning into the box that swallows a file | nothing extra plays |
 | `notice` | no | the manager catches you, just before he speaks | the app gives him a small jump |
+| `emerge` | no | dropping out of the notch onto the desk. Made in place: the app moves him. A `hit` mark on the landing, and the fall takes that long | the app stretches him as he falls and squashes him as he lands |
+| `retreat` | no | springing back up into the notch. Made in place. A `hit` mark on the take-off: he crouches that long before he goes. It can end off-screen, as the app hides him at the end | the app squashes him in the crouch and stretches him as he goes |
+| `point` | no | "I'm watching you", at the start of a session. A `hit` mark on the point | the app winks him |
+| `present` | no | holding up the report card at the end of a session. The card is a prop on his arm, scaled to 0 when not in use. A `hit` mark when it is up | the app hops him |
 
 The same list is `ClipList` in `avatar/Sources/AvatarKit/ClipList.swift`. The Avatar page in
 the hub shows, for the model in use, which of these it has and what plays for the rest.
@@ -365,7 +373,7 @@ be tuned by is on this one page, from top to bottom:
   line under the slider says the time and the frame, to carry back to Blender, and where
   anything lands in the clip. Turn him as he turns to walk, send his eyes somewhere, look
   from above or straight on as the notch shows him. Drag in the picture to walk round him.
-- **Animations.** Any of the 24 clips. A greyed one is not in the model: the line under
+- **Animations.** Any of the 30 clips. A greyed one is not in the model: the line under
   the list says what plays in its place. A clip that plays once can be shown over any
   loop. Speed of this clip is how fast that one clip plays, from a tenth to four times.
 - **What shapes this animation.** The clip's own numbers, as sliders (below).
@@ -472,7 +480,7 @@ renaming in Blender:
 
 - **Left eye, Right eye, Head.** Pick the bone from the model's own list.
 - **Faces.** Turn a model that looks the wrong way: a quarter turn either way, or half.
-- **Animations.** For each of the app's 24 clips, pick which of the model's own clips to
+- **Animations.** For each of the app's 30 clips, pick which of the model's own clips to
   play. A clip handed over this way no longer shows as a name the app does not know.
 
 These are kept in the same tuning file, under `rig`:

@@ -51,13 +51,17 @@ struct IslandContainer: View {
             && (state.view == .upload || state.view == .uploading || state.view == .choose)
 
         let greetingActive = state.mode == .expanded && state.view == .greeting
+        // His call: the notch grows into a dark call window, and he sits in its picture.
+        let callActive = state.mode == .expanded && state.view.isCall
 
         return ZStack(alignment: .topLeading) {
             // The island surface: a black notch at rest, Receipt Day's frosted panel when expanded.
             let shape = IslandShape(width: islandWidth, height: islandHeight,
                                     cornerRadius: cornerRadius, topRadius: islandTopRadius)
-            shape.fill(Color.black).opacity(state.mode == .expanded ? 0 : 1)
-            FrostedPanel(shape: shape).opacity(state.mode == .expanded ? 1 : 0)
+            shape.fill(Color.black)
+                .shadow(color: callActive ? NotchTheme.callShadow : .clear, radius: 18, y: 8)
+                .opacity(state.mode == .expanded && !callActive ? 0 : 1)
+            FrostedPanel(shape: shape).opacity(state.mode == .expanded && !callActive ? 1 : 0)
 
             // Content
             if state.mode == .expanded {
@@ -82,6 +86,13 @@ struct IslandContainer: View {
                             .offset(y: 8)
                     }
                     .transition(.opacity)
+                } else if callActive {
+                    ManagerCallView(call: ManagerCall.shared, view: state.view,
+                                    notchGap: state.hasNotch ? state.notchWidth + 16 : 24)
+                        .frame(width: islandWidth, height: islandHeight, alignment: .topLeading)
+                        .clipShape(IslandShape(width: islandWidth, height: islandHeight,
+                                              cornerRadius: cornerRadius, topRadius: islandTopRadius))
+                        .transition(.opacity)
                 } else {
                     IslandContentView(state: state)
                         .frame(width: islandWidth, height: islandHeight - earOffset)
@@ -99,11 +110,29 @@ struct IslandContainer: View {
                 // Keep idle animations inside the resting strip. Expanded views
                 // retain the panel's full height for particles and hands.
                 .mask(alignment: .topLeading) {
-                    Rectangle().frame(width: islandWidth,
-                                      height: state.mode == .expanded ? 320 : islandHeight)
+                    // In his call he is cut to his picture, as on a real call.
+                    if callActive, let cut = CallLayout.botMask(for: state.view) {
+                        RoundedRectangle(cornerRadius: cut.corner, style: .continuous)
+                            .frame(width: cut.rect.width, height: cut.rect.height)
+                            .offset(x: cut.rect.minX, y: cut.rect.minY)
+                    } else {
+                        Rectangle().frame(width: islandWidth,
+                                          height: state.mode == .expanded ? 320 : islandHeight)
+                    }
                 }
                 .opacity(uploadActive || greetingActive ? 0 : 1)
                 .animation(.easeInOut(duration: 0.25), value: uploadActive || greetingActive)
+
+            // Over him in his call: his name, your picture, the countdown, "Call ended".
+            if callActive {
+                ManagerCallFront(call: ManagerCall.shared, view: state.view)
+                    .frame(width: islandWidth, height: islandHeight, alignment: .topLeading)
+                    // Cut to the island too, or it shows past the edge while the island opens out.
+                    .clipShape(IslandShape(width: islandWidth, height: islandHeight,
+                                          cornerRadius: cornerRadius, topRadius: islandTopRadius))
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
 
             CountdownBar(state: state, islandW: islandWidth)
 
@@ -274,10 +303,13 @@ struct BotPlacement: View {
         let canvasSize = diameter / 0.6
         let overhang: CGFloat = 40
         let isUploading = state.view == .uploading
+        // Out on the desktop (Mochi, or him on the desk): not drawn here, and not drawing.
+        let away = state.mochiOnDesktop || state.outOnDesk
 
         Group {
             // No glow in uploading mode — the tiny dot doesn't need it
-            if state.mode == .expanded && !isUploading {
+            // No glow in his call either: he is in a picture there.
+            if state.mode == .expanded && !isUploading && !state.view.isCall {
                 Circle()
                     .fill(RadialGradient(
                         gradient: Gradient(stops: [
@@ -310,17 +342,17 @@ struct BotPlacement: View {
                     let t = min(1.0, max(0, elapsed / state.uploadDuration))
                     // cx = 36 + 526*t: bot center at fill right edge (bar left=36, width=526)
                     let uploadCx = 36 + CGFloat(t * (2 - t)) * 526
-                    AvatarHost(state: state, particleOverhang: 0, paused: state.mochiOnDesktop)
+                    AvatarHost(state: state, particleOverhang: 0, paused: away)
                         .frame(width: canvasSize, height: canvasSize)
-                        .opacity(state.isDraggingBot || state.mochiOnDesktop ? 0 : opacity)
+                        .opacity(state.isDraggingBot || away ? 0 : opacity)
                         .position(x: uploadCx, y: cy)
                 }
                 .transition(.scale(scale: 0.01, anchor: .center).combined(with: .opacity))
             } else {
                 // Invisible while Mochi lives on the desktop: no drawing either.
-                AvatarHost(state: state, particleOverhang: overhang, paused: state.mochiOnDesktop)
+                AvatarHost(state: state, particleOverhang: overhang, paused: away)
                     .frame(width: canvasSize, height: canvasSize + overhang)
-                    .opacity(state.isDraggingBot || state.mochiOnDesktop ? 0 : opacity)
+                    .opacity(state.isDraggingBot || away ? 0 : opacity)
                     .position(x: cx, y: cy - overhang / 2)
                     .animation(.spring(response: 0.5, dampingFraction: 0.72), value: cx)
                     .animation(.spring(response: 0.5, dampingFraction: 0.72), value: cy)
@@ -448,7 +480,8 @@ struct CountdownBar: View {
     }
 
     private func updateBar() {
-        guard state.mode == .expanded && !state.isPinned else {
+        // His call holds the island open, so there is nothing counting down to show.
+        guard state.mode == .expanded && !state.isPinned && !state.view.isCall else {
             if barWidth != 0 { barWidth = 0 }
             return
         }

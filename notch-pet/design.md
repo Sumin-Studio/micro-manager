@@ -38,6 +38,11 @@ Springs only: response 0.28–0.45s, damping 0.7–0.85. No linear or ease-in-ou
 - `ConvertCard`: list of 3–5 target formats as pills, one tap converts, result row with Reveal / Copy.
 - `TextResultCard`: original (dimmed) above, result below, Replace / Copy buttons, action name as the header.
 
+## The manager's call
+When he notices you drifting he calls you, and the notch grows into a dark video call. Black, so it reads as the notch itself. Two views, both the island's own: `incoming` (a 440 pt pill: his round picture with rings going out, his name, the meeting's title, red and green buttons) and `call` (the full width, 220 pt: a top band clear of the notch in the middle, his picture on the left at 252 by 168, the chat on the right). He is the island's one character, moved into the picture and cut to it. What sits over him (his name tag, the countdown, "Call ended") is a layer above him. There is no picture of you: he is the only one on screen. Every colour and font is a `call…` token in `NotchTheme`. A first pass for the real design to replace.
+
+When he gets cross he leaves the call and drops out of the notch onto the desk. He is never on a call and on the desk at once. On the desk his words go in his text box, with your answers as small buttons under them (`chip…` in `DeskStyle`, filled from the notch's pill colours).
+
 ## Screens
 - Compact bar / notch (existing)
 - Expanded island with drop sequence → Choose card (now: Convert · Ask Claude · Email)

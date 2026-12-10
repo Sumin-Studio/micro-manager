@@ -42,6 +42,16 @@ public enum Lines {
 
     // MARK: The ladder
 
+    /// The first thing he says when he rings: he has noticed, and he wonders.
+    public static func checkIn(_ offence: Offence, task: String, pick: Int? = nil) -> String {
+        one(of: [
+            "Hi. Just checking in. Is \(offence.name) part of “\(task)”?",
+            "Quick question. What are we doing on \(offence.name)?",
+            "Hey. Saw \(offence.name) come up. All good with “\(task)”?",
+            "Sorry, is this a bad time? You're on \(offence.name).",
+        ], pick)
+    }
+
     public static func scold(_ offence: Offence, task: String, pick: Int? = nil) -> String {
         one(of: [
             "Quick one: \(offence.name) is not “\(task)”.",
@@ -102,6 +112,22 @@ public enum Lines {
         one(of: ["Good.", "Better.", "There we go.", "Thank you."], pick)
     }
 
+    /// Out on the desk, just before he springs back up into the notch.
+    public static func backUpstairs(pick: Int? = nil) -> String {
+        one(of: ["I'll be upstairs.", "As you were.", "Back to my notch. Call me if you need me. I'll call you anyway."], pick)
+    }
+
+    /// Now and then in a calm session he comes down and walks the floor. Said one time in two.
+    public static func walkingTheFloor(task: String, pick: Int? = nil) -> String {
+        one(of: [
+            "Just walking the floor.",
+            "Don't mind me.",
+            "Carry on. I'm only looking.",
+            "How is “\(task)” coming along?",
+            "Love the energy in here.",
+        ], pick)
+    }
+
     // MARK: Outside a session
 
     public static func nag(_ offence: Offence, minutes: Int, pick: Int? = nil) -> String {
@@ -136,6 +162,54 @@ public enum Lines {
     public static let reopened = "Reopened. I am still watching."
 
     public static let cannotReachClaude = "I can't reach Claude, so I am going by the block list only."
+
+    // MARK: A call
+
+    /// The name on his side of the call.
+    public static let caller = "Manager"
+
+    /// What the call is called, as if it were in your calendar.
+    public static func callTopic(_ offence: Offence, pick: Int? = nil) -> String {
+        one(of: [
+            "Quick sync re: \(offence.name)",
+            "Touching base on \(offence.name)",
+            "Ad hoc 1:1: \(offence.name)",
+            "Alignment on \(offence.name)",
+            "Quick check-in: \(offence.name)",
+        ], pick)
+    }
+
+    /// Under his name while it rings.
+    public static let ringing = "is calling you…"
+
+    /// The call's own line once it is picked up. He always mutes you.
+    public static func pickedUp(_ how: Call.Pickup) -> String {
+        switch how {
+        case .you:      return "Manager muted you."
+        case .rangOut:  return "Manager answered for you, and muted you."
+        case .declined: return "Declining is turned off for this call. Manager muted you."
+        }
+    }
+
+    /// When you press your own microphone.
+    public static let onlyHostCanUnmute = "Only the host can unmute you."
+
+    /// He rings back after you hung up on him, and starts with this.
+    public static func cutOff(pick: Int? = nil) -> String {
+        one(of: ["We got cut off.", "I think the line dropped.", "Looks like you dropped off. Anyway."], pick)
+    }
+
+    public static let heLeft = "Manager left the call."
+    public static let youLeft = "You left the call."
+    public static let missedCall = "Missed call from Manager."
+    /// Over the picture of him once the call is over.
+    public static let callEnded = "Call ended"
+
+    /// The call you ask for from the Manager page, to see what it looks like.
+    public static let testCallTopic = "Line check"
+    public static func testCall(pick: Int? = nil) -> String {
+        one(of: ["Just checking the line works. Carry on.", "Testing, testing. You look busy. Good."], pick)
+    }
 
     // MARK: The Desktop
 

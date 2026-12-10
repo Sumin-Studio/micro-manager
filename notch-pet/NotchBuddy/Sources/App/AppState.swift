@@ -19,6 +19,9 @@ final class AppState: ObservableObject {
     @Published var stateOverride: BotState? = nil
     /// What the manager makes of what you are doing (ManagerHost sets it). nil: he is not watching.
     @Published var managerState: BotState? = nil
+    /// He is out on the desk (tidying, or the manager came down). The notch does not draw
+    /// him meanwhile: there is one of him, in one place at a time.
+    @Published var outOnDesk = false
 
     // Real notch dimensions (set by IslandWindowController on launch)
     var notchWidth:  CGFloat = IslandConst.notchWidth
