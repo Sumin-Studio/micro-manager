@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real cat in 3D</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #121314; color: #e8e6e3; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; height: 100vh; }
+  #stage { position: relative; min-height: 360px; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #badge { position: absolute; top: 14px; left: 14px; font-weight: 700; font-size: 20px; padding: 4px 12px; border-radius: 8px; opacity: 0; transition: opacity 0.12s; }
+  #badge.hit { background: #e0533d; color: #fff; opacity: 1; }
+  #badge.tap { background: #f5bd7a; color: #2a1a08; opacity: 1; }
+  #small-label { position: absolute; right: 14px; bottom: 110px; font-size: 11px; color: #8a8884; }
+  #status { position: absolute; left: 14px; bottom: 12px; font-size: 13px; color: #9a9894; }
+  aside { background: #1c1d1f; padding: 18px; overflow-y: auto; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 14px; color: #9a9894; font-size: 13px; }
+  .clips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 16px; }
+  button { font: inherit; font-size: 14px; color: inherit; background: #2a2b2e; border: 1px solid #3a3b3f; border-radius: 8px; padding: 8px 6px; cursor: pointer; text-align: left; min-height: 40px; }
+  button:hover { background: #333438; }
+  button:focus-visible { outline: 2px solid #8fb4ff; outline-offset: 1px; }
+  button.on { background: #2f4a7a; border-color: #5a7fc0; }
+  button .k { display: block; font-size: 11px; color: #9a9894; }
+  .row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .row button { flex: 1; text-align: center; }
+  label { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 8px; }
+  @media (max-width: 720px) { main { grid-template-columns: 1fr; grid-template-rows: 60vh auto; height: auto; } }
+</style>
+<!-- three.js comes from a CDN (cdn.jsdelivr.net), so this page needs the internet the first time. -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<main>
+  <div id="stage">
+    <div id="badge"></div>
+    <div id="small-label">80 px, desk size</div>
+    <div id="status">Loading cat.glb…</div>
+  </div>
+  <aside>
+    <h1>Real cat in 3D</h1>
+    <p>The exported model with every clip. Drag to turn him, scroll to zoom. The small one in the corner is the desk size.</p>
+    <div class="clips" id="clips"></div>
+    <div class="row" id="speeds"></div>
+    <label><input type="checkbox" id="repeat" checked> Repeat clips that play once</label>
+    <label><input type="checkbox" id="small" checked> Show the 80 px copy</label>
+  </aside>
+</main>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const FPS = 24;
+const ORDER = ["idle", "walk", "stroll", "carry", "wait", "watch", "suspicious", "notice", "emerge",
+               "point", "scold", "march", "close", "present", "retreat", "blink"];
+const ONCE = new Set(["notice", "emerge", "retreat", "point", "present", "blink"]);
+// Marks, by the clip's own frame (its first frame is 1), as in cat.clips.json.
+const MARKS = { scold: { tap: [13, 22] }, march: { tap: [6, 16] }, close: { hit: [13] }, notice: { hit: [5] },
+                emerge: { hit: [5] }, retreat: { hit: [8] }, wait: { tap: [8, 20] }, point: { hit: [14] }, present: { hit: [10] } };
+
+const stage = document.getElementById("stage");
+const status = document.getElementById("status");
+const badge = document.getElementById("badge");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setClearColor(0x2a2c30);
+renderer.setScissorTest(true);
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xfff4e6, 0x404650, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.position.set(-2, 3, 4);
+scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 48), new THREE.MeshStandardMaterial({ color: 0x3a3d42 }));
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+camera.position.set(0.9, 0.85, 2.6);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.48, 0);
+controls.update();
+const small = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+small.position.set(0.15, 0.55, 2.15);
+small.lookAt(0, 0.49, 0);
+
+let mixer = null, actions = {}, current = null, currentName = "", speed = 1, lastFrame = -1;
+const repeat = document.getElementById("repeat");
+const showSmall = document.getElementById("small");
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+
+function play(name) {
+  const next = actions[name];
+  if (!next) return;
+  if (current) current.stop();
+  next.reset();
+  next.setLoop(ONCE.has(name) && !repeat.checked ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+  next.clampWhenFinished = true;
+  next.play();
+  current = next;
+  currentName = name;
+  lastFrame = -1;
+  for (const b of document.querySelectorAll("#clips button")) b.classList.toggle("on", b.dataset.name === name);
+}
+
+function showMarks() {
+  if (!current) return;
+  const frame = Math.floor(current.time * FPS + 1e-4) + 1;
+  if (frame === lastFrame) return;
+  lastFrame = frame;
+  const marks = MARKS[currentName] || {};
+  const kind = Object.keys(marks).find(k => marks[k].includes(frame));
+  if (kind) {
+    badge.textContent = kind.toUpperCase();
+    badge.className = kind;
+    clearTimeout(showMarks.timer);
+    showMarks.timer = setTimeout(() => { badge.className = ""; }, 220);
+  }
+}
+
+const speeds = document.getElementById("speeds");
+for (const s of [0.25, 0.5, 1]) {
+  const b = document.createElement("button");
+  b.textContent = s + "×";
+  b.classList.toggle("on", s === 1);
+  b.addEventListener("click", () => {
+    speed = s;
+    for (const o of speeds.children) o.classList.toggle("on", o === b);
+  });
+  speeds.append(b);
+}
+repeat.addEventListener("change", () => { if (currentName) play(currentName); });
+
+new GLTFLoader().load("cat.glb", gltf => {
+  const model = gltf.scene;
+  scene.add(model);
+  mixer = new THREE.AnimationMixer(model);
+  const names = gltf.animations.map(a => a.name);
+  for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
+  const list = ORDER.filter(n => names.includes(n)).concat(names.filter(n => !ORDER.includes(n)));
+  const box = document.getElementById("clips");
+  box.innerHTML = list.map(n => `<button data-name="${n}">${n}<span class="k">${ONCE.has(n) ? "once" : "loop"} · ${actions[n].getClip().duration.toFixed(2)} s</span></button>`).join("");
+  for (const b of box.querySelectorAll("button")) b.addEventListener("click", () => play(b.dataset.name));
+  status.textContent = gltf.animations.length + " clips";
+  play(list[0]);
+}, undefined, err => { status.textContent = "Could not load cat.glb: " + err.message; });
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (mixer) { mixer.update(dt * speed); showMarks(); }
+  controls.update();
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setViewport(0, 0, w, h);
+  renderer.setScissor(0, 0, w, h);
+  renderer.render(scene, camera);
+  if (showSmall.checked) {
+    // 80 px tall for the cat: the camera frames about 1.15 units, so the box is a little taller.
+    const sh = 92, sw = 92;
+    renderer.setViewport(w - sw - 14, 14, sw, sh);
+    renderer.setScissor(w - sw - 14, 14, sw, sh);
+    small.aspect = 1;
+    small.updateProjectionMatrix();
+    renderer.render(scene, small);
+  }
+});
+</script>
+</body>
+</html>

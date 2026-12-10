@@ -46,7 +46,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Euler, Matrix, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 FPS = 24
 
@@ -706,6 +706,7 @@ def rest(rig):
     for bone in rig.pose.bones:
         bone.location = (0, 0, 0)
         bone.rotation_euler = (0, 0, 0)
+        bone.rotation_quaternion = (1, 0, 0, 0)
         bone.scale = (1, 1, 1)
 
 
@@ -719,7 +720,17 @@ def local_axes(pose_bone):
     return m, along
 
 
-def make_action(rig, clip):
+def make_action(rig, clip, bone_map=None):
+    """Keys one clip on `rig`.
+
+    The clip is written for the bones above. For a rig with other bones, `bone_map` says
+    where each of them goes: {bone above: [(bone on that rig, share), ...]}. A share is how
+    much of the turn that bone takes, so a chest turn can be spread over two spine bones.
+    A bone above that is not in the map, or maps to [], is left out of the clip. The turns
+    are in the armature's axes, so they come out the same whatever way the bones there
+    point. Such a rig is keyed in quaternions (a bone that does not lie along an axis turns
+    the short way between keys); the blockout's own rig keeps its Euler keys.
+    """
     clip.finished()
     rest(rig)
     made = bpy.data.actions.new(clip.name)
@@ -727,15 +738,28 @@ def make_action(rig, clip):
     rig.animation_data_create()
     rig.animation_data.action = made
     last_euler = {}
+    last_quat = {}
     by_frame = {}
     for (bone, channel), frames in clip.keys.items():
-        for frame, value in frames.items():
-            by_frame.setdefault(frame, []).append((bone, channel, value))
+        goes_to = bone_map.get(bone, []) if bone_map is not None else [(bone, 1.0)]
+        for target, share in goes_to:
+            if target not in rig.pose.bones:
+                continue
+            for frame, value in frames.items():
+                by_frame.setdefault(frame, []).append((target, channel, value, share))
     for frame in sorted(by_frame):
-        for bone_name, channel, value in by_frame[frame]:
+        for bone_name, channel, value, share in by_frame[frame]:
             bone = rig.pose.bones[bone_name]
             m, along = local_axes(bone)
-            if channel == "rot":
+            if channel == "rot" and bone.rotation_mode == "QUATERNION":
+                turn = Quaternion().slerp(Euler(value, "XYZ").to_quaternion(), share)
+                local = (m.inverted() @ turn.to_matrix() @ m).to_quaternion()
+                if bone_name in last_quat and local.dot(last_quat[bone_name]) < 0:
+                    local.negate()
+                last_quat[bone_name] = local
+                bone.rotation_quaternion = local
+                bone.keyframe_insert("rotation_quaternion", frame=frame, group=bone_name)
+            elif channel == "rot":
                 turn = Euler(value, "XYZ").to_matrix()
                 local = (m.inverted() @ turn @ m).to_euler("XYZ", last_euler.get(bone_name, Euler()))
                 last_euler[bone_name] = local
@@ -788,7 +812,7 @@ def build(out_path, force=False):
 # The order the manager uses them: on duty in the notch, he catches you, pops out onto
 # the desk, tells you off, marches over, shuts the tab and goes back up.
 CLIP_ORDER = ["idle", "walk", "stroll", "carry", "wait", "watch", "suspicious", "notice",
-              "emerge", "point", "scold", "march", "close", "present", "retreat"]
+              "emerge", "point", "scold", "march", "close", "present", "retreat", "blink"]
 
 
 def add_label(camera, size=0.09, at=(-0.68, 0.6, -1.0), colour=(0.1, 0.1, 0.12, 1.0)):

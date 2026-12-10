@@ -1,119 +1,123 @@
 {
   "blender": "5.2.3 LTS",
   "clips": {
-    "carry": {
-      "end": 29,
+    "blink": {
+      "end": 7,
       "start": 1
     },
+    "carry": {
+      "end": 38,
+      "start": 10
+    },
     "close": {
-      "end": 56,
+      "end": 65,
       "marks": {
         "hit": [
-          44
+          53
         ]
       },
-      "start": 32
+      "start": 41
     },
     "emerge": {
-      "end": 79,
+      "end": 88,
       "marks": {
         "hit": [
-          63
+          72
         ]
       },
-      "start": 59
+      "start": 68
     },
     "idle": {
-      "end": 130,
-      "start": 82
+      "end": 139,
+      "start": 91
     },
     "march": {
-      "end": 153,
+      "end": 162,
       "marks": {
         "tap": [
-          138,
-          148
+          147,
+          157
         ]
       },
-      "start": 133
+      "start": 142
     },
     "notice": {
-      "end": 176,
+      "end": 185,
       "marks": {
         "hit": [
-          160
+          169
         ]
       },
-      "start": 156
+      "start": 165
     },
     "point": {
-      "end": 211,
+      "end": 220,
       "marks": {
         "hit": [
-          192
+          201
         ]
       },
-      "start": 179
+      "start": 188
     },
     "present": {
-      "end": 254,
+      "end": 263,
       "marks": {
         "hit": [
-          223
+          232
         ]
       },
-      "start": 214
+      "start": 223
     },
     "retreat": {
-      "end": 272,
+      "end": 281,
       "marks": {
         "hit": [
-          264
+          273
         ]
       },
-      "start": 257
+      "start": 266
     },
     "scold": {
-      "end": 305,
+      "end": 314,
       "marks": {
         "tap": [
-          287,
-          296
+          296,
+          305
         ]
       },
-      "start": 275
+      "start": 284
     },
     "stroll": {
-      "end": 348,
-      "start": 308
+      "end": 357,
+      "start": 317
     },
     "suspicious": {
-      "end": 399,
-      "start": 351
+      "end": 408,
+      "start": 360
     },
     "wait": {
-      "end": 426,
+      "end": 435,
       "marks": {
         "tap": [
-          409,
-          421
+          418,
+          430
         ]
       },
-      "start": 402
+      "start": 411
     },
     "walk": {
-      "end": 453,
-      "start": 429
+      "end": 462,
+      "start": 438
     },
     "watch": {
-      "end": 504,
-      "start": 456
+      "end": 513,
+      "start": 465
     }
   },
-  "exported": "2026-12-10T20:44:27+13:00",
+  "exported": "2026-12-11T12:10:46+13:00",
   "first": 0,
   "fps": 24.0,
-  "last": 504,
-  "source": "cat_blockout.blend",
+  "last": 513,
+  "source": "cat_real.blend",
   "version": 1
 }

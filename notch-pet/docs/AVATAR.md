@@ -581,7 +581,8 @@ each bone at a different moment).
 `avatar/blender/make_cat_blockout.py` builds `cat_blockout.blend`: a predicted rig for the
 humanoid cat manager, a generic blob body after the reference picture (round head, suit,
 tie, square glasses, no detail), and fifteen clips (nine the app uses now, six proposed), keyed pose to pose in an Animal Crossing
-style. Exported, it is `export/cat.usdz` and `cat.clips.json`, and `export/preview/` has an
+style. Exported, it was `export/cat.usdz`; that name now holds the real cat (below), and the
+blockout's export is kept as `export/cat_blob.usdz` and `cat_blob.clips.json`. `export/preview/` has an
 MP4 of each clip, a reel of them all and a contact sheet. Run on Blender 5.2.3, exported,
 and read by `avatar-check` (9 of 24 clips, eyes found).
 
@@ -639,7 +640,85 @@ Blender. Making the file again writes over hand changes, so pick one way per cli
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_cat_blockout.py -- avatar/blender/cat_blockout.blend --force
-/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/export_avatar.py -- avatar/blender/export cat
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/export_avatar.py -- avatar/blender/export cat_blob
 /Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/make_cat_blockout.py -- --preview avatar/blender/export/preview
 /Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/make_office_scene.py -- avatar/blender/office_test.blend --preview avatar/blender/export/preview/office
+```
+
+## The real cat (Mixamo rig)
+
+`avatar/blender/make_cat_real.py` builds `cat_real.blend` from Simon's model,
+`avatar/blender/source/cat_businessman.glb` (made in Tripo, auto-rigged with a 65-bone
+Mixamo skeleton, one skinned mesh of 5,670 points, one material with base colour,
+roughness-metal and normal textures). Exported, it is `export/cat.usdz` and
+`cat.clips.json`, and `export/preview/real/` has every clip drawn in the office, the reel,
+a contact sheet, an `index.html` with 80 px copies, and `viewer.html`, a 3D viewer of
+`cat.glb` with every clip (three.js from a CDN, so it needs the internet).
+
+What the script does to the model, every time it runs:
+
+- **Facing and size.** It came in already facing the front view, Z up, feet on the floor,
+  0.98 tall, transforms clear. The script checks (toes point -Y, head above hips) and would
+  turn or scale it if not.
+- **Bone names.** The `mixamorig:` prefix is taken off: `Hips`, `Head`, `LeftArm`. The app
+  finds his head by the name `Head`, and USD has no `:` in names.
+- **Rest pose.** The model came in a T-pose. The arms are brought 58° down to his sides and
+  that is made the rest pose (the mesh is set in the pose, then the skeleton's rest moved to
+  it), so a bone a clip does not key hangs naturally and the app sizes him by his body.
+- **Skin weights.** Tripo gave every head point about 5% on each shoulder (lifting an arm
+  pulled his face), the arms about 9% on `Head`, and the paws to finger bones the paws do not
+  have. The head now keeps only `Head` and `Neck`, the arms lose `Head`, `Neck` and the spine,
+  the jacket loses `Head`, the fingers go to the hand, at most four bones a point.
+- **Added bones.** `root` on the floor over `Hips` (no deform; hops and the squash are on it).
+  `card` under `Spine2` with the report card built small in his chest, as on the blockout.
+  `ear.L` and `ear.R`, weighted by distance up each ear. `eyeL` and `eyeR`: his eyes are round
+  bumps in the face surface, not separate pieces, so each bone pivots 5 hundredths behind its
+  bump and owns the bump with a soft edge. A turn slides the bump across the face like a
+  pupil, and a squash flattens it to a line. No tail: the model has none.
+
+The bones, blockout to this rig (each turn is in the armature's axes and converted to the
+bone's own, so the clips are the same pose descriptions as the blockout's):
+
+| Blockout | Real cat |
+|---|---|
+| `root`, `hips`, `spine`, `neck`, `head` | `root`, `Hips`, `Spine`, `Neck`, `Head` |
+| `chest` | `Spine1` 40%, `Spine2` 60% |
+| `upper_arm.L` | `LeftShoulder` 20%, `LeftArm` 80% (and `.R` to `Right…`) |
+| `paw.L` | `LeftForeArm` |
+| `thigh.L`, `foot.L` | `LeftUpLeg`, `LeftFoot` |
+| `shin.L` | left out: his leg is one bone from hip to ankle, `LeftLeg` is a stub at the ankle |
+| `ear.L`, `eyeL`, `card` | the same names, added. Ears take 70% of each turn |
+| `tail_1` … `tail_3` | left out |
+
+The clips are the blockout's, same names, frames, loops and marks, plus `blink` (once, 6
+frames), which the app plays by itself now and then. Seven clips have new arm numbers,
+because his head is twice as wide as the blockout's and his arms are short for it: the paw
+cannot reach his chin or glasses, and arms straight up go into his head. `suspicious` (paw
+under his chin), `point` (paw beside his glasses, then thrust at you), `close` (wind-up beside
+his head, bonk in front), `carry` and `present` (paws together in front), `emerge` and
+`retreat` (arms up in a V). Those are in `FIXES` in the script.
+
+`avatar-check` on the export: 10 of 24 clips (and the six proposed ones), eyes found,
+textures in the USDZ, root, eye and card scale kept.
+
+**Still rough, and needs the model itself changed:**
+
+- **The eyes are bumps in the face.** Following and blinking work, but the bump only slides a
+  little. Separate eyeballs (or at least a ring of edges round each bump) would look better.
+- **The ears are low cones in the head surface.** Tipping them far creases the top of the
+  head. Edge loops at their base, or separate ears, would let them flop.
+- **No knees.** The leg bends only at the hip. Fine for this style; a knee needs the leg cut
+  into two bones and edges at the knee.
+- **Arms short for the head.** Paw-to-face gestures stop short of the face.
+- **A thin dark sliver hangs at the front of the jacket hem**, seen from the side. It is in the
+  model.
+- **The right hand's finger bones all sit at the wrist** (the auto-rig's fault). Harmless: the
+  fingers are weighted to the hand.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_cat_real.py -- avatar/blender/cat_real.blend --force
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/export_avatar.py -- avatar/blender/export cat
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/export_glb.py -- avatar/blender/export/preview/real/cat.glb
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/make_office_scene.py -- /tmp/office_real.blend --preview avatar/blender/export/preview/real
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_preview_gifs.py -- avatar/blender/export/preview/real 480 12
 ```
