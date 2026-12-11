@@ -90,12 +90,13 @@ final class DeskAvatarCharacter: CharacterView {
     /// How fast he walks and marches, in points a second at 160 points, and how high the
     /// app hops him on top of the clip's own bounce (it grows and shrinks with him). Simon
     /// found the first pace (520 and 760 with a 7-point hop, about 11 hops a second) too
-    /// fast and bouncy, then 160 and 288 with no hop too slow, so this is between: about 60%
-    /// of the first, and the bounce is in the walk clip, one per step. Try another with
-    /// launch arguments, which are not saved: `-deskWalkSpeed 520 -deskMarchSpeed 760
-    /// -deskHop 7` is the first, `-deskWalkSpeed 160 -deskMarchSpeed 288 -deskHop 0` the calm.
-    override var walkSpeed: CGFloat { Self.tuned("deskWalkSpeed", 320) * Self.side / 160 }
-    override var marchSpeed: CGFloat { Self.tuned("deskMarchSpeed", 460) * Self.side / 160 }
+    /// fast and bouncy, then 160 and 288 with no hop too slow, then picked between the first
+    /// and 320 and 460: about 80% of the first, and the bounce is in the walk clip, one per
+    /// step. Try another with launch arguments, which are not saved: `-deskWalkSpeed 520
+    /// -deskMarchSpeed 760 -deskHop 7` is the first, `-deskWalkSpeed 160 -deskMarchSpeed 288`
+    /// the calm one.
+    override var walkSpeed: CGFloat { Self.tuned("deskWalkSpeed", 420) * Self.side / 160 }
+    override var marchSpeed: CGFloat { Self.tuned("deskMarchSpeed", 610) * Self.side / 160 }
     override var hopHeight: CGFloat { Self.tuned("deskHop", 0) * Self.side / 160 }
 
     private static func tuned(_ key: String, _ otherwise: CGFloat) -> CGFloat {

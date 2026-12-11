@@ -1542,12 +1542,22 @@ def hang_arms(c):
 # Simon found the first walk too fast and far too bouncy (most of it was the app's own hop,
 # about 11 a second, on top of the clip's bob), then the calm one too slow with no bounce.
 #   original  the blockout's clips as first made
+#   between   Simon's pick, "somewhere between 1 and 2": halfway between the original and
+#             middle, about 80% of the first bob and squash, the first's step rhythm, and
+#             middle's sharp landing
 #   middle    brisk little steps, each with one clear bounce: about 60% of the first bob
 #             and squash, sharp where the foot lands (a hop per step, in time with his feet)
 #   calm      the slow, soft waddle
 # WALK is the one built; try another with `-- cat_real.blend --force --walk calm`. The app's
 # speeds go with it (DeskAvatarCharacter: -deskWalkSpeed, -deskMarchSpeed, -deskHop).
 WALKS = {
+    "between": {
+        "walk": dict(length=24, stride=0.41, bob=0.028, squash=0.04, swing=0.43, roll=0.078),
+        "carry": dict(length=28, stride=0.3, bob=0.024, squash=0.056, swing=0, roll=0.068, arms=False),
+        "march": dict(length=20, stride=0.5, bob=0.036, squash=0.088, swing=0.68, roll=0.095, shin=0.29,
+                      head_level=0.038),
+        "sharp": True,
+    },
     "middle": {
         "walk": dict(length=28, stride=0.42, bob=0.021, squash=0.03, swing=0.4, roll=0.075),
         "carry": dict(length=32, stride=0.3, bob=0.018, squash=0.042, swing=0, roll=0.065, arms=False),
@@ -1563,7 +1573,7 @@ WALKS = {
         "sharp": False,
     },
 }
-WALK = "middle"
+WALK = "between"
 
 
 def walking(name, numbers):

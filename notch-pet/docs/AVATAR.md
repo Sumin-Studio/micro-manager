@@ -115,16 +115,18 @@ he holds while he is the box (the `box` clip plays once on top of that, as he tu
 120). Try another without saving it with a launch argument, `-deskSize 120`. The gap he
 leaves under a file and beside a folder grows with him, and so do his speeds.
 
-**How fast he walks, and the bounce.** 320 points a second walking and 460 marching at 160
+**How fast he walks, and the bounce.** 420 points a second walking and 610 marching at 160
 points, with no hop from the app: the bounce is in the walk clips, one per step, landing
 with each foot. Simon found the first pace (520 and 760, and the app hopping him 7 points
 about 11 times a second on top of the clip's own bob) too fast and bouncy, then 160 and 288
-with no hop and a soft bob too slow and flat; this is about 60% of the first. Try others
+with no hop and a soft bob too slow and flat. Of three side by side (the first, 320 and 460
+with 60% of the bounce, and the calm one) he picked between the first two: about 80% of
+the first speed and bounce. Try others
 with launch arguments, which are not saved: `-deskWalkSpeed`, `-deskMarchSpeed` (points a
 second at 160) and `-deskHop` (points; the app's hop every 48 points). The clips' bounce
 is `WALKS` in `make_cat_real.py` (build another with `--walk original` or `--walk calm`). He
 goes at one steady pace with 0.2 s to speed up and slow down (`Show.along`). His legs are
-short: for his feet not to glide at all he would go about 11 points a second, too slow to
+short: for his feet not to glide at all he would go about 12 points a second, too slow to
 cross a screen.
 
 **Going to the close button.** When he marches to a window he is cross about, he goes to
@@ -859,10 +861,10 @@ as a whole, Animal Crossing style.
   him and shows from the front. The bigger bonk is kept in the file as `_close_b`, not
   exported: a deep crouch, a hop up (0.13 of his height) with both arms raised, then both
   paws slammed down in front with a big squash. 30 frames, `hit` on 16.
-- **`walk`, `carry`, `march`** (`WALKS` in the script, three to choose from): Simon found
-  the first walk too fast and bouncy, then a calm one too slow and flat. Built now is the
-  middle: about 60% of the first bob and squash, `walk` 28 frames (first 24, calm 32),
-  `carry` 32 (28, 36), `march` 20, and the bounce sharp where each foot lands
+- **`walk`, `carry`, `march`** (`WALKS` in the script, to choose from): Simon found the
+  first walk too fast and bouncy, then a calm one too slow and flat, and picked between the
+  first and the middle. Built now is `between`: about 80% of the first bob and squash, the
+  first's frames (`walk` 24, `carry` 28, `march` 20), and the bounce sharp where each foot lands
   (`sharpen_landings`: the landing key's handles twice as steep as a straight line, so he
   drops into the step and springs out, like a ball). `stroll` he had OK'd, so it is as it was.
 - **`suspicious`**: `watch`'s body (standing straight, paws behind his back) with
