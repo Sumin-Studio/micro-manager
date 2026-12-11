@@ -77,6 +77,19 @@ final class EffectOverlay {
     }
 
     /// Puts the panel over the screen he is on and says where he is in it. Nil with no screen.
+    /// Where he is drawn while the island shows his call, in screen points: the island hangs
+    /// from the top of the screen, centred. nil when there is no call on screen.
+    private static func inHisCall(on screen: NSScreen) -> NSRect? {
+        let state = AppState.shared
+        guard state.mode == .expanded, state.view.isCall, let layout = IslandConst.viewLayouts[state.view],
+              let botY = layout.botY else { return nil }
+        let (width, _) = islandSize(mode: .expanded, view: state.view, nw: state.notchWidth, nh: state.notchHeight)
+        let x = screen.frame.midX - width / 2 + layout.botX
+        let y = screen.frame.maxY - botY
+        let size = layout.botDiameter
+        return NSRect(x: x - size / 2, y: y - size / 2, width: size, height: size)
+    }
+
     private func placed() -> NSPanel? {
         guard let main = NSScreen.screens.first else { return nil }
         // Out on the desk, it comes from where he stands. Otherwise from the notch.
@@ -88,6 +101,10 @@ final class EffectOverlay {
             middle = NSPoint(x: desk.midX, y: desk.midY)
             body = max(desk.width, desk.height) * 0.45
             screen = NSScreen.screens.first { $0.frame.contains(middle) } ?? main
+        } else if let picture = Self.inHisCall(on: main) {
+            // In his call he sits in his picture, a little way under the notch, and bigger.
+            middle = NSPoint(x: picture.midX, y: picture.midY)
+            body = picture.height * 0.9
         }
         let panel = self.panel ?? make()
         panel.setFrame(screen.frame, display: false)

@@ -69,7 +69,10 @@ final class DeskPetHost: ObservableObject {
         summon.onStateChange = { [weak self, weak summon] new in
             self?.state = new
             self?.lastTidyCount = summon?.lastTidyCount ?? 0
+            // One of him at a time: while he is out on the desk the notch does not draw him.
+            AppState.shared.outOnDesk = new != .hidden
         }
+        summon.onChoice = { [weak self] place in self?.onChoice(place) }
         summon.start()
         self.summon = summon
         lastTidyCount = summon.lastTidyCount
@@ -101,18 +104,55 @@ final class DeskPetHost: ObservableObject {
 
     // MARK: The manager's visit
 
-    /// He marches to a point on the screen and stands there. False if he is in the
-    /// middle of a tidy or listening to you: the tidy comes first.
-    func visit(at screenPoint: NSPoint, saying line: String?) async -> Bool {
-        await summon?.visit(at: screenPoint, saying: line) ?? false
+    /// One of the answers under his words on the desk was pressed: its place in the list.
+    var onChoice: (Int) -> Void = { _ in }
+
+    /// Where he drops out of and springs back into: just under the middle of the notch, in
+    /// screen points. The menu bar is drawn over the stage, so he comes out from behind it.
+    var notchPoint: NSPoint {
+        let screen = NSScreen.screens.first?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let notch = AppState.shared.hasNotch ? AppState.shared.notchHeight : NSStatusBar.system.thickness
+        return NSPoint(x: screen.midX, y: screen.maxY - notch * 0.6)
+    }
+
+    /// The height of his middle when he stands on the Dock line, in screen points.
+    var floorHeight: CGFloat { summon?.floorHeight ?? 60 }
+
+    /// Where he lands when he drops straight out of the notch with nowhere to go: as far
+    /// down as his fall takes him, and no lower than the Dock line.
+    var landingSpot: NSPoint {
+        let top = notchPoint
+        return NSPoint(x: top.x, y: max(floorHeight, top.y - max(60, Summon.reach(falling: SceneAvatar.fall))))
+    }
+
+    /// He drops out of the notch, lands below it and goes to a point on the screen, then
+    /// stands there as `stand`. `walking` is how he goes over (cross: `.march`; calm: `.stroll`).
+    /// `landed` is called as he touches down. False if he is in the middle of a tidy or
+    /// listening to you: the tidy comes first.
+    func comeDown(to screenPoint: NSPoint, saying line: String?, choices: [String] = [],
+                  walking: CharacterView.Pose = .march, stand: CharacterView.Pose = .scold,
+                  landed: (() -> Void)? = nil) async -> Bool {
+        await summon?.visit(at: screenPoint, from: notchPoint, fall: SceneAvatar.fall, settle: SceneAvatar.settle,
+                            saying: line, choices: choices, landed: landed, walking: walking, stand: stand) ?? false
+    }
+
+    /// He is already out: he goes over to another point (a march to a new window, a stroll).
+    func move(to screenPoint: NSPoint, as walking: CharacterView.Pose, then stand: CharacterView.Pose,
+              saying line: String? = nil, choices: [String] = []) async -> Bool {
+        await summon?.move(to: screenPoint, as: walking, then: stand, saying: line, choices: choices) ?? false
+    }
+
+    /// He walks under the notch and springs back up into it.
+    func goUp() async {
+        await summon?.goUp(into: notchPoint, crouch: SceneAvatar.crouch, rise: SceneAvatar.rise)
     }
 
     /// Where he is on the screen while he is out on the desk. Nil while he is away.
     var whereHeIs: NSRect? { summon?.whereHeIs }
 
-    /// Change his pose and his words while he stands at the window.
-    func strike(_ pose: CharacterView.Pose, saying line: String?) {
-        summon?.strike(pose, saying: line)
+    /// Change his pose and his words while he is out. `choices` go under the words.
+    func strike(_ pose: CharacterView.Pose, saying line: String?, choices: [String] = []) {
+        summon?.strike(pose, saying: line, choices: choices)
     }
 
     /// He walks back to the Dock and goes away.
@@ -129,19 +169,46 @@ final class DeskPetHost: ObservableObject {
             NSFont(name: name, size: size) ?? .monospacedSystemFont(ofSize: size, weight: weight)
         }
         var style = DeskStyle()
-        style.boxFill = NSColor(NotchTheme.paper).withAlphaComponent(0.97)
-        style.boxBorder = NSColor(NotchTheme.rule)
-        style.boxCorner = NotchTheme.cornerCard
-        style.boxIsDark = false
-        style.text = NSColor(NotchTheme.ink)
-        style.textHint = NSColor(NotchTheme.muted)
-        style.textQuestion = NSColor(NotchTheme.muted)
-        style.font = plex("IBMPlexMono-Regular", 12.5, .regular)
-        style.questionFont = plex("IBMPlexMono-Regular", 11, .regular)
+        // His words on the desk match his words under the notch: on their own with no box
+        // behind them while he speaks, white with a soft dark shadow, and your answers as a video
+        // call's round-ended buttons, the first in blue (Simon: "replicate google meets calling
+        // UI for now and when it's speaking no BG u just text on bg"). The dark box comes back
+        // only for you to type in.
+        style.speechBare = true
+        style.textShadow = NSColor(NotchTheme.meetShade)
+        style.textShadowRadius = 2.5
+        style.boxFill = NSColor(NotchTheme.meetSurface).withAlphaComponent(0.94)
+        style.boxGradient = []
+        style.boxBorder = NSColor(NotchTheme.meetTile)
+        style.boxBorderWidth = 1
+        style.boxRim = nil
+        style.boxShadow = .clear
+        style.boxCorner = NotchTheme.cornerBubble
+        style.boxPadX = 14
+        style.boxPadY = 10
+        style.boxIsDark = true
+        style.text = NSColor(NotchTheme.meetInk)
+        style.textHint = NSColor(NotchTheme.meetMuted)
+        style.textQuestion = NSColor(NotchTheme.meetMuted)
+        style.font = NotchTheme.meetSayNS
+        style.questionFont = NotchTheme.meetSmallNS
         style.tagFont = plex("IBMPlexMono-Medium", 10, .medium)
         style.tagText = NSColor(NotchTheme.ink)
         style.tagFill = NSColor(NotchTheme.paper).withAlphaComponent(0.97)
         style.tagCorner = NotchTheme.cornerPill
+        style.chipFont = NotchTheme.meetButtonNS
+        style.chipText = NSColor(NotchTheme.meetInk)
+        style.chipFill = NSColor(NotchTheme.meetTile)
+        style.chipFirstFill = NSColor(NotchTheme.meetBlue)
+        style.chipFirstText = NSColor(NotchTheme.meetBlueInk)
+        style.chipBorder = .clear
+        style.chipHeight = NotchTheme.meetAnswerHeight
+        style.chipCorner = NotchTheme.meetAnswerHeight / 2
+        style.chipPadX = 13
+        style.chipShadow = NSColor(NotchTheme.meetShadeSoft)
+        // nil: the answers are buttons, not the chrome look's tab bar.
+        style.trayFill = nil
+        style.chipSymbol = { ManagerHost.shared.deskSymbol(for: $0) }
         DeskStyle.current = style
     }
 }

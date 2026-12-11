@@ -322,6 +322,100 @@ Open, and the user's to do or decide:
 - **The sounds themselves**, and whether he speaks out loud. See `notch-pet/docs/SOUNDS.md`.
 - **Signing.** There is no signing identity on this Mac (`security find-identity` finds none). A release build needs a Developer ID Application certificate from an Apple Developer account. `project.yml` still names the fork's team (`DEVELOPMENT_TEAM`) and the fork's entitlements file: both have to become the user's. Until then macOS forgets permissions on every rebuild.
 
+## The call in the notch: the foundations (10 Dec 2026)
+
+The user's idea: the notch pet should feel like a fake video call. He calls you to check how you are doing, and the notch reads like a Google Meet window. It should be funny. This is the first pass: behaviour and a first look, all from `NotchTheme`, for the user to design over.
+
+- **A telling-off is a call.** At the scold the island opens into a pill under the notch: "Incoming call", "Auto-answer on", his round picture with rings going out, the meeting's title ("Quick sync re: reddit.com") and a red and a green button. It rings for 2.5 seconds and then he answers for you. Decline and he answers anyway ("Declining is turned off for this call").
+- **The call.** The pill opens out into a dark call window the width of the island. On top: a red "Taking notes" dot, the title, a clock, your microphone (muted by him: press it and the chat says "Only the host can unmute you"), your camera (off) and Leave. On the left his video: him, cut to the picture, with his name and talking bars. (A picture of you in the corner was here at first. The user had it taken out: he is the only one on screen.) On the right the chat: his lines as bubbles, after a moment of typing, the call's own lines in grey, and your answers as chips. Press one and your words go in the chat on the right before he answers.
+- **Up the ladder.** His walk over is said in the same call. The countdown goes over his picture as a red pill, and is said in the chat once. The close is said there with a "Reopen" chip.
+- **Hanging up.** He hangs up after "Good." when you are back on task, after "5 more minutes" or "This is work", after a close or a reopen, at the end of a session, and after 45 quiet seconds, longer than any wait on the ladder (a guess stops at a telling-off, so a call about one would never end). His picture goes and "Call ended" shows with the call's length, then the island folds. A call nobody picked up before you went back to work is a missed call. If you hang up he takes it personally: at the next step he rings back and starts with "We got cut off."
+- **The effects come out of his picture** while the call is on screen, sized to him there.
+- **Try it.** The Manager page has "He calls you" with a "Try it" button: he rings once, says a line and hangs up. Nothing is watched or closed.
+- **The rules are in ManagerKit**: `Call` (ringing, picked up, the chat, hung up), with 12 tests, and every word in `Lines` under "A call". The app's `ManagerCall` times it and opens and folds the island. `ManagerCallView` draws it.
+- **Sounds:** `ring`, `pickup` and `hangup` are asked for. There are no files yet.
+
+Checked on 10 Dec 2026 in practice runs at real and double speed, on this Mac's screen (no notch), by window captures: the ring and the auto-answer, picking up by link, the microphone note, "5 more minutes" with your words in the chat and the hang-up, hanging up on him and his ring back with "We got cut off", the countdown pill, back to work with "Good." and the hang-up, and "Try it". Pictures of the ring, the call and "Call ended" from `micromanager://render`.
+
+**Not checked:** the buttons clicked with a mouse (they were pressed by link, which runs the same code). A Mac with a notch: the top band keeps the notch's width clear in the middle, but it has not been seen on one. The 3D model in the picture (the placeholder was used). Hearing anything.
+
+## A call or the desk, never both (10 Dec 2026)
+
+The user's words: "if they're calling me, I shouldn't see them on the screen walking around ... If they get mad, they kind of pop out of the notch and then come down. That's kind of where they spawn from, but they shouldn't be calling and existing on the screen at the same time." And: "I actually wanted him to be on the desktop more often."
+
+- **Where he is** is `Whereabouts` in ManagerKit: in the notch, on a call, on his way down, on the desk, on his way up. It says where his words go: the bubble, the call, his desk box, or held until he gets there. Anything said while he falls or rises waits and is said as he lands or as he is home. 13 tests.
+- **The ladder.** He rings when he notices you (the side-eye) and checks in on the call: "Is reddit.com part of “Write the report”?". The telling-off is on the same call. At the walk over he says his line, leaves the call ("Manager left the call", and the island folds), drops out of the notch and marches to your window. The countdown, "5 more minutes", "This is work" and the close are all said out there, with your answers as buttons under his words. After a close he stands by your window with his arms crossed (`wait`), and if all is still well a few seconds later he says "I'll be upstairs." and goes back up. Back on task: "Thank you." and up he goes.
+- **Coming down and going up.** The desk stage sits under the menu bar, so he seems to come out from behind the notch. He drops straight down from under the notch, falling faster as he goes, in the time to the landing mark of his `emerge` clip, and in the mood of the visit (cross for a march). He falls only as far as that time takes him (`Summon.reach`, one gravity for every model): the cat lands 4 frames in, so he pops out about 125 points, gets his balance back for the rest of the clip and then walks. The stand-in falls 0.45 s, all the way down. A calm visit (the kickoff, the review) stands where he lands, and the kickoff's and the review's bursts wait for the hit in `point` and `present`. Going up, he walks to under the notch, crouches for the time to the take-off mark of `retreat` and springs up. While he is out the notch copy of him is not drawn (`AppState.outOnDesk`). With no mark (or no clip) the waits are 0.45 s and 0.3 s, and the app squashes and stretches him in their place.
+- **More time on the desk.** He comes down to start a session (`point`, "I'm watching you") and to give the result (`present`, the report card), then goes back up. In a calm session he walks the floor every 8 to 14 minutes (`Rounds` in ManagerKit): he drops out, strolls along the bottom of the screen (`stroll`), has a look (`watch`), one time in two says something ("Just stretching my legs. Carry on with “Write the report”."), and goes back up. Only with you at the Mac (under a minute idle), nothing wrong, no call and no tidy on; if not, he tries again a minute later. "Walks the floor" on the Manager page switches it off.
+- **Six new clips** for the cat: `emerge`, `retreat`, `point`, `present` (one-shots, each with a hit mark) and `stroll`, `wait` (loops, standing in with `walk` and `suspicious`). Two new states, `strolling` and `waiting`. `ClipList` has 30 clips.
+- **The desk box has buttons.** `TextBox.tell(_:choices:)` puts small buttons under his words, and a press comes back through `Summon.onChoice`.
+- **Practice:** `micromanager://manager/floor` makes him walk the floor now.
+
+Checked on 10 Dec 2026 in practice runs at two and three times speed, by window captures of the island and the desk: the kickoff drop and spring up, the check-in call, the telling-off on the call, leaving the call and the drop at the walk over, the countdown and the buttons by the window, a press of "5 more minutes" (with the mouse) and him going back up, the close, waiting by the window and "I'll be upstairs.", back on task while he is on the desk, a walk of the floor and the review. The notch is empty while he is out.
+
+Then with the cat (`cat.usdz` from `cat-avatar-blockout`, read from a copy): `avatar-check` reads 15 of 30 clips, all six new ones among them, and the marks come through: `emerge` lands at 0.167 s of 0.833, `retreat` takes off at 0.292 of 0.625, `point` hits at 0.542, `present` at 0.375, `wait` taps twice. So he falls 0.17 s (about 125 points), settles 0.67 s, crouches 0.29 s and rises 0.33 s.
+
+**Not checked:** the cat on screen (the user was working on the Mac, so the runs stopped). A Mac with a notch. A walk of the floor coming by itself after 8 minutes (the link was used).
+
+Open, and the user's to decide or design:
+
+- **The office scene** goes behind him in his picture (`CallBackdrop` in `ManagerCallView.swift`), when the Blender scene is ready.
+- **His name.** The caller is "Manager" (`Lines.caller`). The cat may get a name.
+- **What still comes in the bubble:** the session starting, the result, the nag outside a session and the Desktop tidy. Whether those should be calls too.
+- **While he walks over** he is both in the picture and on the desk. The picture could empty ("Manager is coming over") while he is out.
+- **An agent's approval during a call** takes the island, and the call carries on unseen behind it until it ends.
+
+## The call and his bubbles in chrome (11 Dec 2026)
+
+The user picked a look from a post on X: a phone's music player, light Y2K "chrome". Pearly white going lavender and pink, white knobs that stand up with a lit top edge, one glossy pink button, and a tab bar whose picked tab stands up and goes pink. It replaces the dark video call.
+
+- **The island** is pearly while he is on a call (`ChromeSurface`), not black.
+- **Ringing** is a player bar: his picture as rounded album art with pink rings going out, "Manager" with a small "1:1" tag, the meeting's title, then the decline button as a white dial whose ring runs out as the call rings out, and the answer as the glossy pink button.
+- **On the call** it is laid out as a call, in the chrome look. His picture is the big album art on the left (24 pt corners, a white edge) with his name and the "1:1" tag at its bottom left. Under his picture, and only under it, a bar holds the call's buttons: your mic, your camera and the glossy pink hang-up. The chat runs the whole height on the right. The band by the notch has "Taking notes" on the left and the meeting's name and clock on the right. (A first pass had the dial and the hang-up in a player bar beside his name, and a second the buttons in a bar across the whole bottom. The user said the buttons belong under the video, not under the chat.)
+- **No countdown on the call.** He cannot close a tab from a call, the user said. The ladder now waits at the walk over until he is out by your window (`Manager.outOfReach`, set by `ManagerHost` from `Whereabouts`), and the ten second countdown starts in full once he is there. Before, if the desk would not have him (a tidy was on), he counted down and closed from the call. Now he stays at the walk over and sets off again every 10 seconds until the desk has him. Test first: `heOnlyCountsDownAndClosesOnceHeIsByTheWindow`. The practice link's `&count=` went with it.
+- **Chat:** his lines stand up in white, yours are pale pink with deep red words, on a ground pressed into the surface.
+- **Your answers** are the tab bar, each with an icon (see below for how it looks now).
+- **His bubbles** take the same look: the card under the notch (`BubbleView`, with the same tabs) and his box on the desk (`DeskStyle` from `DeskPetHost.applyStyle`).
+- **Type** is the system font (SF Pro, rounded on the tabs, narrow in the dial), not IBM Plex Mono, as in the post.
+- Every colour and font is a `chrome…` token in `NotchTheme`, and the parts (`ChromeSurface`, `ChromeRaised`, `ChromeSunk`, `ChromePane`, `ChromeTongue`, `ChromeGlossButton`, `ChromeDial`) are there too.
+
+**Crisper, after a review against the post (11 Dec 2026).** A review put the two side by side and found ours soft, puffy and too pink. The user agreed ("wayy more clean and cripsy with panes and tabs the flow and cut into each other vs the more cartoon style", and "very little drop shadow"). So:
+
+- **Panes** are near white (`chromePanel`) with one thin grey line round every part (`chromeEdge`, 0.75 pt), and almost no shadow. The pink glow is gone. The notch bubble's panel has no window shadow.
+- **Pink on two things only:** the picked tab, and the one pink button. The notes dot, your mic, your chat lines and the ring pulse are grey or lavender now.
+- **The tab bar** is the post's: the answers sit in a sunk lavender tray along the bottom of the pane, with thin lines between them, and the picked one is a white tongue of the pane cut down into the tray (`ChromeTabs`, `ChromeTongue`). The first tab's tongue runs into the pane's edge, as the post's "Home" does. The tongue goes to the tab under the mouse, which is the tabs' hover. If the answers do not fit, the words get smaller, then only the first keeps its words and the rest are icons with the words as a tooltip. Three answers fit in the call at the smaller size (his picture is 204 wide now, from 212).
+- **The pink button** is a strong pink dome lit from the top, a lighter ring just inside its edge, a thin dark-pink line and a big deep-red icon pressed in. No shine oval, no halo.
+- **The dial** is a thick horseshoe open at the bottom. It is only on the ringing screen, as the decline button, its dark part running out as it rings. The call's clock is narrow heavy numbers in the band.
+- **His picture** has a thin dark line round it and a small shadow of its own, and on the ringing bar it pokes out over the top, as the post's album art does. His name tag sits clear of his feet (he is drawn 9 pt higher).
+- **Type** is tighter and heavier: heavy tabs and title, semibold words.
+- **Buttons** lift a touch under the mouse and sink when pressed (`ChromePressStyle`).
+- **The desk box matches the notch bubble**: the same pane, tray, tongue and icons, drawn in AppKit by `TextBox` from new `DeskStyle` fields, the icon for each answer from `ManagerHost.deskSymbol`. Without a tray colour the desk pet keeps its old chips.
+
+**Softer and warmer, after a cosy village game (11 Dec 2026).** The user said our art style is "more animal crossing", and to tone the colours down and match its colours and line work, in code. So, inspired by that look and copying nothing of the game's:
+
+- **The big words and hits**: cream letters, soft corners and less lean; coral, peach, mustard, sage, leaf, teal, mist, rose and blush behind them; a thin warm brown line round the whole word; warm brown in place of black everywhere, so the dark impact frame is cocoa with cream spikes and is a little lighter. The anger mark is a softer red with a cream edge. Muted and Paler start near 0, since the colours are quiet already.
+- **The call and his bubbles**: warm cream panes and tray, a warm tan line round each part (1 pt), cocoa brown type, and teal in place of pink on the picked tab and the one round button (`chromeAccent…`, was `chromePink…`). His picture's ground is a soft mint to cream. The shapes are unchanged.
+- Before and after pictures were drawn off screen with the real cat and shown on a local page, not on the user's screen.
+- **Then, one outline and smaller (11 Dec 2026).** The user found the stacked colour outlines too busy and the words "way too big compared to the pet". So each word is cream with one warm brown line (the two outer bulges are off but keep the moment's colours, for anyone who widens them), and every moment's word is about 60% of its old size, about his head's width. The bubbles went to Figma in the cosy style (the file's "Cosy bubbles" and "Speech bubble" part); the call's brown is a placeholder there.
+
+Mine, not the user's: the "1:1" tag where the post has its "E", the first answer being the pink one, the icons on the answers, pale pink for your lines, and the sky-to-lilac ground behind him until the office scene.
+
+**Checked** with pictures drawn off screen by a small program that builds the real view files (the call ringing, live with two and with three answers, ended; the notch bubble; the desk box with the cat), and nothing on the user's screen. The app builds, the manager's 57 tests and the desk tests pass. **Not checked:** any of it live in the app, so not the animations, the desk box's shadow (a layer drawn off screen leaves it out; the picture adds the same one), or a Mac with a notch.
+
+## The call as a video call, and his words with no box (11 Dec 2026)
+
+The user: "replicate google meets calling UI for now and when it's speaking no BG u just text on bg". The designed look is going to Figma, so this stands in until then.
+
+- **The island** is dark grey (`meetSurface`) while he is on a call.
+- **Ringing** is a dark pill: his round picture with blue rings going out, his name and the meeting, a red decline whose white ring runs out as it rings, and a green pick up.
+- **On the call**, as the usual meeting app has it: his picture on the left (348 by 196, 12 pt corners, a grey ground until the office scene) with his name in white at its bottom left, and a blue line round it with a moving sign in its corner while he types. The chat is beside it with no pane and no bubbles: a name and a time over each run of lines, the call's own lines in grey. Your answers are round-ended buttons under the chat, the first blue. A row along the bottom has the time and the meeting on the left, your mic and camera (both off, red) and the red hang-up pill in the middle, and the people and chat icons on the right. The band by the notch has "Taking notes" with a red dot, and how long the call has run.
+- **His words under the notch and on the desk** have no box: white words with a dark edge close round the letters, so they read on a light screen too, and the same buttons under them. The desk box comes back, dark, only for you to type in.
+- Every colour and font is a `meet…` token in `NotchTheme`. The chrome parts stay in the code, unused.
+
+Mine, not the user's: the bottom row across the whole width (the meeting app's own layout, which the chrome look had kept under his picture only), the time of day bottom left with the call's length up by the notch, "In-call messages" over the chat, the blue first answer, the green pick up, and no icons on the answers (the desk box draws none).
+
+**Checked** with pictures drawn off screen by the small program that builds the real view files (ringing, live with two and three answers, ended, the words under the notch on a dark and a light screen, the desk words by the cat), and nothing on the user's screen. The app builds.
+
 ## Left over
 
 - **The scroll check is rough.** It knows a wheel moved in the last few seconds while a web page was in front, nothing more. It cannot tell a feed from a long document except by the pauses.

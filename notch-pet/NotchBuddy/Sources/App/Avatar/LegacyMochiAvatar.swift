@@ -123,7 +123,8 @@ private extension BotState {
     /// Mochi was drawn before the desk and manager states existed.
     var nearestForMochi: BotState {
         switch self {
-        case .walking, .carrying: return .working
+        case .walking, .carrying, .strolling: return .working
+        case .waiting:            return .searching
         case .watching:           return .idle
         case .suspicious:         return .searching
         case .scolding, .marching, .closing: return .error

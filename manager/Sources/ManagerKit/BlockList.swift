@@ -28,6 +28,16 @@ public struct Offence: Equatable, Sendable {
     /// Claude's reason, for `judged`.
     public var why: String?
 
+    public init(entry: String, name: String, kind: Kind, app: String, bundleID: String, url: String? = nil, why: String? = nil) {
+        self.entry = entry
+        self.name = name
+        self.kind = kind
+        self.app = app
+        self.bundleID = bundleID
+        self.url = url
+        self.why = why
+    }
+
     /// True if there is something he can do about it beyond telling you off.
     public var canAct: Bool { kind == .site || kind == .app }
     /// True if it is his own guess and not your block list. You can correct a guess

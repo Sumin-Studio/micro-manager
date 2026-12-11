@@ -34,9 +34,9 @@ struct AngerMarks: Codable, Equatable {
     /// A line round the strokes, so the mark reads on any desktop: how thick, as a share
     /// of the mark's size. 0 is none.
     var edge = 0.04
-    /// A muted dark red, after the picture the user gave.
-    var colour = Paint(196, 58, 66)
-    var edgeColour = Paint.white
+    /// A soft warm red, quieter than the first one, after the cosy village game the user gave as the look.
+    var colour = Paint(206, 96, 84)
+    var edgeColour = Paint.milk
 
     static let mostRange = 1.0...3.0
     static let sizeRange = 0.15...1.2

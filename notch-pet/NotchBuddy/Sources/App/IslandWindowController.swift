@@ -292,8 +292,10 @@ final class IslandWindowController: NSWindowController {
         }
 
         // An approval, or an email prepared by voice, stays open until I click.
+        // So does his call, until it is over.
         fsm.isHeldOpen = { AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil
-                           || (AppState.shared.view == .prompt && AppState.shared.stateOverride == .thinking) }
+                           || (AppState.shared.view == .prompt && AppState.shared.stateOverride == .thinking)
+                           || ManagerCall.shared.holdsTheIsland }
         // While the manager is cross he stays in the compact island, so the telling-off is seen.
         fsm.staysPetit = { AppState.shared.managerState?.keepsOwnColour == true }
 
@@ -1142,7 +1144,8 @@ final class IslandWindowController: NSWindowController {
     private func handleDizzy() {
         let prevView = state.view
         state.stateOverride = .dizzy
-        expand(to: .confused)
+        // Poked in the middle of his call he gets dizzy where he is: the call stays.
+        if !prevView.isCall { expand(to: .confused) }
         confusedRecoveryTimer?.cancel()
         let recovery = DispatchWorkItem { [weak self] in
             guard let self else { return }
@@ -1350,6 +1353,8 @@ func islandSize(mode: IslandMode, view: IslandView,
         if view == .question, let h = QuestionLayout.height {
             return (IslandConst.expandedWidth, h)
         }
+        // His call rings in a narrower pill, then opens out to the full width.
+        if view == .incoming { return (CallLayout.ringSize.width, layout.height) }
         return (IslandConst.expandedWidth, layout.height)
     }
 }

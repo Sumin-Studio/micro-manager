@@ -264,6 +264,56 @@ final class Show {
         return NSPoint(x: min(max(point.x, low.x), high.x), y: min(max(point.y, low.y), high.y))
     }
 
+    /// He drops out of the notch: from `top` straight down to `bottom` (where the middle of
+    /// him lands), falling faster as he goes, in `seconds`. That is the time to the landing
+    /// mark in his `emerge` clip, so the clip lands as he does.
+    func drop(from top: NSPoint, to bottom: NSPoint, in seconds: Double) async {
+        walkTurn += 1
+        stage.isAway = true
+        stage.box.isHidden = true
+        spot = top
+        stage.sprite.pose = .emerge
+        let began = CACurrentMediaTime()
+        let duration = max(seconds, 0.1)
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / duration)
+            // Gravity: slow out of the notch, fast at the bottom.
+            let fallen = t * t
+            spot = NSPoint(x: top.x, y: top.y + (bottom.y - top.y) * fallen)
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+        spot = bottom
+    }
+
+    /// He crouches for `crouch` seconds (the time to the take-off mark in his `retreat`
+    /// clip), then springs straight up to `top`, fast at first and slowing as he goes in.
+    func springUp(to top: NSPoint, crouch: Double, rise: Double) async {
+        walkTurn += 1
+        stage.box.isHidden = true
+        stage.sprite.pose = .retreat
+        await pause(crouch)
+        let start = spot
+        let began = CACurrentMediaTime()
+        let duration = max(rise, 0.1)
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / duration)
+            let risen = 1 - (1 - t) * (1 - t)
+            spot = NSPoint(x: start.x + (top.x - start.x) * risen, y: start.y + (top.y - start.y) * risen)
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+        spot = top
+    }
+
+    /// He walks over in `pose` (a march, an amble, a stroll) and stays there.
+    func go(to target: NSPoint, as pose: CharacterView.Pose, speed: CGFloat) async {
+        stage.isAway = true
+        stage.box.isHidden = true
+        stage.sprite.pose = pose
+        await walk(to: clamp(target), speed: speed)
+    }
+
     /// He walks back to his spot on the Dock.
     func comeHome() async {
         stage.box.isHidden = true

@@ -1,4 +1,5 @@
 import AppKit
+import ManagerKit
 import SwiftUI
 
 /// Headless renders of the island for review from afar: `notchpet://render?dir=<folder>` writes
@@ -23,9 +24,12 @@ enum IslandRenderer {
                                       output: "The quick brown fox jumped over the lazy dog.", status: .done, sourceBundleId: "com.apple.TextEdit")
         let allShots: [(String, IslandMode, IslandView)] = [("prompt", .expanded, .prompt), ("overview", .expanded, .overview), ("convert", .expanded, .convert),
                                                          ("text-result", .expanded, .textResult), ("choose", .expanded, .choose),
-                                                         ("compact", .compact, .overview)]
+                                                         ("compact", .compact, .overview),
+                                                         ("incoming", .expanded, .incoming), ("call", .expanded, .call),
+                                                         ("call-ended", .expanded, .call)]
         let shots = only == nil ? allShots : allShots.filter { $0.0 == only }
         for (name, mode, view) in shots {
+            if view.isCall { stageCall(ended: name == "call-ended", ringing: view == .incoming) }
             state.mode = mode
             state.view = view
             try? await Task.sleep(for: .milliseconds(350))
@@ -51,10 +55,25 @@ enum IslandRenderer {
             _ = w
         }
         state.mode = savedMode; state.view = savedView; state.droppedFile = savedFile; state.textJob = savedJob
+        ManagerCall.shared.forget()
         // Views the renderer cannot draw (ScrollView, TextField, AppKit backdrops) show as placeholders:
         // dump the chat as text too so a streamed answer can be checked.
         let chat = state.chatHistory.map { "\($0.role == .user ? "user" : "assistant"): \($0.content)" }.joined(separator: "\n---\n")
         try? chat.write(to: dir.appendingPathComponent("chat.txt"), atomically: true, encoding: .utf8)
         try? "done".write(to: dir.appendingPathComponent("done.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// A made-up call for the pictures: the telling-off, your answer and his.
+    private static func stageCall(ended: Bool, ringing: Bool) {
+        let reddit = Offence(entry: "reddit.com", name: "reddit.com", kind: .site, app: "Safari", bundleID: "com.apple.Safari")
+        let lines: [(Call.Who, String)] = [
+            (.him, Lines.scold(reddit, task: "Write the launch post", pick: 2)),
+            (.you, ManagerAnswer.fiveMore.yourWords),
+            (.him, Lines.noMoreMinutes),
+        ]
+        ManagerCall.shared.pretend(ringing ? .ringing : ended ? .over : .live, topic: Lines.callTopic(reddit, pick: 0),
+                                   lines: ringing ? [] : lines,
+                                   replies: ringing || ended ? [] : [BubbleButton(answer: .thisIsWork, title: "This is work"),
+                                                                     BubbleButton(answer: .blockIt, title: "Block it")])
     }
 }

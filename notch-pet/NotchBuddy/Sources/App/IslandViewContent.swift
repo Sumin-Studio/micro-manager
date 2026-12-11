@@ -28,6 +28,7 @@ struct IslandViewContent: View {
         case .settings:  SettingsIslandView(state: state)
         case .greeting:  EmptyView()  // GreetingCanvasView overlaid in IslandRootView
         case .capture:   CaptureCardView()
+        case .incoming, .call: EmptyView()  // ManagerCallView, drawn in IslandRootView
         }
     }
 }

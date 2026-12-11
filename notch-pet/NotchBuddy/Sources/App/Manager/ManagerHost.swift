@@ -16,7 +16,11 @@ struct ClosedThing: Identifiable, Equatable {
 
 /// The manager half of Micro Manager. The rules are the ManagerKit package (`manager/`).
 /// This class feeds them what is in front, and turns what they decide into what you see:
-/// his mood in the notch, his words in the bubble, the walk onto your window, the tab closing.
+/// his mood in the notch, his call when he notices, the drop out of the notch onto the desk
+/// when he gets cross, the tab closing, and the spring back up.
+///
+/// He is in one place at a time (`Whereabouts`): in the notch, where he calls you, or out on
+/// the desk. Never on a call and walking about at once.
 ///
 /// He only watches during a focus session you started, or when you put him on duty.
 /// He only closes anything during a focus session, and only what is on your block list.
@@ -50,6 +54,8 @@ final class ManagerHost: ObservableObject {
     @Published private(set) var bigEffects = true
     /// He reads his lines out loud. Off until you switch it on.
     @Published private(set) var speaks = false
+    /// Now and then in a calm session he comes down and walks the floor.
+    @Published private(set) var walksTheFloor = true
     /// Practice: what is "in front" is made up, and nothing real is closed.
     @Published private(set) var practice = false
     @Published private(set) var speed: Double = 1
@@ -63,12 +69,36 @@ final class ManagerHost: ObservableObject {
     private var ticks = 0
     private var pretended: Seen?
     private var lastCount: Int?
+    /// When he last set off to walk over to your window.
+    private var setOff: Date?
     /// He has said something about this stretch off task, so "Good." makes sense after it.
     private var spoke = false
-    /// He is out on the desk.
-    private var visiting = false
+    /// In the notch (on a call or not), or out on the desk. One place at a time.
+    private var whereabouts = Whereabouts()
+    /// Goes up each time something new happens on the desk, so an old wait does nothing.
+    private var deskTurn = 0
+    /// What he said on his way down or back up. He says it once he gets there.
+    private var held: Held?
+    private struct Held {
+        var line: String
+        var buttons: [BubbleButton]
+        var seconds: TimeInterval?
+        var thenLeave: TimeInterval?
+        var pose: CharacterView.Pose
+    }
+    /// The answers under his words on the desk, in order.
+    private var deskButtons: [BubbleButton] = []
+
+    /// The icon beside one of his answers in the desk box, by its words.
+    func deskSymbol(for title: String) -> String? {
+        deskButtons.first { $0.title == title }?.answer.symbol
+    }
+    /// When he next walks the floor.
+    private var rounds = Rounds()
     private var saidCannotReach = false
     private let bubble = ManagerBubble()
+    /// While he tells you off he is on a call with you, in the notch. See ManagerCall.
+    private let call = ManagerCall.shared
 
     // MARK: Settings
 
@@ -87,6 +117,7 @@ final class ManagerHost: ObservableObject {
     /// A practice run starts from the settings a new user has, and saves nothing.
     static let effectsKey = "managerEffects"
     static let speaksKey = "managerSpeaks"
+    static let floorKey = "managerWalksTheFloor"
     static let practiceKey = "managerPractice"
     static let speedKey = "managerSpeed"
 
@@ -114,6 +145,7 @@ final class ManagerHost: ObservableObject {
             lastUnasked = defaults.object(forKey: Self.lastTidyKey) as? Date
             bigEffects = defaults.object(forKey: Self.effectsKey) as? Bool ?? true
             speaks = defaults.bool(forKey: Self.speaksKey)
+            walksTheFloor = defaults.object(forKey: Self.floorKey) as? Bool ?? true
         }
         EffectBook.shared.load(saving: !practice)
         NotificationCenter.default.addObserver(forName: .avatarHit, object: nil, queue: .main) { [weak self] note in
@@ -130,6 +162,19 @@ final class ManagerHost: ObservableObject {
         DayLog.shared.load(saving: !practice)
         card = ReportCard(DayLog.shared.today)
         bubble.onAnswer = { [weak self] in self?.answer($0) }
+        call.onAnswer = { [weak self] in self?.answer($0) }
+        call.onSound = { [weak self] in self?.sound($0) }
+        call.onOver = { [weak self] in self?.whereabouts.hungUp() }
+        call.speed = speed
+        rounds = Rounds(speed: speed)
+        // An answer pressed under his words on the desk.
+        DeskPetHost.shared.onChoice = { [weak self] place in
+            guard let self, place < self.deskButtons.count else { return }
+            let said = self.deskButtons[place].answer
+            out("manager: you said \(said.yourWords)")
+            self.deskButtons = []
+            self.answer(said)
+        }
         refresh()
         retime()
         retimeTidy()
@@ -178,8 +223,11 @@ final class ManagerHost: ObservableObject {
             }
             // What was in front a moment ago says nothing once he has started closing it.
             guard !closingNow else { return }
+            // He can only count down and close from your window, never from a call.
+            manager.outOfReach = whereabouts.place != .desk
             let verdict = manager.look(now: Date(), seen: seen)
             apply(verdict, seen: seen)
+            maybeWalkTheFloor(seen: seen)
         }
     }
 
@@ -197,24 +245,46 @@ final class ManagerHost: ObservableObject {
 
         for event in verdict.events { handle(event) }
 
+        // He waits at the walk over until he is by your window. If the desk would not have him
+        // (a tidy was on) he is back in the notch, so he tries again every 10 seconds.
+        if verdict.mood == .marching, manager.outOfReach, whereabouts.place == .notch, !call.isOn,
+           let offence = verdict.offence, Date().timeIntervalSince(setOff ?? .distantPast) > 10 / speed {
+            handle(.march(offence))
+        }
+
         if verdict.mood == .countdown, let offence = verdict.offence, let left = verdict.closesIn, left != lastCount {
             lastCount = left
             sound("tick")
             if left <= 3 { effect(.count, saying: "\(left)") }
             let line = Lines.countdown(offence, seconds: left)
+            // He only counts down out on the desk, by your window (`Manager.outOfReach`).
             // Out loud, the whole line the first time and then only the number: a second
             // is too short for the sentence.
-            say(line, buttons: answers(), aloud: counted ? "\(left)" : nil)
+            if !counted {
+                say(line, buttons: answers())
+            } else {
+                say(line, buttons: answers(), aloud: "\(left)")
+            }
             counted = true
-            DeskPetHost.shared.strike(.scold, saying: line)
         }
-        if verdict.mood != .countdown { lastCount = nil; counted = false }
+        if verdict.mood != .countdown {
+            lastCount = nil
+            counted = false
+        }
     }
 
     private func handle(_ event: Event) {
         switch event {
-        case .doubt:
-            break   // the side-eye in the notch says it
+        case .doubt(let offence):
+            // He has noticed, and he wonders. From the notch he calls to check in; out on
+            // the desk he just asks.
+            spoke = true
+            let line = Lines.checkIn(offence, task: session?.task ?? "")
+            let buttons = answers(for: offence)
+            onTheCall(about: offence) { [weak self] in
+                guard let self, self.offence != nil else { return }
+                self.say(line, buttons: buttons, pose: .watch)
+            }
         case .scold(let offence):
             let task = session?.task ?? ""
             spoke = true
@@ -225,27 +295,52 @@ final class ManagerHost: ObservableObject {
             case .judged:     line = Lines.scoldJudged(offence, task: task)
             case .scrolling:  line = Lines.scoldScrolling(offence, minutes: max(1, manager.scrolledMinutes), task: task)
             }
-            sound("scold")
+            let buttons = answers(for: offence)
+            // On the call (he rings back if you hung up), or out on the desk if he is there.
             // He starts, the effect has the screen for a moment, then he speaks.
-            NotificationCenter.default.post(name: .avatarClip, object: "notice")
-            say(line, buttons: answers(for: offence), after: effect(.scold))
+            onTheCall(about: offence) { [weak self] in
+                // You may have gone back to work while it rang.
+                guard let self, self.offence != nil else { return }
+                self.sound("scold")
+                NotificationCenter.default.post(name: .avatarClip, object: "notice")
+                self.say(line, buttons: buttons, after: self.effect(.scold))
+            }
         case .march(let offence):
+            setOff = Date()
             sound("march")
-            say(Lines.marching(offence), buttons: answers(), after: effect(.march))
-            visiting = true
+            let line = Lines.marching(offence), buttons = answers()
             let target = marchTarget(for: offence)
-            Task { _ = await DeskPetHost.shared.visit(at: target, saying: nil) }
+            if whereabouts.out {
+                // Already out on the desk: he marches over to the window.
+                deskTurn += 1
+                deskButtons = buttons
+                Task { _ = await DeskPetHost.shared.move(to: target, as: .march, then: .scold, saying: line,
+                                                        choices: buttons.map(\.title)) }
+            } else if call.isOn {
+                // He says so on the call, leaves it, and drops out of the notch.
+                call.ring(about: Lines.callTopic(offence)) { [weak self] in
+                    guard let self, self.offence != nil else { return }
+                    self.say(line)
+                    self.comeDown(to: target, buttons: buttons, landing: { [weak self] in self?.effect(.march) })
+                }
+            } else {
+                comeDown(to: target, saying: line, buttons: buttons, landing: { [weak self] in self?.effect(.march) })
+            }
         case .close(let offence):
             // The bang, its sound and the tab going all wait for his arms to come down.
             Task { await close(offence) }
         case .backOnTask:
-            // After only a side-eye there is nothing to say.
+            // He hangs up, or goes back up into the notch, once he has said it. A call nobody
+            // picked up is a missed call.
             if spoke {
                 sound("relief")
-                say(Lines.backOnTask(), for: 2.5, after: effect(.relief))
+                say(Lines.backOnTask(), for: 2.5, after: effect(.relief), thenLeave: 1.4, pose: .idle)
+            } else {
+                call.hangUp(after: 0)
+                goBackUp()
             }
+            call.stretchOver()
             spoke = false
-            sendHome()
         case .nag(let offence, let minutes):
             say(Lines.nag(offence, minutes: minutes), for: 8)
         case .scrolling(let offence, let minutes):
@@ -255,11 +350,31 @@ final class ManagerHost: ObservableObject {
         case .sessionOver(let report):
             sound("review")
             record(report)
-            say(Lines.sessionOver(report), for: 10, after: effect(.review))
-            sendHome()
+            review(report)
+            call.stretchOver()
+            rounds.stop()
             retime()
             checkDesktopLater()
         }
+    }
+
+    /// From the Manager page: he rings once so you can see his call. Nothing is watched or closed.
+    func tryCall() {
+        guard !call.isOn, whereabouts.place == .notch else { return }
+        _ = whereabouts.ring()
+        bubble.hide()
+        call.ring(about: Lines.testCallTopic) { [weak self] in
+            self?.say(Lines.testCall(), thenLeave: 3)
+        }
+    }
+
+    /// He is on a call with you about `offence`, ringing first if he is not. `then` runs once
+    /// you are on. What he says goes in the call's chat in place of the bubble.
+    /// Out on the desk there is no call: `then` runs at once, and he says it there.
+    private func onTheCall(about offence: Offence, then: @escaping @MainActor @Sendable () -> Void = {}) {
+        guard whereabouts.ring() else { return then() }
+        if !call.isOn { bubble.hide() }
+        call.ring(about: Lines.callTopic(offence), then: then)
     }
 
     /// Copy the rules' state out for the views, and show his mood in the notch.
@@ -270,6 +385,23 @@ final class ManagerHost: ObservableObject {
         if mood != .countdown { closesIn = nil }
 
         let look: BotState?
+        // Out on the desk he is not in the notch at all: the bare notch, until he is back.
+        if whereabouts.out {
+            look = nil
+        } else {
+            look = notchLook
+        }
+        if AppState.shared.managerState != look {
+            AppState.shared.managerState = look
+            // A closed notch with no agent in it is the bare notch, with him out of sight.
+            // So each new look opens it up enough to show him.
+            if look != nil { NotificationCenter.default.post(name: .managerReveal, object: nil) }
+        }
+    }
+
+    /// His mood as a look in the notch.
+    private var notchLook: BotState? {
+        let look: BotState?
         switch mood {
         case .off:                  look = nil
         // On duty outside a session he looks like himself until something is wrong.
@@ -279,12 +411,7 @@ final class ManagerHost: ObservableObject {
         case .marching, .countdown: look = .marching
         case .closing:              look = .closing
         }
-        if AppState.shared.managerState != look {
-            AppState.shared.managerState = look
-            // A closed notch with no agent in it is the bare notch, with him out of sight.
-            // So each new look opens it up enough to show him.
-            if look != nil { NotificationCenter.default.post(name: .managerReveal, object: nil) }
-        }
+        return look
     }
 
     /// What you can say back. One of his own guesses can also be blocked for good.
@@ -332,11 +459,23 @@ final class ManagerHost: ObservableObject {
     private func landed(clip: String, kind: String, poked: Bool) {
         guard kind == "hit" else { return }
         if clip == "close" { slammed() }
+        if let waiting = onMark, waiting.clip == clip {
+            onMark = nil
+            effect(waiting.moment)
+        }
         // Poked, he thumps the desk back at you: a small burst of its own.
         if poked, bigEffects, Date().timeIntervalSince(lastThump) > 0.6 {
             lastThump = Date()
             effect(.thump)
         }
+    }
+
+    /// An effect waiting for the hit mark of the clip he is playing: his point, the card up.
+    private var onMark: (clip: String, moment: Moment)?
+
+    /// The moment's effect on the hit mark in `clip`, or now if the model has no mark there.
+    private func effect(_ moment: Moment, onTheMarkOf clip: String) {
+        if SceneAvatar.marks(clip) { onMark = (clip, moment) } else { effect(moment) }
     }
 
     /// The moment's effect over the screen. Returns how long he waits before he speaks.
@@ -354,11 +493,16 @@ final class ManagerHost: ObservableObject {
 
     /// `after` is how long an effect has the screen to itself before he speaks.
     /// `aloud` is what the voice says when that is not the whole line.
+    /// `thenLeave`: on a call, he hangs up this long after the line has gone out; out on the
+    /// desk, he springs back up into the notch this long after.
+    /// `pose` is how he stands while he says it, out on the desk.
     private func say(_ line: String, buttons: [BubbleButton] = [], for seconds: TimeInterval? = nil,
-                     after wait: TimeInterval = 0, aloud: String? = nil) {
+                     after wait: TimeInterval = 0, aloud: String? = nil, thenLeave: TimeInterval? = nil,
+                     pose: CharacterView.Pose = .scold) {
         sayTurn += 1
+        let said = Held(line: line, buttons: buttons, seconds: seconds, thenLeave: thenLeave, pose: pose)
         guard wait > 0 else {
-            speak(line, buttons: buttons, for: seconds, aloud: aloud)
+            speak(said, aloud: aloud)
             return
         }
         let mine = sayTurn
@@ -366,23 +510,59 @@ final class ManagerHost: ObservableObject {
             MainActor.assumeIsolated {
                 // Something newer was said, or he was hushed, while the effect played.
                 guard let self, self.sayTurn == mine else { return }
-                self.speak(line, buttons: buttons, for: seconds, aloud: aloud)
+                self.speak(said, aloud: aloud)
             }
         }
     }
 
-    private func speak(_ line: String, buttons: [BubbleButton], for seconds: TimeInterval?, aloud: String? = nil) {
-        lastLine = line
-        out("manager says: \(line)")
-        bubble.show(line, buttons: buttons, for: seconds)
+    /// Where his words go right now: the call, his box on the desk, the bubble, or held
+    /// while he is on his way.
+    private var wordsGo: Whereabouts.Words {
+        whereabouts.inNotch ? (call.isOn ? .call : .bubble) : whereabouts.words
+    }
+
+    private func speak(_ said: Held, aloud: String? = nil) {
+        lastLine = said.line
+        switch wordsGo {
+        case .call:
+            out("manager says: \(said.line)")
+            call.say(said.line, replies: said.buttons)
+            if let wait = said.thenLeave { call.hangUp(after: wait) }
+        case .desk:
+            out("manager says: \(said.line)")
+            // Something new on the desk: an older plan to go back up is off.
+            deskTurn += 1
+            deskButtons = said.buttons
+            DeskPetHost.shared.strike(said.pose, saying: said.line, choices: said.buttons.map(\.title))
+            if let wait = said.thenLeave { goBackUp(after: wait) }
+        case .bubble:
+            out("manager says: \(said.line)")
+            bubble.show(said.line, buttons: said.buttons, for: said.seconds)
+        case .held:
+            // On his way: he says it when he gets there.
+            held = said
+            return
+        }
+        voice(aloud ?? said.line)
+    }
+
+    /// What he said on his way, now that he is there.
+    private func flushHeld() {
+        guard let said = held else { return }
+        held = nil
+        speak(said)
+    }
+
+    /// Out loud, if he speaks. A practice run stays quiet: the log says what he would have said.
+    private func voice(_ words: String) {
         guard speaks, AppState.shared.soundEnabled else { return }
-        // A practice run stays quiet: the log says what he would have said out loud.
-        if practice { out("manager voice: \(aloud ?? line)") } else { Voice.shared.say(aloud ?? line) }
+        if practice { out("manager voice: \(words)") } else { Voice.shared.say(words) }
     }
 
     /// Takes his words away, said or about to be said.
     private func hush() {
         sayTurn += 1
+        held = nil
         bubble.hide()
         Voice.shared.hush()
     }
@@ -479,10 +659,149 @@ final class ManagerHost: ObservableObject {
         return NSPoint(x: window.minX + 20, y: window.maxY - 16)
     }
 
-    private func sendHome() {
-        guard visiting else { return }
-        visiting = false
-        Task { await DeskPetHost.shared.leave() }
+    /// Straight under the notch, as far down as he falls: where he stands for a calm visit.
+    /// The cat's clip lands early, so that is a short pop; the stand-in falls to the Dock line.
+    private var landingSpot: NSPoint { DeskPetHost.shared.landingSpot }
+
+    /// He leaves the call if he is on one (it folds away first), drops out of the notch and
+    /// goes to `target`, walking as `walking`, then stands as `stand` saying `line`.
+    /// `landing` runs as he touches down, `then` once he is there.
+    private func comeDown(to target: NSPoint, saying line: String? = nil, buttons: [BubbleButton] = [],
+                          walking: CharacterView.Pose = .march, stand: CharacterView.Pose = .scold,
+                          landing: (@MainActor @Sendable () -> Void)? = nil,
+                          then: (@MainActor @Sendable () -> Void)? = nil) {
+        guard whereabouts.goDown() else { return }
+        deskTurn += 1
+        onMark = nil
+        let mine = deskTurn
+        bubble.hide()
+        if let line { held = Held(line: line, buttons: buttons, seconds: nil, thenLeave: nil, pose: stand) }
+        out("manager: coming down")
+        refresh()
+        let drop: @MainActor @Sendable () -> Void = { [weak self] in
+            guard let self else { return }
+            // Something newer took over while the call folded (you went back to work).
+            guard self.deskTurn == mine else {
+                self.whereabouts.stayed()
+                self.refresh()
+                self.flushHeld()
+                return
+            }
+            Task { await self.drop(to: target, walking: walking, stand: stand, turn: mine, landing: landing, then: then) }
+        }
+        if call.holdsTheIsland {
+            // "Manager left the call." He hangs up a moment after his last line.
+            call.hangUp(after: 0.8, then: drop)
+        } else {
+            drop()
+        }
+    }
+
+    private func drop(to target: NSPoint, walking: CharacterView.Pose, stand: CharacterView.Pose, turn mine: Int,
+                      landing: (@MainActor @Sendable () -> Void)?, then: (@MainActor @Sendable () -> Void)?) async {
+        let first = held
+        held = nil
+        deskButtons = first?.buttons ?? []
+        if let first { lastLine = first.line; out("manager says: \(first.line)"); voice(first.line) }
+        let there = await DeskPetHost.shared.comeDown(
+            to: target, saying: first?.line, choices: deskButtons.map(\.title), walking: walking, stand: first?.pose ?? stand,
+            landed: { [weak self] in
+                guard let self else { return }
+                self.whereabouts.landed()
+                out("manager: on the desk")
+                self.refresh()
+                landing?()
+                // Anything said while he fell waits for him by the window.
+                self.flushHeld()
+            })
+        if !there, whereabouts.place == .goingDown {
+            // The desk would not have him (a tidy is on): he stays in the notch and says it there.
+            whereabouts.stayed()
+            refresh()
+            if let first { speak(first) }
+            return
+        }
+        guard there, deskTurn == mine else { return }
+        then?()
+    }
+
+    /// He springs back up into the notch, `seconds` from now (a practice run is sped up).
+    /// Anything new on the desk before then calls it off.
+    private func goBackUp(after seconds: TimeInterval = 0) {
+        guard whereabouts.out, whereabouts.place != .goingUp else { return }
+        deskTurn += 1
+        let mine = deskTurn
+        Task { @MainActor in
+            if seconds > 0 { try? await Task.sleep(for: .milliseconds(Int(seconds / speed * 1000))) }
+            guard deskTurn == mine else { return }
+            // Still on his way down: up he comes once he has landed.
+            for _ in 0..<60 where whereabouts.place == .goingDown {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard whereabouts.goUp() else {
+                flushHeld()
+                return
+            }
+            out("manager: going back up")
+            refresh()
+            await DeskPetHost.shared.goUp()
+            whereabouts.home()
+            out("manager: back in the notch")
+            if session != nil { rounds.reset(now: Date()) }
+            refresh()
+            flushHeld()
+        }
+    }
+
+    /// The end of a session: he comes down with the report card, or says it where he is.
+    private func review(_ report: Report) {
+        let line = Lines.sessionOver(report)
+        if whereabouts.place == .notch, !call.holdsTheIsland {
+            comeDown(to: landingSpot, saying: line, walking: .walk, stand: .present,
+                     then: { [weak self] in
+                         self?.effect(.review, onTheMarkOf: "present")
+                         self?.goBackUp(after: 9)
+                     })
+        } else {
+            say(line, for: 10, after: effect(.review), thenLeave: 4, pose: .present)
+        }
+    }
+
+    // MARK: Walking the floor
+
+    func setWalksTheFloor(_ on: Bool) {
+        walksTheFloor = on
+        keep(on, for: Self.floorKey)
+    }
+
+    /// A round is due: a calm session, you at the Mac, him in the notch with nothing on.
+    private func maybeWalkTheFloor(seen: Seen?) {
+        guard walksTheFloor, session != nil else { return }
+        let free = whereabouts.place == .notch && !call.holdsTheIsland && !closingNow && DeskPetHost.shared.state == .hidden
+        guard rounds.due(now: Date(), calm: mood == .watching && offence == nil && free, here: (seen?.idle ?? 0) < 60) else { return }
+        walkTheFloor()
+    }
+
+    /// He drops out of the notch, strolls off down to the Dock line, has a look at what you
+    /// are doing and goes back up. One time in two he says something.
+    func walkTheFloor() {
+        guard whereabouts.place == .notch, !call.holdsTheIsland else { return }
+        out("manager: walking the floor")
+        let screen = NSScreen.screens.first?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let start = landingSpot
+        let side: CGFloat = Bool.random() ? -1 : 1
+        let stop = NSPoint(x: start.x + side * min(screen.width * 0.28, 420), y: DeskPetHost.shared.floorHeight)
+        let line = Bool.random() ? Lines.walkingTheFloor(task: session?.task ?? "your task") : nil
+        comeDown(to: start, walking: .walk, stand: .watch, then: { [weak self] in
+            guard let self else { return }
+            let mine = self.deskTurn
+            Task { @MainActor in
+                guard await DeskPetHost.shared.move(to: stop, as: .stroll, then: .watch),
+                      self.deskTurn == mine, self.mood == .watching else { return }
+                if let line { self.say(line, for: 4, pose: .watch) }
+                self.goBackUp(after: line == nil ? 4.5 : 6)
+            }
+        })
     }
 
     // MARK: Closing
@@ -505,7 +824,6 @@ final class ManagerHost: ObservableObject {
         guard manager.mood == .closing else {
             EffectOverlay.shared.hide()
             refresh()
-            sendHome()
             return
         }
         sound("shut")
@@ -532,7 +850,10 @@ final class ManagerHost: ObservableObject {
         case true?:
             manager.closed()
             closedThings.insert(ClosedThing(name: offence.name, url: offence.url, app: offence.app, bundleID: offence.bundleID, at: Date()), at: 0)
-            say(Lines.closed(offence, task: task), buttons: [BubbleButton(answer: .reopen, title: "Reopen")], for: 8)
+            // Arms crossed by your window for a bit, then back upstairs.
+            say(Lines.closed(offence, task: task), buttons: [BubbleButton(answer: .reopen, title: "Reopen")], for: 8,
+                thenLeave: whereabouts.out ? nil : 6, pose: .wait)
+            if whereabouts.out { hangAbout(for: 7) }
         case false?:
             manager.couldNotClose()
             say(Lines.couldNotClose(offence), buttons: answers())
@@ -541,7 +862,17 @@ final class ManagerHost: ObservableObject {
             spoke = true
         }
         refresh()
-        sendHome()
+    }
+
+    /// After a close he stays by your window with his arms crossed. If all is still well
+    /// after `seconds`, he says so and goes back up.
+    private func hangAbout(for seconds: TimeInterval) {
+        let mine = deskTurn
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(seconds / speed * 1000)))
+            guard deskTurn == mine, whereabouts.place == .desk, mood == .watching else { return }
+            say(Lines.backUpstairs(), for: 3, thenLeave: 1.6, pose: .idle)
+        }
     }
 
     /// Closes the tab only if it is still where he judged it. If you moved to another
@@ -578,7 +909,7 @@ final class ManagerHost: ObservableObject {
             app.unhide()
             app.activate()
         }
-        say(Lines.reopened, for: 3)
+        say(Lines.reopened, for: 3, thenLeave: 2, pose: .idle)
     }
 
     // MARK: What you tell him
@@ -598,13 +929,27 @@ final class ManagerHost: ObservableObject {
         retime()
         out("manager: session started")
         sound("session")
-        let wait = effect(.session)
+        rounds.reset(now: Date())
         Task {
             var line = Lines.started(task: task, minutes: minutes)
             // Better said now than found out when he fails to notice anything.
             if let browser = await openBrowserHeCannotRead() { line += " " + Lines.cannotSeeTabs(in: browser.name) }
-            say(line, for: 6, after: wait)
+            kickOff(line)
         }
+    }
+
+    /// The start of a session: he comes down to say it in person, "I'm watching you", and
+    /// goes back up to watch. If he cannot come down, he says it from the notch.
+    private func kickOff(_ line: String) {
+        guard whereabouts.place == .notch, !call.holdsTheIsland else {
+            say(line, for: 6, after: effect(.session))
+            return
+        }
+        comeDown(to: landingSpot, saying: line, walking: .walk, stand: .point,
+                 then: { [weak self] in
+                     self?.effect(.session, onTheMarkOf: "point")
+                     self?.goBackUp(after: 4.5)
+                 })
     }
 
     /// A browser that is open and whose tabs macOS does not let him read. It asks for nothing.
@@ -620,9 +965,13 @@ final class ManagerHost: ObservableObject {
         if let report = manager.end(now: Date()) {
             sound("review")
             record(report)
-            say(Lines.sessionOver(report), for: 8, after: effect(.review))
+            review(report)
+        } else {
+            call.hangUp(after: 0)
+            goBackUp()
         }
-        sendHome()
+        call.stretchOver()
+        rounds.stop()
         refresh()
         retime()
         checkDesktopLater()
@@ -641,8 +990,8 @@ final class ManagerHost: ObservableObject {
         switch answer {
         case .fiveMore:
             if manager.fiveMoreMinutes(now: Date()) {
-                say(Lines.fiveMore(left: manager.session?.snoozesLeft ?? 0), for: 4)
-                sendHome()
+                say(Lines.fiveMore(left: manager.session?.snoozesLeft ?? 0), for: 4, thenLeave: 2, pose: .idle)
+                call.stretchOver()
             } else {
                 say(Lines.noMoreMinutes, buttons: answers())
             }
@@ -652,8 +1001,8 @@ final class ManagerHost: ObservableObject {
                     alwaysFine = manager.alwaysFine.sorted()
                     keep(alwaysFine, for: Self.fineKey)
                 }
-                say(Lines.thisIsWork(offence), for: 4)
-                sendHome()
+                say(Lines.thisIsWork(offence), for: 4, thenLeave: 2, pose: .idle)
+                call.stretchOver()
             }
         case .blockIt:
             if let offence = manager.blockIt() {
@@ -815,6 +1164,28 @@ final class ManagerHost: ObservableObject {
         pretended = seen
     }
 
+    /// Practice only: a made-up call on screen for a few seconds, to see how it looks.
+    private func stageCall(phase: String) {
+        let reddit = Offence(entry: "reddit.com", name: "reddit.com", kind: .site, app: "Safari", bundleID: "com.apple.Safari")
+        let lines: [(Call.Who, String)] = [
+            (.him, Lines.scold(reddit, task: session?.task ?? "Practice", pick: 2)),
+            (.you, ManagerAnswer.fiveMore.yourWords),
+            (.him, Lines.noMoreMinutes),
+        ]
+        let which: Call.Phase = phase == "ringing" ? .ringing : phase == "over" ? .over : .live
+        call.pretend(which, topic: Lines.callTopic(reddit, pick: 0), lines: which == .ringing ? [] : lines,
+                     replies: which == .live ? [BubbleButton(answer: .fiveMore, title: "5 more minutes (1 left)"),
+                                                BubbleButton(answer: .thisIsWork, title: "This is work")] : [])
+        NotificationCenter.default.post(name: .hookExpand, object: which == .ringing ? IslandView.incoming : .call)
+        out("manager call: staged \(phase)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+            MainActor.assumeIsolated {
+                self?.call.forget()
+                NotificationCenter.default.post(name: .islandCollapse, object: nil)
+            }
+        }
+    }
+
     /// micromanager://manager/… (the list is in the README). Practice only: a link can
     /// never start him watching you, and never closes or moves anything real.
     func handle(link url: URL) {
@@ -837,15 +1208,35 @@ final class ManagerHost: ObservableObject {
                 pretend(seen: nil)
             }
         case "/answer":
+            // On a call an answer goes in through the call, as a click on its chip would.
+            func reply(_ said: ManagerAnswer) {
+                if call.isOn { call.choose(BubbleButton(answer: said, title: said.yourWords)) } else { answer(said) }
+            }
             switch value("say") {
-            case "five":   answer(.fiveMore)
-            case "work":   answer(.thisIsWork)
-            case "block":  answer(.blockIt)
-            case "reopen": answer(.reopen)
+            case "five":   reply(.fiveMore)
+            case "work":   reply(.thisIsWork)
+            case "block":  reply(.blockIt)
+            case "reopen": reply(.reopen)
             case "leave":  answer(.leaveIt)
             case "now":    answer(.doItNow)
+            // His call's own buttons.
+            case "pickup":  call.pickUp()
+            case "decline": call.decline()
+            case "hangup":  call.leave()
+            case "mic":     call.pressMic()
             default:       break
             }
+        case "/call":
+            // /call alone rings as "Try it" on the Manager page does. /call?phase=ringing|live|over
+            // puts a made-up call in the island for 8 seconds, to look at. Neither changes anything else.
+            if let phase = value("phase") {
+                stageCall(phase: phase)
+            } else {
+                tryCall()
+            }
+        case "/floor":
+            // /floor: he walks the floor now, as he does now and then in a calm session.
+            walkTheFloor()
         case "/duty":
             setOnDuty(value("on") == "yes")
         case "/claude":

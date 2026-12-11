@@ -75,6 +75,17 @@ struct ManagerPage: View {
                         HubToggle(on: Binding(get: { manager.bigEffects }, set: { manager.setBigEffects($0) }))
                     }
                     HubDivider()
+                    HubRow(title: "He calls you",
+                           detail: "When he notices you drifting, the notch rings and opens into a call. You can answer, decline (he answers anyway) or hang up (he rings back). He hangs up when you get back to work. If he gets cross he leaves the call and comes down to your desk.") {
+                        Button("Try it") { manager.tryCall() }
+                            .buttonStyle(HubButtonStyle(small: true))
+                    }
+                    HubDivider()
+                    HubRow(title: "Walks the floor",
+                           detail: "Now and then in a calm session he drops out of the notch, strolls about, has a look at what you are doing and goes back up.") {
+                        HubToggle(on: Binding(get: { manager.walksTheFloor }, set: { manager.setWalksTheFloor($0) }))
+                    }
+                    HubDivider()
                     HubRow(title: "Say it out loud",
                            detail: "He reads his lines in the Mac's own voice. Off unless you switch it on.") {
                         HubToggle(on: Binding(get: { manager.speaks }, set: { manager.setSpeaks($0) }))

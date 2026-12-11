@@ -161,6 +161,10 @@ public struct Manager: Sendable {
     public var asksClaude = false
     /// Things you have told him are work, for good.
     public var alwaysFine: Set<String> = []
+    /// He is not out by your window: on a call, in the notch, or on his way down. The user's
+    /// rule is that he cannot close anything from there, so the ladder waits at the walk over
+    /// and the countdown starts in full once he is down. The app keeps this up to date.
+    public var outOfReach = false
 
     public private(set) var session: Session?
     public private(set) var mood = Mood.off
@@ -312,6 +316,11 @@ public struct Manager: Sendable {
         } else if !found.canAct {
             // He cannot do anything about it, so he stops at telling you off.
             rung = off >= ladder.scold ? .scolding : off >= ladder.doubt ? .suspicious : .watching
+        } else if outOfReach && off >= ladder.march {
+            // Not by your window yet: no countdown and no close. The time waits at the
+            // countdown's start, so it begins in full when he gets there.
+            off = min(off, ladder.countdown - 0.001)
+            rung = .marching
         } else if off >= ladder.close {
             rung = .closing
         } else if off >= ladder.countdown {

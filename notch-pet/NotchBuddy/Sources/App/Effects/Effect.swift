@@ -54,6 +54,25 @@ struct Paint: Codable, Equatable, Hashable {
     static let pink = Paint(250, 152, 188)
     static let hotPink = Paint(240, 84, 152)
     static let slate = Paint(63, 102, 107)
+    // The soft set, after the menus of a cosy village game the user gave as the look
+    // (11 Dec 2026): cream, sage, leaf, teal, mustard, coral and rose, all warm and quiet,
+    // and warm brown wherever there was black.
+    static let milk = Paint(255, 249, 234)
+    static let sage = Paint(184, 208, 152)
+    static let fern = Paint(122, 178, 108)
+    static let teal = Paint(62, 170, 156)
+    static let pond = Paint(52, 138, 130)
+    static let mustard = Paint(232, 198, 98)
+    static let coral = Paint(224, 120, 92)
+    static let peach = Paint(244, 182, 140)
+    static let rose = Paint(214, 134, 154)
+    static let blush = Paint(244, 196, 204)
+    static let mist = Paint(166, 212, 218)
+    static let bark = Paint(148, 112, 76)
+    /// The line round things, as the game draws it: a warm brown, never black.
+    static let brownLine = Paint(112, 86, 58)
+    /// The dark of a burst: a deep warm brown, never black.
+    static let cocoa = Paint(74, 59, 44)
     // The plain ones, which a file may name.
     static let yellow = Paint(255, 219, 26)
     static let orange = Paint(245, 124, 32)
@@ -159,8 +178,9 @@ struct Effect: Codable, Equatable {
     var wash = 0.3
     /// How hard it shakes, 0 to 1.
     var shake = 0.5
-    /// The big word's size, as a share of the screen's height.
-    var size = 0.24
+    /// The big word's size, as a share of his height unit (`EffectArt.unit`). Kept small next to
+    /// him: the user found the words "way too big compared to the pet" (11 Dec 2026).
+    var size = 0.14
     /// The big word's tilt, in degrees.
     var tilt = -8.0
     /// How long it stays, in seconds.
@@ -196,11 +216,11 @@ struct Effect: Codable, Equatable {
     /// How much the letters swell, to make them heavier still.
     var puff = 0.032
     /// The swell and the line keep the letters' corners sharp. Off, they are rounded.
-    var sharp = true
+    var sharp = false
     /// How wide the letters are drawn. 1 is as the font has them.
     var wide = 1.08
     /// How far the letters lean, in degrees.
-    var slant = 12.0
+    var slant = 8.0
     /// How far each letter sits over the next. Below 0 they stand apart.
     var close = -0.02
     /// The big word in two rows: how many of its letters go on the top row, with the rest
@@ -221,8 +241,8 @@ struct Effect: Codable, Equatable {
     /// The bulges behind the word, from the nearest out: how far each reaches past the
     /// one before. 0 leaves one out.
     var band1Width = 0.1
-    var band2Width = 0.16
-    var band3Width = 0.12
+    var band2Width = 0.0
+    var band3Width = 0.0
     /// How far each bulge is pushed down and to the right of the one before, for depth.
     var bandShift = 0.02
     /// How far a hard shadow drops. 0 is none.
@@ -252,35 +272,35 @@ struct Effect: Codable, Equatable {
     /// grey is mixed into the bulges, the rays, the dots, the line under the word and the
     /// mark. It takes the neon out without making anything lighter. 0 is the colours as
     /// they were picked, which is loud. The word itself is left alone.
-    var dull = 0.3
+    var dull = 0.08
     /// How much white is mixed into those same colours, 0 to 0.9. A little softens them.
     /// A lot, and the colour around white letters reads as a glow.
-    var pale = 0.1
+    var pale = 0.0
 
     // The colours. Each is "#RRGGBB" in the file, and each is one solid colour.
 
     /// The big word.
-    var colour = Paint.white
+    var colour = Paint.milk
     /// The big word at its bottom, if it is to fade. The same as `colour`, it does not.
-    var fade = Paint.white
+    var fade = Paint.milk
     /// The line round each letter, if there is one.
-    var outline = Paint.black
+    var outline = Paint.brownLine
     /// The bulges behind the word, from the nearest out. These say what kind of moment it is.
-    var band1 = Paint.tangerine
-    var band2 = Paint.pink
-    var band3 = Paint.tangerine
+    var band1 = Paint.coral
+    var band2 = Paint.peach
+    var band3 = Paint.brownLine
     /// The hard shadow, if there is one.
-    var shade = Paint.black
+    var shade = Paint.cocoa
     /// The smaller line under the big word.
-    var underColour = Paint.cream
+    var underColour = Paint.milk
     /// The mark by the big word's corner.
-    var markColour = Paint.cream
+    var markColour = Paint.milk
     /// The halftone dots.
-    var dotColour = Paint.pink
+    var dotColour = Paint.peach
     /// The dark of the burst: the focus lines, the rings' edge, the black impact frame, the dimming.
-    var ink = Paint.black
+    var ink = Paint.cocoa
     /// The light of the burst: what whitens, the flash, the white impact frame, the spark's middle.
-    var paper = Paint.white
+    var paper = Paint.milk
 
     /// The heaviest plain letters that come with macOS, and round ones.
     static let blockFont = "HiraginoSans-W9"
@@ -553,77 +573,81 @@ struct Effect: Codable, Equatable {
         return made
     }
 
-    /// The word in white, and behind it bulges in two colours that say what kind of moment
-    /// it is: `deep` next to the letters and outermost, so that white letters stand out
-    /// against it even when the colours are washed out, and `light` between them.
+    /// The word in cream with one warm brown line round it, as the cosy village game draws
+    /// its words: the user found stacked colour outlines too busy ("too many colours going
+    /// on the text", 11 Dec 2026). The moment's colours stay on what is round the word (the
+    /// dots and marks), and wait in the two outer bulges, which are off unless widened.
     mutating func dress(_ light: Paint, _ deep: Paint) {
-        colour = .white
-        fade = .white
-        band1 = deep
-        band2 = light
-        band3 = deep
+        colour = .milk
+        fade = .milk
+        band1 = .brownLine
+        band2 = deep
+        band3 = light
         dotColour = light
-        // The line under the word is there to be read: white, like the word.
-        underColour = .white
-        markColour = light.mixed(with: .white, 0.5)
+        // The line under the word is there to be read: cream, like the word.
+        underColour = .milk
+        markColour = light.mixed(with: .milk, 0.5)
     }
 
     /// How each moment comes. The big word is a sound effect, in Japanese: a bang, a stare,
     /// a gasp, clapping. Anything he says to you, or that explains what is going on, is
-    /// the line under it, in English, because the people this is for read English. The words are white, and the colours behind them carry the
-    /// meaning: orange red for a telling-off, with pink, lemon or lime; sky blue, green and
-    /// pink for the good ones. A bright Y2K set, after a picture the user gave. Yours to change.
+    /// the line under it, in English, because the people this is for read English. The words are cream with one warm brown line, small next to
+    /// him, and the colours round them carry the meaning: coral for a telling-off, with
+    /// peach, mustard or sage; teal, leaf and rose for the good ones. A soft, warm set after
+    /// the cosy village game the user gave as the look, with warm brown in place of black.
+    /// Yours to change.
     static func plain(_ moment: Moment) -> Effect {
         var e = Effect()
         switch moment {
         case .suspicious:   // the stare
             e.words = "ジーッ…"; e.topRow = 2
-            e.lines = false; e.tone = true; e.reach = 0.3; e.wash = 0; e.shake = 0.15
-            e.size = 0.09; e.tilt = -4; e.seconds = 1.4; e.talk = 0
-            e.dress(.mint, .slate)
+            // No dotted glow round him: the user found it out of the cosy theme (11 Dec 2026).
+            e.lines = false; e.tone = false; e.reach = 0.3; e.wash = 0; e.shake = 0.15
+            e.size = 0.06; e.tilt = -4; e.seconds = 1.4; e.talk = 0
+            e.dress(.sage, .pond)
         case .scold:        // "Eh!? What are you doing!?" The shock: two stark frames, then the burst.
             e.words = "えっ！？"; e.small = "What are you doing!?"; e.topRow = 2
             e.lines = false; e.flash = true; e.reach = 0.55; e.wash = 0; e.shake = 0.7
-            e.size = 0.17; e.tilt = -7; e.seconds = 1.7; e.talk = 1.4
-            e.frames = 2; e.dark = 0.8
-            e.dress(.pink, .tangerine)
+            e.size = 0.1; e.tilt = -7; e.seconds = 1.7; e.talk = 1.4
+            e.frames = 2; e.dark = 0.7
+            e.dress(.peach, .coral)
         case .march:        // the rumble of something coming
             e.words = "ゴゴゴゴ"; e.place = .sides; e.upright = true
             e.lines = false; e.reach = 0.5; e.wash = 0; e.shake = 0.5
-            e.size = 0.11; e.tilt = 6; e.seconds = 1.8; e.talk = 1.2
-            e.dress(.tangerine, .slate)
+            e.size = 0.07; e.tilt = 6; e.seconds = 1.8; e.talk = 1.2
+            e.dress(.mustard, .bark)
         case .count:        // the number is put in as it counts
             e.words = "3"
             e.lines = false; e.reach = 0.45; e.wash = 0; e.shake = 0.3
-            e.size = 0.2; e.tilt = 0; e.seconds = 0.7; e.talk = 0
-            e.dress(.lemon, .tangerine)
+            e.size = 0.12; e.tilt = 0; e.seconds = 0.7; e.talk = 0
+            e.dress(.mustard, .coral)
         case .shut:         // bang: the whole of a hit, as his arms come down
             e.words = "バンッ！"; e.topRow = 2
             e.lines = false; e.flash = true; e.reach = 0.6; e.wash = 0; e.shake = 1
-            e.size = 0.19; e.tilt = -10; e.seconds = 1.2; e.talk = 0
-            e.frames = 3; e.dark = 0.88; e.spark = 0.2; e.ring = 0.8; e.shards = true; e.smear = true
-            e.dress(.lime, .tangerine)
+            e.size = 0.11; e.tilt = -10; e.seconds = 1.2; e.talk = 0
+            e.frames = 3; e.dark = 0.78; e.spark = 0.2; e.ring = 0.8; e.shards = true; e.smear = true
+            e.dress(.sage, .coral)
         case .thump:        // thud: he thumps the desk back at you. Small, and soon over.
             e.words = "ドンッ"
             e.lines = false; e.reach = 0.3; e.wash = 0; e.shake = 0.6
-            e.size = 0.08; e.tilt = -8; e.seconds = 0.6; e.talk = 0
-            e.frames = 1; e.dark = 0.6; e.spark = 0.1; e.ring = 0.5; e.shards = true
-            e.dress(.lemon, .lime)
+            e.size = 0.05; e.tilt = -8; e.seconds = 0.6; e.talk = 0
+            e.frames = 1; e.dark = 0.5; e.spark = 0.1; e.ring = 0.5; e.shards = true
+            e.dress(.mustard, .fern)
         case .relief:       // a smile
             e.words = "ニコッ"; e.small = "Back on task!"
             e.lines = false; e.reach = 0.4; e.wash = 0; e.shake = 0.1
-            e.size = 0.14; e.tilt = -6; e.seconds = 1.1; e.talk = 0.8
-            e.dress(.lemon, .leaf)
+            e.size = 0.085; e.tilt = -6; e.seconds = 1.1; e.talk = 0.8
+            e.dress(.mustard, .fern)
         case .session:      // the sound of snapping to attention
             e.words = "シャキーン"; e.small = "Focus time!"; e.topRow = 2
             e.lines = false; e.reach = 0.55; e.wash = 0; e.shake = 0.2
-            e.size = 0.16; e.tilt = -5; e.seconds = 1.3; e.talk = 1.0
-            e.dress(.cyan, .ocean)
+            e.size = 0.095; e.tilt = -5; e.seconds = 1.3; e.talk = 1.0
+            e.dress(.mist, .teal)
         case .review:       // clapping
             e.words = "パチパチ"; e.small = "Good work!"; e.topRow = 2
             e.lines = false; e.reach = 0.4; e.wash = 0; e.shake = 0
-            e.size = 0.12; e.tilt = -4; e.seconds = 1.4; e.talk = 1.1
-            e.dress(.pink, .hotPink)
+            e.size = 0.075; e.tilt = -4; e.seconds = 1.4; e.talk = 1.1
+            e.dress(.blush, .rose)
         }
         return e
     }

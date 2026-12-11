@@ -38,6 +38,11 @@ Springs only: response 0.28–0.45s, damping 0.7–0.85. No linear or ease-in-ou
 - `ConvertCard`: list of 3–5 target formats as pills, one tap converts, result row with Reveal / Copy.
 - `TextResultCard`: original (dimmed) above, result below, Replace / Copy buttons, action name as the header.
 
+## The manager's call
+When he notices you drifting he calls you, and the notch grows into his call. For now it is a dark video call laid out as the usual meeting app has it (the user's ask, 11 Dec 2026). Two views, both the island's own: `incoming` (a 440 pt dark pill: his round picture with blue rings going out, "Manager" and the meeting's title, a red decline whose thin white ring runs out as it rings, and a green pick up) and `call` (the full width, 300 pt: a top band clear of the notch with "Taking notes" and a red dot on one side and how long the call has run on the other; his picture on the left at 348 by 196 with his name in white at its bottom left, and a blue line round it while he types; the chat beside it as plain lines with a name and a time over each run, and your answers as round-ended buttons under it; and a row along the bottom with the time and the meeting's name on the left, your mic, your camera and the red hang-up in the middle, and the people and chat icons on the right). There is no closing countdown on the call: he only counts down and closes from your window, out on the desk. He is the island's one character, moved into the picture and cut to it. What sits over him (his name, the blue line, "Call ended") is a layer above him. There is no picture of you: he is the only one on screen. Whatever he says under the notch or on the desk is words alone with no box, white with a dark edge so they read on anything, with the same answer buttons. Every colour and font is a `meet…` token in `NotchTheme`.
+
+When he gets cross he leaves the call and drops out of the notch onto the desk. He is never on a call and on the desk at once. On the desk his words go in his text box, with your answers as small buttons under them (`chip…` in `DeskStyle`, filled from the notch's pill colours).
+
 ## Screens
 - Compact bar / notch (existing)
 - Expanded island with drop sequence → Choose card (now: Convert · Ask Claude · Email)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Every animation the character can be asked to play. The same list is in
+/// Every animation the character can be asked to play (30 of them). The same list is in
 /// notch-pet/docs/AVATAR.md, for whoever animates him.
 public enum ClipList {
     public struct Entry: Equatable, Sendable {
@@ -29,6 +29,8 @@ public enum ClipList {
         Entry(name: "scold", loops: true, playsFor: "Telling you off", standIn: "alert"),
         Entry(name: "march", loops: true, playsFor: "Walking over to the window", standIn: "walk"),
         Entry(name: "close", loops: true, playsFor: "Shutting the tab", standIn: "alert"),
+        Entry(name: "stroll", loops: true, playsFor: "Walking the floor in a calm session", standIn: "walk"),
+        Entry(name: "wait", loops: true, playsFor: "Arms crossed by your window after a close, until you are back on task", standIn: "suspicious"),
         Entry(name: "gulp", loops: false, playsFor: "A file is dropped on him", standIn: nil),
         Entry(name: "blink", loops: false, playsFor: "Now and then, and when his state changes", standIn: nil),
         Entry(name: "greet", loops: false, playsFor: "The app starts", standIn: nil),
@@ -38,6 +40,10 @@ public enum ClipList {
         Entry(name: "listening", loops: false, playsFor: "He starts listening to you", standIn: nil),
         Entry(name: "box", loops: false, playsFor: "Turning into the box that swallows a file", standIn: nil),
         Entry(name: "notice", loops: false, playsFor: "The moment he catches you drifting", standIn: nil),
+        Entry(name: "emerge", loops: false, playsFor: "Dropping out of the notch onto the desk (hit on the landing)", standIn: nil),
+        Entry(name: "retreat", loops: false, playsFor: "Springing back up into the notch (hit on the take-off)", standIn: nil),
+        Entry(name: "point", loops: false, playsFor: "“I'm watching you”, at the start of a session (hit on the point)", standIn: nil),
+        Entry(name: "present", loops: false, playsFor: "Holding up the report card at the end of a session (hit when it is up)", standIn: nil),
     ]
 
     public static let names: [String] = all.map(\.name)
@@ -99,7 +105,7 @@ public struct Coverage: Equatable, Sendable {
     public var found: Int { rows.filter { $0.status == .found }.count }
     public var wanted: Int { rows.count }
 
-    /// "5 of 24 clips. Missing: ..." in one line.
+    /// "5 of 30 clips. Missing: ..." in one line.
     public var summary: String {
         let missing = rows.filter { $0.status != .found }.map(\.name)
         var words = "\(found) of \(wanted) clips."
