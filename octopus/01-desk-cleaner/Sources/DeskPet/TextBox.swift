@@ -31,6 +31,17 @@ final class TextBox: NSView, NSTextFieldDelegate {
     private var maxWidth: CGFloat { style.boxMaxWidth }
     /// The answers are a tab bar along the bottom, not chips.
     private var tabbed: Bool { style.trayFill != nil }
+    /// The answers are a cosy dialogue's choices, one to a line with a pointer by the picked one.
+    private var pointed: Bool { style.chipPointer != nil && !tabbed }
+    /// Room between the words and the answers.
+    private var chipTop: CGFloat { style.chipTop ?? style.chipGap + 2 }
+    /// How his words wrap, with the style's room between lines.
+    private var paragraph: NSParagraphStyle {
+        let wrap = NSMutableParagraphStyle()
+        wrap.lineBreakMode = .byWordWrapping
+        wrap.lineSpacing = style.textLineSpacing
+        return wrap
+    }
     private var trayHeight: CGFloat { tabbed && !chips.isEmpty ? style.tabRise + style.tabRow + style.tabBelow : 0 }
 
     override init(frame: NSRect) {
@@ -99,16 +110,16 @@ final class TextBox: NSView, NSTextFieldDelegate {
         field.drawsBackground = false
         field.backgroundColor = .clear
         field.stringValue = message
-        if style.textShadow.alphaComponent > 0 {
-            let shadow = NSShadow()
-            shadow.shadowColor = style.textShadow
-            shadow.shadowBlurRadius = style.textShadowRadius
-            shadow.shadowOffset = .zero
-            let wrap = NSMutableParagraphStyle()
-            wrap.lineBreakMode = .byWordWrapping
-            field.attributedStringValue = NSAttributedString(string: message, attributes: [
-                .font: font, .foregroundColor: style.text, .shadow: shadow, .paragraphStyle: wrap,
-            ])
+        if style.textShadow.alphaComponent > 0 || style.textLineSpacing > 0 {
+            var words: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: style.text, .paragraphStyle: paragraph]
+            if style.textShadow.alphaComponent > 0 {
+                let shadow = NSShadow()
+                shadow.shadowColor = style.textShadow
+                shadow.shadowBlurRadius = style.textShadowRadius
+                shadow.shadowOffset = .zero
+                words[.shadow] = shadow
+            }
+            field.attributedStringValue = NSAttributedString(string: message, attributes: words)
         }
         // His words alone, with nothing behind them, when the style says so.
         back.isHidden = style.speechBare
@@ -125,7 +136,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
         hovered = nil
         chips.forEach { $0.removeFromSuperview() }
         chips = titles.enumerated().map { place, title in
-            let chip = Chip(title: title, style: style, first: place == 0, tabbed: tabbed)
+            let chip = Chip(title: title, style: style, first: place == 0, tabbed: tabbed, pointed: pointed)
             chip.tag = place
             chip.target = self
             chip.action = #selector(chosen(_:))
@@ -138,10 +149,16 @@ final class TextBox: NSView, NSTextFieldDelegate {
             return chip
         }
         back.tongue = nil
+        if pointed { showPicked(animated: false) }
     }
 
     /// The tongue under the picked tab, its words in the picked colour, and lines between the rest.
     private func showPicked(animated: Bool) {
+        if pointed, !chips.isEmpty {
+            let picked = min(hovered ?? 0, chips.count - 1)
+            for (place, chip) in chips.enumerated() { chip.picked = place == picked }
+            return
+        }
         guard tabbed, !chips.isEmpty else { back.tabs = nil; return }
         let picked = min(hovered ?? 0, chips.count - 1)
         for (place, chip) in chips.enumerated() { chip.picked = place == picked }
@@ -166,7 +183,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
         var x: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
         for chip in chips {
             let w = min(chip.wantedWidth, width)
-            if x > 0, x + w > width {
+            if x > 0, x + w > width || pointed {
                 x = 0
                 row += 1
             }
@@ -183,10 +200,12 @@ final class TextBox: NSView, NSTextFieldDelegate {
     private(set) var wantedSize = NSSize(width: 150, height: 31)
 
     private func measure(_ string: String, _ font: NSFont, width: CGFloat) -> NSSize {
+        var attributes: [NSAttributedString.Key: Any] = [.font: font]
+        if font == self.font, style.textLineSpacing > 0 { attributes[.paragraphStyle] = paragraph }
         let box = (string as NSString).boundingRect(
             with: NSSize(width: width, height: 400),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: font]
+            attributes: attributes
         )
         return NSSize(width: ceil(box.width), height: ceil(box.height))
     }
@@ -196,7 +215,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
         let shown = field.stringValue.isEmpty ? placeholder : field.stringValue
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
         var textSize = measure(shown.isEmpty ? " " : shown, font, width: inner)
-        textSize.height = min(max(textSize.height, lineHeight), lineHeight * 4)
+        textSize.height = min(max(textSize.height, lineHeight), (lineHeight + style.textLineSpacing) * 4)
         var width = textSize.width
         var height = textSize.height + padY * 2
         if !caption.isHidden {
@@ -213,7 +232,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
         } else if !chips.isEmpty {
             let places = chipPlaces(width: inner)
             width = max(width, places.widest)
-            height += places.height + style.chipGap + 2
+            height += places.height + chipTop
         }
         // A little spare room so the caret never forces a wrap.
         let wanted = NSSize(width: min(max(width + padX * 2 + 10, minWidth, tabs), maxWidth), height: height)
@@ -256,8 +275,8 @@ final class TextBox: NSView, NSTextFieldDelegate {
                 chip.frame = NSRect(x: inner.minX + 2 + place.minX, y: inner.minY + places.height - place.maxY,
                                     width: place.width, height: place.height)
             }
-            inner.origin.y += places.height + style.chipGap + 2
-            inner.size.height -= places.height + style.chipGap + 2
+            inner.origin.y += places.height + chipTop
+            inner.size.height -= places.height + chipTop
         }
         if caption.isHidden {
             field.frame = inner
@@ -435,6 +454,7 @@ private final class Chip: NSButton {
     private let words: String
     private let symbol: String?
     private let tabbed: Bool
+    private let pointed: Bool
     private let first: Bool
     /// The picked tab: the tongue is under it and its words take the picked colour.
     var picked = false { didSet { if picked != oldValue { needsDisplay = true } } }
@@ -443,19 +463,20 @@ private final class Chip: NSButton {
     var onHover: ((Bool) -> Void)?
     private var tracking: NSTrackingArea?
 
-    init(title: String, style: DeskStyle, first: Bool, tabbed: Bool) {
+    init(title: String, style: DeskStyle, first: Bool, tabbed: Bool, pointed: Bool = false) {
         self.style = style
         self.words = title
         self.symbol = tabbed ? style.chipSymbol?(title) : nil
         self.tabbed = tabbed
+        self.pointed = pointed
         self.first = first
         super.init(frame: .zero)
         isBordered = false
         bezelStyle = .regularSquare
         setButtonType(.momentaryChange)
         lineBreakMode = .byTruncatingTail
-        if tabbed {
-            // The tab draws its own icon and words.
+        if tabbed || pointed {
+            // The tab, or the choice, draws its own icon or pointer and words.
             self.title = ""
             setAccessibilityLabel(words)
             return
@@ -490,6 +511,21 @@ private final class Chip: NSButton {
     /// The pill is drawn here, under the title, so a picture of the box has it too. A tab
     /// draws its icon and words, centred.
     override func draw(_ dirtyRect: NSRect) {
+        if pointed {
+            // A choice: the pointer (only by the picked one, its room kept by the rest) and the words.
+            let ink = picked ? style.chipFirstText ?? style.chipText : style.chipText
+            let mark = style.chipPointerSize
+            let textSize = (words as NSString).size(withAttributes: [.font: style.chipFont])
+            if picked, let colour = style.chipPointer {
+                colour.setFill()
+                Chip.pointer(in: NSRect(x: style.chipPadX, y: (bounds.height - mark.height) / 2,
+                                        width: mark.width, height: mark.height)).fill()
+            }
+            (words as NSString).draw(at: NSPoint(x: style.chipPadX + mark.width + style.chipPointerGap,
+                                                 y: (bounds.height - textSize.height) / 2),
+                                     withAttributes: [.font: style.chipFont, .foregroundColor: ink])
+            return
+        }
         if tabbed {
             let ink = picked ? style.chipFirstText ?? style.chipText : style.chipText
             let image = icon(fit, ink: ink)
@@ -540,7 +576,28 @@ private final class Chip: NSButton {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     var wantedWidth: CGFloat {
-        ceil(attributedTitle.size().width) + style.chipPadX * 2
+        if pointed {
+            let text = (words as NSString).size(withAttributes: [.font: style.chipFont]).width
+            return ceil(style.chipPadX + style.chipPointerSize.width + style.chipPointerGap + text + (style.chipPadRight ?? style.chipPadX))
+        }
+        return ceil(attributedTitle.size().width) + style.chipPadX * 2
+    }
+
+    /// The pointer: a soft triangle pointing right, drawn in a 10 by 12 box and scaled to `rect`
+    /// (the same shape as the app's `CosyPointer`).
+    static func pointer(in rect: NSRect) -> NSBezierPath {
+        let sx = rect.width / 10, sy = rect.height / 12
+        func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: rect.minX + x * sx, y: rect.minY + y * sy) }
+        let p = NSBezierPath()
+        p.move(to: pt(1.6, 0.345))
+        p.line(to: pt(8.8, 4.845))
+        p.curve(to: pt(8.8, 7.045), controlPoint1: pt(9.8, 5.578), controlPoint2: pt(9.8, 6.311))
+        p.line(to: pt(1.6, 11.545))
+        p.curve(to: pt(0, 10.645), controlPoint1: pt(0.533, 12.211), controlPoint2: pt(0, 11.911))
+        p.line(to: pt(0, 1.245))
+        p.curve(to: pt(1.6, 0.345), controlPoint1: pt(0, -0.022), controlPoint2: pt(0.533, -0.322))
+        p.close()
+        return p
     }
 
     /// The stage never becomes the app in front, so the first click has to count.

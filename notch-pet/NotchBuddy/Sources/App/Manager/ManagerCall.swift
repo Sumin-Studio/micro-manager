@@ -7,22 +7,45 @@ import SwiftUI
 /// `photo` and `tile` (through `IslandConst.viewLayouts`) to put him in his picture, and
 /// `ManagerCallView` draws round the same frames.
 enum CallLayout {
-    /// While it rings: a dark pill under the notch, his round picture on the left with his name
-    /// beside it, and decline and pick up on the right.
-    static let ringSize = CGSize(width: 440, height: 96)
-    static let ringBand: CGFloat = 34
-    static let photo = CGRect(x: 20, y: 40, width: 46, height: 46)
-    static let photoCorner: CGFloat = 23
+    /// While it rings: a frosted pill under the notch, his picture on the left with his name
+    /// and the meeting beside it, and decline and pick up on the right.
+    static let ringSize = CGSize(width: 440, height: 104)
+    static let ringBand: CGFloat = 36
+    static let ringCorner: CGFloat = 32
+    static let photo = CGRect(x: 22, y: 40, width: 52, height: 52)
+    static let photoCorner: CGFloat = 16
 
-    /// On the call, laid out as a video call: the notch's own band on top, his picture on the
-    /// left, the chat beside it, and the call's row along the bottom (the time and the meeting
-    /// on the left, the round buttons in the middle).
-    static let callSize = CGSize(width: IslandConst.expandedWidth, height: 300)
+    /// On the call, as Simon drew it (Figma "Island"): his picture on the left with his name tag
+    /// on its corner and the call's buttons under it, and the chat pane on the right, its tabs
+    /// up in the band beside the notch.
+    static let callSize = CGSize(width: IslandConst.expandedWidth, height: 298)
+    static let callCorner: CGFloat = Cosy.Corner.island
     static let band: CGFloat = 40
-    static let tile = CGRect(x: 14, y: band, width: 348, height: 196)
-    static let tileCorner: CGFloat = 12
-    static let chat = CGRect(x: tile.maxX + 16, y: band, width: callSize.width - tile.maxX - 30, height: tile.height)
-    static let controls = CGRect(x: 0, y: tile.maxY + 8, width: callSize.width, height: callSize.height - tile.maxY - 20)
+    static let tile = CGRect(x: 15, y: 43, width: 180, height: 185)
+    static let tileCorner: CGFloat = Cosy.Corner.pane
+    /// The tag's top left, before it leans.
+    static let nameTag = CGPoint(x: 10, y: 31)
+    static let controls = CGRect(x: 0, y: 235, width: 204, height: 54)
+    /// The chat pane, from the top of its tabs to its bottom: the pane's body starts
+    /// `Cosy.Size.tabHeight` down.
+    static let pane = CGRect(x: 204, y: 8, width: callSize.width - 204 - Cosy.Space.inset, height: callSize.height - 8 - 9)
+    /// Where each tab starts, from the pane's left: right-aligned, 6 apart.
+    static func tabX(_ place: Int, of count: Int) -> CGFloat {
+        pane.width - Cosy.Space.inset - CGFloat(count - place) * Cosy.Size.tabWidth - CGFloat(count - 1 - place) * 6
+    }
+
+    /// The cat in his picture: big, his head and shoulders filling it, as a face on a call.
+    static let botDiameter: CGFloat = tile.height * 1.12
+    static let botCentre = CGPoint(x: tile.midX, y: tile.midY + tile.height * 0.14)
+
+    /// The island's bottom corners for a call view. nil for any other view.
+    static func corner(for view: IslandView) -> CGFloat? {
+        switch view {
+        case .incoming: return ringCorner
+        case .call:     return callCorner
+        default:        return nil
+        }
+    }
 
     /// What he is cut to while he is in a call view: his picture. nil for any other view.
     static func botMask(for view: IslandView) -> (rect: CGRect, corner: CGFloat)? {

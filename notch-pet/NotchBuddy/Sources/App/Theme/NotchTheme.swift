@@ -42,109 +42,6 @@ enum NotchTheme {
     static let cornerCard: CGFloat = 10
     static let cornerPill: CGFloat = 7
 
-    // MARK: Chrome: his call and his speech bubbles
-    //
-    // Simon's pick (10 Dec 2026, from a picture of a phone's music player on X): the "chrome"
-    // shapes, kept crisp (11 Dec, after a review against the post): panes with one line round
-    // each part, a sunk tray for the tabs with the picked tab a tongue cut out of the pane
-    // above, almost no drop shadow, and the accent on two things only: the picked tab and the
-    // one round button. Its colours were then toned down to a cosy village game's (below).
-    // The call (Manager/ManagerCallView), the bubble under the notch (ManagerBubble) and his
-    // box on the desk (DeskPetHost.applyStyle) all take these.
-    // Soft and warm, after the cosy village game's menus the user gave as the look (11 Dec 2026):
-    // cream panes, a warm tan line round each part, brown ink in place of near-black, and
-    // one teal accent (the picked tab and the one round button) in place of pink.
-    static let chromePanel    = Color(red: 1.000, green: 0.984, blue: 0.937)       // #FFFBEF a pane, and the tongue
-    static let chromeTop      = Color(red: 1.000, green: 0.992, blue: 0.965)       // #FFFDF6 a bar: near white at the top
-    static let chromeBottom   = Color(red: 0.957, green: 0.933, blue: 0.863)       // #F4EEDC going warm cream at the bottom
-    static let chromeTray     = Color(red: 0.937, green: 0.902, blue: 0.812)       // #EFE6CF the sunk tray the tabs sit in
-    static let chromeRim      = Color.white                                         // the lit inside of a top edge
-    static let chromeEdge     = Color(red: 0.718, green: 0.659, blue: 0.557)       // #B7A88E the warm line round every part
-    static let chromeSunk     = Color(red: 0.420, green: 0.333, blue: 0.227).opacity(0.20) // inside a sunk tray's top edge
-    static let chromeShadow   = Color(red: 0.290, green: 0.231, blue: 0.169).opacity(0.10) // the little there is, under a knob
-    static let chromeKnobTop    = Color(red: 1.000, green: 0.996, blue: 0.980)     // raised parts: knobs, his lines, the name tag
-    static let chromeKnobBottom = Color(red: 0.965, green: 0.941, blue: 0.878)     // #F6F0E0
-
-    static let chromeInk      = Color(red: 0.290, green: 0.231, blue: 0.169)       // #4A3B2B titles: cocoa, never black
-    static let chromeText     = Color(red: 0.353, green: 0.282, blue: 0.212)       // #5A4836 what he says
-    static let chromeTabInk   = Color(red: 0.478, green: 0.416, blue: 0.333)       // #7A6A55 a tab not picked, a knob's icon
-    static let chromeMuted    = Color(red: 0.627, green: 0.565, blue: 0.478)       // #A0907A under the title, the call's own lines
-    static let chromeDivider  = Color(red: 0.863, green: 0.812, blue: 0.706)       // #DCCFB4 between tabs
-    static let chromeBadge    = Color(red: 0.725, green: 0.663, blue: 0.553)       // #B9A98D the small tag by his name
-    static let chromeRingTrack = Color(red: 0.878, green: 0.835, blue: 0.745)      // #E0D5BE the dial's horseshoe
-    static let chromeRing     = Color(red: 0.549, green: 0.478, blue: 0.384)       // #8C7A62 the part of it left, and its numbers
-    static let chromeArtEdge  = Color(red: 0.420, green: 0.333, blue: 0.227).opacity(0.55) // the warm line round his picture
-
-    static let chromeAccent       = Color(red: 0.165, green: 0.616, blue: 0.565)   // #2A9D90 the picked tab
-    static let chromeAccentTop    = Color(red: 0.373, green: 0.780, blue: 0.710)   // #5FC7B5 the round button, lit from the top
-    static let chromeAccentBottom = Color(red: 0.188, green: 0.651, blue: 0.592)   // #30A697
-    static let chromeAccentRim    = Color(red: 0.639, green: 0.886, blue: 0.839)   // #A3E2D6 the lighter ring just inside its edge
-    static let chromeAccentEdge   = Color(red: 0.141, green: 0.478, blue: 0.439)   // #247A70 its thin dark outline
-    static let chromeAccentInk    = Color(red: 1.000, green: 0.984, blue: 0.937)   // #FFFBEF its icon, in cream
-
-    // His picture's ground, until the office scene from Blender is behind him.
-    static let chromeArtTop     = Color(red: 0.863, green: 0.937, blue: 0.894)     // #DCEFE4 a soft mint sky
-    static let chromeArtBottom  = Color(red: 0.957, green: 0.922, blue: 0.827)     // #F4EBD3
-
-    static let chromeLine: CGFloat = 1
-
-    static let chromeTitle = Font.system(size: 15.5, weight: .heavy)
-    static let chromeSay   = Font.system(size: 13, weight: .semibold)               // his words in a bubble
-    static let chromeBody  = Font.system(size: 12.5, weight: .medium)               // the chat's lines
-    static let chromeSmall = Font.system(size: 11, weight: .semibold)
-    static let chromeTab   = Font.system(size: 13, weight: .heavy)
-    static let chromeTabSmall = Font.system(size: 11.5, weight: .heavy)            // tabs, when the full size will not fit
-    static let chromeCount = Font.system(size: 13, weight: .bold).width(.condensed) // the call's clock, a dial's numbers
-    static let chromeTag   = Font.system(size: 8.5, weight: .black)
-    /// An icon on a knob or button, sized to it.
-    static func chromeIcon(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy) }
-    /// The same for the desk box, which is AppKit.
-    static var chromeSayNS: NSFont { .systemFont(ofSize: 13, weight: .semibold) }
-    static var chromeSmallNS: NSFont { .systemFont(ofSize: 11, weight: .semibold) }
-    static var chromeTabNS: NSFont { .systemFont(ofSize: 13, weight: .heavy) }
-    static var chromeTabSmallNS: NSFont { .systemFont(ofSize: 11.5, weight: .heavy) }
-
-    static let cornerBubble: CGFloat = 18
-
-    // MARK: The video call look: his call and his words
-    //
-    // Simon, 11 Dec 2026: "replicate google meets calling UI for now and when it's speaking no
-    // BG u just text on bg". So the call is a dark video call laid out as the usual meeting app
-    // has it (his picture, the round mic and camera buttons with the red hang-up in a row along
-    // the bottom, the chat at the side with no bubbles), and whatever he says, under the notch,
-    // on the desk or in the chat, is words alone with no box behind them. Words that can land
-    // on anything (the notch, the desk) carry a soft dark shadow so they read on any picture.
-    // Plain greys and the usual call colours, nothing taken from another app's art or font.
-    // The chrome tokens above stay for when the designed look comes back.
-    static let meetSurface  = Color(red: 0.125, green: 0.129, blue: 0.141)          // #202124 the call's ground
-    static let meetTile     = Color(red: 0.235, green: 0.251, blue: 0.263)          // #3C4043 his picture's ground, a button
-    static let meetTileDeep = Color(red: 0.176, green: 0.184, blue: 0.192)          // #2D2F31 the bottom of his picture
-    static let meetHover    = Color(red: 0.290, green: 0.306, blue: 0.318)          // #4A4E51 a button under the mouse
-    static let meetInk      = Color(red: 0.910, green: 0.918, blue: 0.929)          // #E8EAED words
-    static let meetMuted    = Color(red: 0.604, green: 0.627, blue: 0.651)          // #9AA0A6 times, the call's own lines
-    static let meetRed      = Color(red: 0.918, green: 0.263, blue: 0.208)          // #EA4335 hang up, mic and camera off, decline
-    static let meetGreen    = Color(red: 0.118, green: 0.557, blue: 0.243)          // #1E8E3E pick up
-    static let meetBlue     = Color(red: 0.541, green: 0.706, blue: 0.973)          // #8AB4F8 the first answer, the open chat, the ring
-    static let meetBlueInk  = meetSurface                                            // words on the blue
-    static let meetSpeaking = Color(red: 0.102, green: 0.451, blue: 0.910)          // #1A73E8 round him while he talks
-    static let meetShade    = Color.black.opacity(0.75)                              // round words that can land on anything
-    static let meetShadeSoft = Color.black.opacity(0.35)
-
-    static let meetTitle  = Font.system(size: 15, weight: .semibold)                // his name while it rings
-    static let meetName   = Font.system(size: 12.5, weight: .semibold)              // a name in the chat, on his picture
-    static let meetText   = Font.system(size: 12.5, weight: .regular)               // a chat line
-    static let meetSay    = Font.system(size: 14.5, weight: .semibold)              // his words on their own, under the notch
-    static let meetSmall  = Font.system(size: 11.5, weight: .medium)                // times, the call's own lines, the band
-    static let meetButton = Font.system(size: 12.5, weight: .semibold)              // an answer
-    static let meetClock  = Font.system(size: 13, weight: .medium).monospacedDigit() // the time, bottom left
-    static func meetIcon(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold) }
-    /// The same for the desk box, which is AppKit.
-    static var meetSayNS: NSFont { .systemFont(ofSize: 14.5, weight: .semibold) }
-    static var meetSmallNS: NSFont { .systemFont(ofSize: 11.5, weight: .medium) }
-    static var meetButtonNS: NSFont { .systemFont(ofSize: 12.5, weight: .semibold) }
-    /// How tall an answer is, and a round button.
-    static let meetAnswerHeight: CGFloat = 30
-    static let meetButtonSize: CGFloat = 40
 }
 
 extension NSFont {
@@ -205,202 +102,327 @@ struct FrostedPanel<S: Shape>: View {
     }
 }
 
-// MARK: - Chrome parts (the call and his speech bubbles)
+// MARK: - The cosy system: his call and his words
+//
+// Simon's redesign in Figma (11 Dec 2026, "Island" 17:233 in the call-and-bubbles file, and the
+// "Speech bubble" 13:135 he also liked), made into one system. Frosted cream glass for the
+// island; a near-white pane for the chat with its picked tab growing out of the top like a
+// folder's; his picture with big round corners and a thin warm line; a tilted yellow name tag;
+// pale glass buttons and one glossy teal one; his lines in yellow, yours as plain words; and
+// out of the call, a soft cream speech bubble with no outline, the name tag on its corner, a
+// coral arrow, a tail when he is on the desk, and your answers in a cream card with a coral
+// pointer. Rounded system type in warm brown, never black. Inspired by a cosy village game,
+// never copied from it. Every number here comes from the Figma file; `docs/DESIGN-SYSTEM.md`
+// lists them with their Figma names. The call (Manager/ManagerCallView), the bubble under the
+// notch (ManagerBubble) and his box on the desk (DeskPetHost.applyStyle) take only these.
 
-/// A bar, crisp: white at the top going lavender, the inside of its top edge lit, and one thin
-/// grey line round it. `lift` is a shadow under it, 0 (the default) for none: the post has
-/// almost none.
-struct ChromeSurface<S: Shape>: View {
+enum Cosy {
+    /// sRGB from a hex number, so each colour reads as it is written in Figma.
+    static func hex(_ value: UInt32, _ alpha: Double = 1) -> Color {
+        Color(.sRGB, red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255,
+              blue: Double(value & 0xFF) / 255, opacity: alpha)
+    }
+
+    enum Colour {
+        // The island: frosted glass, tinted cream.
+        static let glassTop    = hex(0xFFFDF6, 0.64)   // bar/top, over the frost
+        static let glassBottom = hex(0xF4EEDC, 0.64)   // bar/bottom
+        static let glassEdge   = hex(0x928C82, 0.56)   // the thin line round the island and his picture's edge
+        // The chat pane and the picked tab, one shape.
+        static let pane        = hex(0xFFFDFD, 0.80)
+        // His picture.
+        static let pictureLine = hex(0x7A6A55, 0.56)
+        static let wallTop     = hex(0x929DB0)         // his office until the Blender scene: a blue-grey wall
+        static let wallBottom  = hex(0xB3B8B4)
+        static let floorTop    = hex(0xDCC6A2)         // and a warm desk under him
+        static let floorBottom = hex(0xC8AE87)
+        // Speech.
+        static let bubble      = hex(0xFFF8E7)         // bubble/fill: his speech bubble, the answers' card
+        static let ink         = hex(0x6B5640)         // bubble/ink: what he says, what you say, a picked answer
+        static let inkSoft     = hex(0xA38E70)         // bubble/ink soft: an answer not picked
+        static let tag         = hex(0xF1C564)         // tag/fill: his name tag and his lines in the chat
+        static let tagInk      = hex(0x6B4A2B)         // tag/ink
+        static let mark        = hex(0xE0785C)         // mark: the coral pointer and arrow
+        // Words on the glass.
+        static let title       = hex(0x4A3B2B)         // ink/title: the picked tab, a glass button's icon
+        static let tab         = hex(0x7A6A55)         // ink/tab: a tab not picked, small words on the glass
+        static let muted       = hex(0xA0907A)         // ink/muted: a glass button's line, the call's own lines
+        // A glass button.
+        static let knobTop     = hex(0xFFFEFA, 0.49)
+        static let knobMiddle  = hex(0xFFFBEF, 0.49)
+        static let knobBottom  = hex(0xF6F0E0, 0.49)
+        // The one glossy button, and the picked tab's icon.
+        static let accentTop    = hex(0x5FC7B5)
+        static let accentBottom = hex(0x30A697)
+        static let accentEdge   = hex(0x205E57, 0.38)
+        static let accentInk    = hex(0x125049)        // accent/ink: its icon, pressed in
+        static let accentPicked = hex(0x2A9D90)        // accent/picked
+    }
+
+    /// Every shadow, as Figma has it on the frame: colour, blur and offset. Drop shadows fall
+    /// outside the shape and never show through it; inner shadows are drawn inside it, in the
+    /// order Figma lists them, each over the one before.
+    enum Effect {
+        // The island (Island, 17:233).
+        static let glassDrop  = CosyShadow(colour: hex(0x3A3442, 0.10), blur: 6, y: 1.2)
+        static let glassGlow  = CosyShadow(colour: hex(0xF2ECDA), blur: 10.8, y: -2)          // inner
+        // A glass button ("Hang up / Glass", 18:323).
+        static let knobDrop   = CosyShadow(colour: hex(0x3D3024, 0.18), blur: 1.7, y: 0.65)
+        static let knobLight  = CosyShadow(colour: hex(0xFFFFFF, 0.88), blur: 1.15, y: 1.05)   // inner: lit along its top
+        static let knobGlow   = CosyShadow(colour: hex(0xFFFAEB, 0.28), blur: 0.8, y: -0.55)   // inner: a warm edge at its foot
+        // The glossy teal button ("Hang up", 18:317): it reads as a soft dome set into the glass.
+        static let accentLight = CosyShadow(colour: hex(0xFFFFFF, 0.58), blur: 2.9, y: 3)      // inner: light along its top
+        static let accentRim   = CosyShadow(colour: hex(0x000000, 0.85), blur: 4)              // inner: dark all round its edge, over the light
+        static let accentDrop  = CosyShadow(colour: hex(0x000000, 0.15), blur: 5.5, y: 4)      // its shadow on the glass
+        static let accentLip   = CosyShadow(colour: hex(0xFFFFFF, 0.36), blur: 4, y: 2)        // light on the glass just under it
+        static let accentPress = CosyShadow(colour: hex(0x000000, 0.40), blur: 2.4, y: 1.2)    // inner, on its icon: pressed in
+        // His speech bubble and the answers' card (Cosy/Bubble).
+        static let bubbleDrop = CosyShadow(colour: hex(0x4A3B2B, 0.14), blur: 10, y: 3)
+    }
+
+    /// Type: SF Pro Rounded for anything said, SF Pro Heavy for the tabs.
+    enum Words {
+        static let line   = Font.system(size: 15, weight: .semibold, design: .rounded)   // Cosy/Line, 22 tall
+        static let name   = Font.system(size: 13, weight: .bold, design: .rounded)       // Cosy/Name
+        static let title  = Font.system(size: 15, weight: .bold, design: .rounded)       // his name while it rings
+        static let small  = Font.system(size: 12, weight: .semibold, design: .rounded)   // the call's own lines, the band
+        static let tab    = Font.system(size: 11.5, weight: .heavy)                       // Chrome/Tab small
+        static let tabIcon = Font.system(size: 11, weight: .heavy)
+        static let callIcon: CGFloat = 19.3                                              // every icon on a call button
+        static func icon(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy) }
+        static let lineSpacing: CGFloat = 4                                               // 15 on 22
+        // The same for the desk box, which is AppKit.
+        static var lineNS: NSFont { .rounded(size: 15, weight: .semibold) }
+        static var nameNS: NSFont { .rounded(size: 13, weight: .bold) }
+        static var smallNS: NSFont { .rounded(size: 12, weight: .semibold) }
+    }
+
+    enum Space {
+        static let inset: CGFloat = 12          // the pane in from the island's edge (48 − 36)
+        static let gap: CGFloat = 12            // between the call buttons
+        static let paneTop: CGFloat = 24        // the first line down from the pane's top
+        static let paneSide: CGFloat = 14       // his lines in from the pane's side
+        static let yourSide: CGFloat = 33       // your lines in from the other side
+        static let linePad: CGFloat = 14        // round the words of one of his lines
+        static let lineGap: CGFloat = 10        // between lines
+        static let bubbleTop: CGFloat = 26      // round the words of his speech bubble
+        static let bubbleSide: CGFloat = 24
+        static let bubbleBottom: CGFloat = 26
+        static let bubbleBottomMore: CGFloat = 32   // with the arrow
+        static let choicesPad = EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 16)
+        static let choicePad = EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 12)
+        static let choiceGap: CGFloat = 8       // the pointer to its words
+        static let tagPad = EdgeInsets(top: 5, leading: 14, bottom: 5, trailing: 14)
+        static let tabPad: CGFloat = 9
+    }
+
+    enum Corner {
+        static let island: CGFloat = 48
+        static let pane: CGFloat = 36           // the chat pane, his picture, his lines
+        static let bubble: CGFloat = 30         // his speech bubble
+        static let choices: CGFloat = 22        // the answers' card
+        static let tab: CGFloat = 10            // the picked tab's top corners
+        static let flare: CGFloat = 11          // where the tab curves into the pane
+        /// The call's corners are plain round arcs (Figma's smoothing 0); the speech bubble's are
+        /// smoothed (its smoothing is 0.6), the soft squircle Apple's own corners use.
+        static let callStyle: RoundedCornerStyle = .circular
+        static let bubbleStyle: RoundedCornerStyle = .continuous
+    }
+
+    enum Line {
+        static let island: CGFloat = 0.75
+        static let picture: CGFloat = 1
+        static let knob: CGFloat = 0.55
+        static let accent: CGFloat = 0.5
+    }
+
+    enum Size {
+        static let button: CGFloat = 46
+        static let tabWidth: CGFloat = 94
+        static let tabHeight: CGFloat = 32
+        static let pointer = CGSize(width: 10, height: 12)
+        static let arrow = CGSize(width: 18, height: 13)
+        static let tail = CGSize(width: 30, height: 22)
+    }
+
+    /// The name tag leans back this far (degrees, as SwiftUI turns: clockwise is positive).
+    static let tilt: Double = -4
+}
+
+// MARK: - Cosy parts
+
+/// A shadow as Figma writes it. Figma's blur is a CSS blur, twice the Gaussian's spread; SwiftUI
+/// and Core Animation take the spread, so `radius` is half the blur.
+struct CosyShadow {
+    let colour: Color
+    let blur: CGFloat
+    var x: CGFloat = 0
+    var y: CGFloat = 0
+    var radius: CGFloat { blur / 2 }
+}
+
+extension ShapeStyle {
+    /// This fill with a Figma inner shadow drawn over it, inside the shape.
+    func inner(_ s: CosyShadow) -> some ShapeStyle {
+        shadow(.inner(color: s.colour, radius: s.radius, x: s.x, y: s.y))
+    }
+}
+
+/// A Figma drop shadow on its own: only the part that falls outside the shape, so it never
+/// shows through a see-through fill (Figma's "show behind" off). Each drop shadow is its own
+/// layer, as in Figma; chained SwiftUI shadows would shade each other.
+struct CosyDrop<S: Shape>: View {
     let shape: S
-    var lift: CGFloat = 0
+    let shadow: CosyShadow
 
     var body: some View {
-        shape
-            .fill(LinearGradient(colors: [NotchTheme.chromeTop, NotchTheme.chromeBottom], startPoint: .top, endPoint: .bottom))
-            .overlay(shape.stroke(LinearGradient(colors: [NotchTheme.chromeRim, NotchTheme.chromeRim.opacity(0)],
-                                                 startPoint: .top, endPoint: .center), lineWidth: 3).clipShape(shape))
-            .overlay(shape.stroke(NotchTheme.chromeEdge, lineWidth: NotchTheme.chromeLine))
-            .shadow(color: lift > 0 ? NotchTheme.chromeShadow : .clear, radius: lift, y: lift * 0.4)
+        shape.fill(Color.black)
+            .shadow(color: shadow.colour, radius: shadow.radius, x: shadow.x, y: shadow.y)
+            .overlay(shape.fill(Color.black).blendMode(.destinationOut))
+            .compositingGroup()
+            .allowsHitTesting(false)
     }
 }
 
-/// Something standing up off a pane: a white knob, his lines, the name tag. A thin grey line
-/// and the faintest shadow.
-struct ChromeRaised<S: Shape>: View {
+
+/// The island's surface while he is on a call: the desktop frosted behind it, tinted cream from
+/// the top down, a thin warm line, a soft cream glow inside the bottom edge and a faint shadow.
+struct CosyGlass<S: Shape>: View {
     let shape: S
-
-    var body: some View {
-        shape
-            .fill(LinearGradient(colors: [NotchTheme.chromeKnobTop, NotchTheme.chromeKnobBottom], startPoint: .top, endPoint: .bottom))
-            .overlay(shape.stroke(NotchTheme.chromeEdge, lineWidth: NotchTheme.chromeLine))
-            .shadow(color: NotchTheme.chromeShadow, radius: 1, y: 0.75)
-    }
-}
-
-/// Something pressed into a pane: the tray the tabs sit in, your lines in the chat.
-struct ChromeSunk<S: Shape>: View {
-    let shape: S
-
-    var body: some View {
-        shape
-            .fill(NotchTheme.chromeTray.shadow(.inner(color: NotchTheme.chromeSunk, radius: 2, y: 1.25)))
-            .overlay(shape.stroke(NotchTheme.chromeEdge, lineWidth: NotchTheme.chromeLine))
-    }
-}
-
-/// A pane with a tray along its bottom for tabs, as the post's screen over its tab bar: the
-/// pane near white, the tray sunk and lavender, one thin grey line round the whole and along
-/// the tray's top. The picked tab's `ChromeTongue` is cut out of the pane above it.
-/// `tray` is the tray's height, 0 for none. `edged: false` leaves the line round it to the
-/// caller, to draw over what sits in the pane.
-struct ChromePane: View {
-    var corner: CGFloat = NotchTheme.cornerBubble
-    var tray: CGFloat = 0
-    var lift: CGFloat = 0
-    var edged = true
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-        ZStack(alignment: .bottom) {
-            shape.fill(NotchTheme.chromePanel)
-            if tray > 0 {
-                // Wider and deeper than the pane, so its sunk shadow only shows along the top.
-                Rectangle()
-                    .fill(NotchTheme.chromeTray.shadow(.inner(color: NotchTheme.chromeSunk, radius: 2.5, y: 1.5)))
-                    .padding(.horizontal, -6)
-                    .padding(.bottom, -6)
-                    .frame(height: tray)
-                    .overlay(alignment: .top) {
-                        // Centred on the tray's top, where the tongue's own line meets it.
-                        Rectangle().fill(NotchTheme.chromeEdge).frame(height: NotchTheme.chromeLine)
-                            .offset(y: -NotchTheme.chromeLine / 2)
-                    }
-            }
-        }
-        .clipShape(shape)
-        .overlay(shape.stroke(NotchTheme.chromeEdge, lineWidth: NotchTheme.chromeLine).opacity(edged ? 1 : 0))
-        .shadow(color: lift > 0 ? NotchTheme.chromeShadow : .clear, radius: lift, y: lift * 0.4)
-    }
-}
-
-/// The picked tab: the pane above flowing down into the tray as a tongue, with soft inward
-/// curves where it leaves the tray's top line. Drawn as the picked tab's background, widened by
-/// `flare` each side and reaching up to the tray's top. On the first tab its left curve runs
-/// past the pane's edge and is cut by it, so the pane flows straight down into the tongue, as
-/// the post's "Home" does.
-struct ChromeTongue: View {
-    static let flare: CGFloat = 15
-    var flare: CGFloat = ChromeTongue.flare
-    var corner: CGFloat = 12
 
     var body: some View {
         ZStack {
-            TongueShape(flare: flare, corner: corner, closed: true).fill(NotchTheme.chromePanel)
-            TongueShape(flare: flare, corner: corner, closed: false)
-                .stroke(NotchTheme.chromeEdge, style: StrokeStyle(lineWidth: NotchTheme.chromeLine, lineCap: .round))
+            CosyDrop(shape: shape, shadow: Cosy.Effect.glassDrop)
+            FrostedBackdrop().clipShape(shape)
+            CosyGlassTint(shape: shape)
         }
     }
 }
 
-/// The tongue's outline: down from the tray's top line on the left, round the bottom and back
-/// up on the right. `closed` closes it along the top (and a hair above it, to cover the line).
-struct TongueShape: Shape {
-    var flare: CGFloat
-    var corner: CGFloat
-    var closed: Bool
+/// The tint, line and glow of `CosyGlass`, without the frost (a picture drawn off screen has none).
+struct CosyGlassTint<S: Shape>: View {
+    let shape: S
 
-    func path(in r: CGRect) -> Path {
-        let left = r.minX + flare, right = r.maxX - flare, top = r.minY, bottom = r.maxY
-        let round = min(corner, (right - left) / 2, (bottom - top - flare))
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX, y: top))
-        p.addCurve(to: CGPoint(x: left, y: top + flare), control1: CGPoint(x: r.minX + flare * 0.62, y: top),
-                   control2: CGPoint(x: left, y: top + flare * 0.38))
-        p.addLine(to: CGPoint(x: left, y: bottom - round))
-        p.addArc(tangent1End: CGPoint(x: left, y: bottom), tangent2End: CGPoint(x: left + round, y: bottom), radius: round)
-        p.addLine(to: CGPoint(x: right - round, y: bottom))
-        p.addArc(tangent1End: CGPoint(x: right, y: bottom), tangent2End: CGPoint(x: right, y: bottom - round), radius: round)
-        p.addLine(to: CGPoint(x: right, y: top + flare))
-        p.addCurve(to: CGPoint(x: r.maxX, y: top), control1: CGPoint(x: right, y: top + flare * 0.38),
-                   control2: CGPoint(x: r.maxX - flare * 0.62, y: top))
-        if closed {
-            p.addLine(to: CGPoint(x: r.maxX, y: top - 1))
-            p.addLine(to: CGPoint(x: r.minX, y: top - 1))
-            p.closeSubpath()
-        }
-        return p
+    var body: some View {
+        shape
+            .fill(LinearGradient(stops: [.init(color: Cosy.Colour.glassTop, location: 0),
+                                         .init(color: Cosy.Colour.glassBottom, location: 0.84)],
+                                 startPoint: .top, endPoint: .bottom)
+                .inner(Cosy.Effect.glassGlow))
+            .overlay(shape.stroke(Cosy.Colour.glassEdge, lineWidth: Cosy.Line.island))
     }
 }
 
-/// The one round accent button, as the post's play button: a teal dome lit from the top, a
-/// lighter ring just inside its edge and a thin dark-teal line round it, and a big cream
-/// icon pressed into it. No shine.
-struct ChromeGlossButton: View {
+/// His name on a yellow tag, leaning back a little, as it sits on his picture and his bubble.
+struct CosyNameTag: View {
+    let name: String
+
+    var body: some View {
+        Text(name)
+            .font(Cosy.Words.name)
+            .foregroundColor(Cosy.Colour.tagInk)
+            .lineLimit(1)
+            .padding(Cosy.Space.tagPad)
+            .background(Capsule(style: .continuous).fill(Cosy.Colour.tag))
+            .fixedSize()
+            .rotationEffect(.degrees(Cosy.tilt))
+    }
+}
+
+/// A pale glass button ("Hang up / Glass" in Figma): see-through cream from the top down, lit
+/// inside its top edge with a warm edge at its foot, one thin warm line, a tight shadow, and a
+/// brown icon. `ring` draws a line inside its edge that runs out (the decline while it rings).
+struct CosyGlassKnob: View {
     let symbol: String
-    var size: CGFloat = 46
+    var ring: Double? = nil
+
+    var body: some View {
+        let size = Cosy.Size.button
+        ZStack {
+            CosyDrop(shape: Circle(), shadow: Cosy.Effect.knobDrop)
+            Circle()
+                .fill(LinearGradient(stops: [.init(color: Cosy.Colour.knobTop, location: 0),
+                                             .init(color: Cosy.Colour.knobMiddle, location: 0.43),
+                                             .init(color: Cosy.Colour.knobBottom, location: 1)],
+                                     startPoint: .top, endPoint: .bottom)
+                    .inner(Cosy.Effect.knobLight)
+                    .inner(Cosy.Effect.knobGlow))
+            Circle().strokeBorder(Cosy.Colour.muted, lineWidth: Cosy.Line.knob)
+            if let ring {
+                Circle()
+                    .trim(from: 0, to: max(0, min(1, ring)))
+                    .stroke(Cosy.Colour.muted, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(4)
+            }
+            Image(systemName: symbol)
+                .font(Cosy.Words.icon(Cosy.Words.callIcon))
+                .foregroundColor(Cosy.Colour.title)
+        }
+        .frame(width: size, height: size)
+        .contentShape(Circle())
+    }
+}
+
+struct CosyGlassButton: View {
+    let symbol: String
     let help: String
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle()
-                    .fill(LinearGradient(colors: [NotchTheme.chromeAccentTop, NotchTheme.chromeAccentBottom],
-                                         startPoint: .top, endPoint: .bottom))
-                Circle()
-                    .strokeBorder(NotchTheme.chromeAccentRim.opacity(0.85), lineWidth: 1.5)
-                    .padding(0.75)
-                Circle()
-                    .strokeBorder(NotchTheme.chromeAccentEdge, lineWidth: 0.9)
-                Image(systemName: symbol)
-                    .font(NotchTheme.chromeIcon(size * 0.42))
-                    .foregroundStyle(NotchTheme.chromeAccentInk.shadow(.drop(color: NotchTheme.chromeAccentEdge.opacity(0.6), radius: 0.6, y: 0.8)))
-            }
-            .frame(width: size, height: size)
-            .shadow(color: NotchTheme.chromeShadow, radius: 1.5, y: 1)
-            .contentShape(Circle())
-        }
-        .buttonStyle(ChromePressStyle())
-        .help(help)
+        Button(action: action) { CosyGlassKnob(symbol: symbol) }
+            .buttonStyle(CosyPressStyle())
+            .help(help)
     }
 }
 
-/// A raised white knob with a thick horseshoe gauge round it, open at the bottom, as the post's
-/// time-left dial. The dark part is `left` of the whole, from the bottom left round.
-struct ChromeDial<Label: View>: View {
-    let left: Double
-    var tint: Color = NotchTheme.chromeRing
-    var size: CGFloat = 46
-    @ViewBuilder let label: Label
+/// The one glossy button ("Hang up" in Figma): a teal dome set into the glass. Built as Figma
+/// stacks it, bottom to top: its shadow on the glass, a line of light on the glass just under
+/// it, the teal from light to deep, light along its top inside, dark all round its inside edge
+/// over that, a faint dark line on its edge, and the icon in deep teal with a shadow inside its
+/// top so it looks pressed in. The hang-up, and the pick up while it rings.
+struct CosyAccentKnob: View {
+    let symbol: String
 
     var body: some View {
-        let width = size * 0.1, sweep = 0.75
+        let size = Cosy.Size.button
         ZStack {
-            ChromeRaised(shape: Circle())
+            CosyDrop(shape: Circle(), shadow: Cosy.Effect.accentDrop)
+            CosyDrop(shape: Circle(), shadow: Cosy.Effect.accentLip)
             Circle()
-                .trim(from: 0, to: sweep)
-                .stroke(NotchTheme.chromeRingTrack, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                .rotationEffect(.degrees(135))
-                .padding(size * 0.15)
-            Circle()
-                .trim(from: 0, to: sweep * max(0, min(1, left)))
-                .stroke(tint, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                .rotationEffect(.degrees(135))
-                .padding(size * 0.15)
-            label
+                .fill(LinearGradient(colors: [Cosy.Colour.accentTop, Cosy.Colour.accentBottom], startPoint: .top, endPoint: .bottom)
+                    .inner(Cosy.Effect.accentLight)
+                    .inner(Cosy.Effect.accentRim))
+            Circle().strokeBorder(Cosy.Colour.accentEdge, lineWidth: Cosy.Line.accent)
+            Image(systemName: symbol)
+                .font(Cosy.Words.icon(Cosy.Words.callIcon))
+                .foregroundStyle(Cosy.Colour.accentInk.inner(Cosy.Effect.accentPress))
         }
         .frame(width: size, height: size)
+        .contentShape(Circle())
     }
 }
 
-/// Buttons lift a touch under the mouse and sink when pressed.
-struct ChromePressStyle: ButtonStyle {
+struct CosyAccentButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { CosyAccentKnob(symbol: symbol) }
+            .buttonStyle(CosyPressStyle())
+            .help(help)
+    }
+}
+
+/// Buttons go a touch brighter under the mouse and sink when pressed.
+struct CosyPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        ChromePressed(configuration: configuration)
+        CosyPressed(configuration: configuration)
     }
 }
 
-private struct ChromePressed: View {
+private struct CosyPressed: View {
     let configuration: ButtonStyle.Configuration
     @State private var hovering = false
     @Environment(\.isEnabled) private var enabled
@@ -409,67 +431,137 @@ private struct ChromePressed: View {
         configuration.label
             .brightness(hovering && enabled && !configuration.isPressed ? 0.03 : 0)
             .scaleEffect(configuration.isPressed ? 0.93 : hovering && enabled ? 1.04 : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
             .onHover { hovering = $0 }
             .animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
             .animation(.spring(response: 0.25, dampingFraction: 0.75), value: hovering)
     }
 }
 
-// MARK: - Video call parts (the call and his words)
+/// The chat pane with its picked tab growing out of its top, one shape, as a folder's tab is:
+/// the tab's top corners are round and its sides curve out into the pane's top edge. The pane's
+/// body starts `Cosy.Size.tabHeight` down. `tabX` (from the left) glides to the tab picked.
+struct CosyTabPaneShape: Shape {
+    var tabX: CGFloat
+    var tabWidth: CGFloat = Cosy.Size.tabWidth
 
-extension View {
-    /// Words with no box behind them, readable on any picture, light ones too: a thin dark edge
-    /// close round the letters (two tight shadows) and a soft one wider out, as captions have.
-    func meetLegible() -> some View {
-        shadow(color: NotchTheme.meetShade, radius: 1)
-            .shadow(color: NotchTheme.meetShade, radius: 1.2)
-            .shadow(color: NotchTheme.meetShadeSoft, radius: 6)
+    var animatableData: CGFloat {
+        get { tabX }
+        set { tabX = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let top = Cosy.Size.tabHeight, r = min(Cosy.Corner.pane, (rect.height - top) / 2)
+        let t = Cosy.Corner.tab, f = Cosy.Corner.flare
+        let left = rect.minX + tabX, right = left + tabWidth
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX + r, y: top))
+        // Along the top to the tab, up its left side, over and down its right side.
+        p.addLine(to: CGPoint(x: left - f, y: top))
+        p.addCurve(to: CGPoint(x: left, y: top - f), control1: CGPoint(x: left - f * 0.36, y: top), control2: CGPoint(x: left, y: top - f * 0.36))
+        p.addLine(to: CGPoint(x: left, y: t))
+        p.addArc(tangent1End: CGPoint(x: left, y: 0), tangent2End: CGPoint(x: left + t, y: 0), radius: t)
+        p.addLine(to: CGPoint(x: right - t, y: 0))
+        p.addArc(tangent1End: CGPoint(x: right, y: 0), tangent2End: CGPoint(x: right, y: t), radius: t)
+        p.addLine(to: CGPoint(x: right, y: top - f))
+        p.addCurve(to: CGPoint(x: right + f, y: top), control1: CGPoint(x: right, y: top - f * 0.36), control2: CGPoint(x: right + f * 0.36, y: top))
+        // Round the pane.
+        p.addArc(tangent1End: CGPoint(x: rect.maxX, y: top), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: r)
+        p.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY), radius: r)
+        p.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: top), radius: r)
+        p.addArc(tangent1End: CGPoint(x: rect.minX, y: top), tangent2End: CGPoint(x: rect.minX + r, y: top), radius: r)
+        p.closeSubpath()
+        return p
     }
 }
 
-/// A round call button: a grey disc (red when it is off) with a white icon. `wide` makes it the
-/// hang-up's pill.
-struct MeetRoundButton: View {
-    let symbol: String
-    var fill: Color = NotchTheme.meetTile
-    var wide = false
-    let help: String
-    let action: () -> Void
+/// One of his lines in the chat: round all over but the corner nearest him, which is square.
+/// The round corners are as big as the line lets them be, up to the pane's.
+struct CosyLineShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let r = min(Cosy.Corner.pane, rect.height / 2, rect.width / 2)
+        return Path(roundedRect: rect, cornerRadii: RectangleCornerRadii(topLeading: r, bottomLeading: 0, bottomTrailing: r, topTrailing: r),
+                    style: Cosy.Corner.callStyle)
+    }
+}
+
+/// The coral pointer by the picked answer: a soft triangle pointing right (Figma's own path).
+struct CosyPointer: Shape {
+    func path(in rect: CGRect) -> Path {
+        let sx = rect.width / 10, sy = rect.height / 12
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * sx, y: rect.minY + y * sy) }
+        var p = Path()
+        p.move(to: pt(1.6, 0.345))
+        p.addLine(to: pt(8.8, 4.845))
+        p.addCurve(to: pt(8.8, 7.045), control1: pt(9.8, 5.578), control2: pt(9.8, 6.311))
+        p.addLine(to: pt(1.6, 11.545))
+        p.addCurve(to: pt(0, 10.645), control1: pt(0.533, 12.211), control2: pt(0, 11.911))
+        p.addLine(to: pt(0, 1.245))
+        p.addCurve(to: pt(1.6, 0.345), control1: pt(0, -0.022), control2: pt(0.533, -0.322))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The coral arrow at the bottom of his bubble when there is more: a soft triangle pointing down.
+struct CosyArrow: Shape {
+    func path(in rect: CGRect) -> Path {
+        let sx = rect.width / 18, sy = rect.height / 13
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * sx, y: rect.minY + y * sy) }
+        var p = Path()
+        p.move(to: pt(3, 2.5))
+        p.addLine(to: pt(15, 2.5))
+        p.addCurve(to: pt(15.8, 4.1), control1: pt(16.2, 2.5), control2: pt(16.467, 3.033))
+        p.addLine(to: pt(10.2, 11))
+        p.addCurve(to: pt(7.8, 11), control1: pt(9.4, 11.933), control2: pt(8.6, 11.933))
+        p.addLine(to: pt(2.2, 4.1))
+        p.addCurve(to: pt(3, 2.5), control1: pt(1.533, 3.033), control2: pt(1.8, 2.5))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// His speech bubble out of the call: soft cream with no outline and a faint warm shadow, his
+/// name tag on its top left corner, and the coral arrow bobbing at the bottom when `more`.
+struct CosySpeechBubble: View {
+    let line: String
+    var name: String? = nil
+    var more = false
+    var width: CGFloat = 340
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
-        let size = NotchTheme.meetButtonSize
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(NotchTheme.meetIcon(size * 0.4))
-                .foregroundColor(.white)
-                .frame(width: wide ? size * 1.4 : size, height: size)
-                .background(Capsule(style: .continuous).fill(fill))
-                .contentShape(Capsule(style: .continuous))
-        }
-        .buttonStyle(MeetPressStyle())
-        .help(help)
-    }
-}
-
-/// Buttons go a touch lighter under the mouse and sink when pressed.
-struct MeetPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        MeetPressed(configuration: configuration)
-    }
-}
-
-private struct MeetPressed: View {
-    let configuration: ButtonStyle.Configuration
-    @State private var hovering = false
-    @Environment(\.isEnabled) private var enabled
-
-    var body: some View {
-        configuration.label
-            .brightness(hovering && enabled && !configuration.isPressed ? 0.06 : 0)
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .onHover { hovering = $0 }
-            .animation(.spring(response: 0.2, dampingFraction: 0.75), value: configuration.isPressed)
-            .animation(.easeOut(duration: 0.15), value: hovering)
+        Text(line)
+            .font(Cosy.Words.line)
+            .lineSpacing(Cosy.Words.lineSpacing)
+            .foregroundColor(Cosy.Colour.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Cosy.Space.bubbleTop)
+            .padding(.horizontal, Cosy.Space.bubbleSide)
+            .padding(.bottom, more ? Cosy.Space.bubbleBottomMore : Cosy.Space.bubbleBottom)
+            .frame(width: width)
+            .background(ZStack {
+                let shape = RoundedRectangle(cornerRadius: Cosy.Corner.bubble, style: Cosy.Corner.bubbleStyle)
+                CosyDrop(shape: shape, shadow: Cosy.Effect.bubbleDrop)
+                shape.fill(Cosy.Colour.bubble)
+            })
+            .overlay(alignment: .topLeading) {
+                if let name {
+                    CosyNameTag(name: name).offset(x: 15, y: -17)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if more {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm)) { timeline in
+                        let bob = calm ? 0 : 1.5 * sin(timeline.date.timeIntervalSinceReferenceDate * 2 * .pi / 1.2)
+                        CosyArrow()
+                            .fill(Cosy.Colour.mark)
+                            .frame(width: Cosy.Size.arrow.width, height: Cosy.Size.arrow.height)
+                            .offset(y: bob)
+                    }
+                    .frame(width: Cosy.Size.arrow.width, height: Cosy.Size.arrow.height)
+                    .padding(.bottom, 9)
+                }
+            }
     }
 }

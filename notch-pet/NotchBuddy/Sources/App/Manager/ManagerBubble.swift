@@ -1,4 +1,5 @@
 import AppKit
+import ManagerKit
 import SwiftUI
 
 /// What you can say back to him.
@@ -33,226 +34,86 @@ final class BubbleModel: ObservableObject {
     var onAnswer: (ManagerAnswer) -> Void = { _ in }
 }
 
-/// His words under the notch, on their own with no box behind them (Simon: "when it's speaking
-/// no BG u just text on bg"), and your answers as round-ended buttons under them, as his call's
-/// chat has them. A soft dark shadow keeps the words readable on whatever is behind. All of it
-/// from NotchTheme.
+/// His words under the notch, in his cosy speech bubble (Simon's Figma "Speech bubble"): soft
+/// cream, his name tag on its corner, and when you can answer, the coral arrow and your answers
+/// in a cream card hanging off its bottom right. All of it from the cosy system in NotchTheme.
 struct BubbleView: View {
     @ObservedObject var model: BubbleModel
+    /// How far the answers' card hangs past the bubble's right edge, and up into it.
+    static let cardOut: CGFloat = 23
+    static let cardUp: CGFloat = 8
 
     var body: some View {
-        VStack(spacing: 10) {
-            Text(model.line)
-                .font(NotchTheme.meetSay)
-                .foregroundColor(NotchTheme.meetInk)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .meetLegible()
+        VStack(alignment: .trailing, spacing: -Self.cardUp) {
+            CosySpeechBubble(line: model.line, name: Lines.caller, more: !model.buttons.isEmpty, width: ManagerBubble.width)
+                .padding(.horizontal, Self.cardOut)
             if !model.buttons.isEmpty {
-                MeetAnswers(replies: model.buttons, centred: true, choose: { model.onAnswer($0.answer) })
-            }
-        }
-        .frame(width: ManagerBubble.width)
-        // Room for the shadows inside the panel, which has none of its own.
-        .padding(.horizontal, 8)
-        .padding(.vertical, 8)
-    }
-}
-
-/// Your answers, as a video call's buttons: round-ended, the first in blue and the rest grey,
-/// words only, as the desk box draws them. They go onto a second row if they will not fit in one.
-struct MeetAnswers: View {
-    let replies: [BubbleButton]
-    var centred = false
-    let choose: (BubbleButton) -> Void
-
-    var body: some View {
-        MeetWrap(spacing: 6, centred: centred) {
-            ForEach(Array(replies.enumerated()), id: \.element.id) { place, reply in
-                let first = place == 0
-                Button { choose(reply) } label: {
-                    Text(reply.title)
-                    .font(NotchTheme.meetButton)
-                    .foregroundColor(first ? NotchTheme.meetBlueInk : NotchTheme.meetInk)
-                    .lineLimit(1)
-                    .padding(.horizontal, 13)
-                    .frame(height: NotchTheme.meetAnswerHeight)
-                    .background(Capsule(style: .continuous).fill(first ? NotchTheme.meetBlue : NotchTheme.meetTile))
-                    .shadow(color: NotchTheme.meetShadeSoft, radius: 3, y: 1)
-                    .contentShape(Capsule(style: .continuous))
-                }
-                .buttonStyle(MeetPressStyle())
-            }
-        }
-    }
-}
-
-/// Lays things out in rows, as many to a row as fit, from the left or centred.
-struct MeetWrap: Layout {
-    var spacing: CGFloat = 6
-    var centred = false
-
-    private func rows(_ subviews: Subviews, width: CGFloat) -> [[(index: Int, size: CGSize)]] {
-        var rows: [[(index: Int, size: CGSize)]] = [[]]
-        var x: CGFloat = 0
-        for (index, view) in subviews.enumerated() {
-            var size = view.sizeThatFits(.unspecified)
-            size.width = min(size.width, width)
-            if !rows[rows.count - 1].isEmpty, x + size.width > width {
-                rows.append([])
-                x = 0
-            }
-            rows[rows.count - 1].append((index, size))
-            x += size.width + spacing
-        }
-        return rows
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        let rows = rows(subviews, width: width)
-        let widest = rows.map { row in row.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(0, row.count - 1)) }.max() ?? 0
-        let height = rows.map { $0.map(\.size.height).max() ?? 0 }.reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1))
-        return CGSize(width: proposal.width ?? widest, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in rows(subviews, width: bounds.width) {
-            let used = row.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(0, row.count - 1))
-            var x = centred ? bounds.minX + (bounds.width - used) / 2 : bounds.minX
-            let tall = row.map(\.size.height).max() ?? 0
-            for item in row {
-                subviews[item.index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item.size))
-                x += item.size.width + spacing
-            }
-            y += tall + spacing
-        }
-    }
-}
-
-// The chrome parts below (the pane with its tab bar) are not used while the call and his words
-// take the video call look. They stay for when the designed look comes back.
-
-/// A pane with words (or the chat) on top and your answers as its tab bar along the bottom.
-struct ChromeTabbedPane<Content: View>: View {
-    let replies: [BubbleButton]
-    let choose: (BubbleButton) -> Void
-    var corner: CGFloat = NotchTheme.cornerBubble
-    var lift: CGFloat = 0
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-        VStack(spacing: 0) {
-            content
-            if !replies.isEmpty {
-                ChromeTabs(replies: replies, choose: choose)
+                CosyChoices(replies: model.buttons, choose: { model.onAnswer($0.answer) })
                     .transition(.opacity)
             }
         }
-        .background(ChromePane(corner: corner, tray: replies.isEmpty ? 0 : ChromeTabs.height, edged: false))
-        // The first tab's tongue reaches past the edge and is cut by it; the line goes on top.
-        .clipShape(shape)
-        .overlay(shape.stroke(NotchTheme.chromeEdge, lineWidth: NotchTheme.chromeLine))
-        .background(shape.fill(NotchTheme.chromePanel).shadow(color: lift > 0 ? NotchTheme.chromeShadow : .clear,
-                                                               radius: lift, y: lift * 0.4))
+        // Room for the name tag above and the soft shadows round it, inside the panel, which
+        // draws no shadow of its own.
+        .padding(.top, 22)
+        .padding(.horizontal, 6)
+        .padding(.bottom, 12)
     }
 }
 
-/// Your answers, as the post's tab bar: they sit in the pane's sunk tray with thin lines between
-/// them, and the picked one is a tongue cut out of the pane above, its words in the teal accent.
-/// The tongue rests on the first answer and goes to whichever one the mouse is on.
-/// If the answers will not fit, the words get smaller, and then only the first keeps its words.
-struct ChromeTabs: View {
+/// Your answers, as a cosy dialogue's choices: a cream card, one answer to a line, and a coral
+/// pointer by the picked one (the first, or the one under the mouse), whose words go dark.
+struct CosyChoices: View {
     let replies: [BubbleButton]
     let choose: (BubbleButton) -> Void
-
-    /// How tall the tray is: the tabs, the room over them that the tongue reaches up through,
-    /// and the tray left showing under it.
-    static let height: CGFloat = rise + row + below
-    static let rise: CGFloat = 4
-    static let row: CGFloat = 32
-    static let below: CGFloat = 6
-    /// Less than the tongue's curve, so the first tab's tongue runs into the pane's edge.
-    static let side: CGFloat = 10
-
     @State private var hovered: String?
-    @Namespace private var tongue
 
     private var picked: String? { hovered ?? replies.first?.id }
 
-    private enum Fit { case full, small, icons }
-
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row(.full)
-            row(.small)
-            row(.icons)
-        }
-        .padding(.horizontal, Self.side)
-        .padding(.top, Self.rise)
-        .padding(.bottom, Self.below)
-        .frame(height: Self.height)
-    }
-
-    private func row(_ fit: Fit) -> some View {
-        HStack(spacing: 0) {
-            ForEach(Array(replies.enumerated()), id: \.element.id) { place, reply in
-                if place > 0 {
-                    // A thin line between two tabs, never beside the tongue.
-                    Rectangle()
-                        .fill(NotchTheme.chromeDivider)
-                        .frame(width: 1, height: 16)
-                        .opacity(reply.id == picked || replies[place - 1].id == picked ? 0 : 1)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(replies) { reply in
+                let isPicked = reply.id == picked
+                Button { choose(reply) } label: {
+                    HStack(spacing: Cosy.Space.choiceGap) {
+                        CosyPointer()
+                            .fill(Cosy.Colour.mark)
+                            .frame(width: Cosy.Size.pointer.width, height: Cosy.Size.pointer.height)
+                            .opacity(isPicked ? 1 : 0)
+                            .offset(x: isPicked ? 0 : -3)
+                        Text(reply.title)
+                            .font(Cosy.Words.line)
+                            .foregroundColor(isPicked ? Cosy.Colour.ink : Cosy.Colour.inkSoft)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    .padding(Cosy.Space.choicePad)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                tab(reply, words: fit != .icons || place == 0, small: fit == .small, fit: fit)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(height: Self.row)
-    }
-
-    private func tab(_ reply: BubbleButton, words: Bool, small: Bool, fit: Fit) -> some View {
-        let isPicked = reply.id == picked
-        return Button { choose(reply) } label: {
-            HStack(spacing: 5) {
-                Image(systemName: reply.answer.symbol)
-                    .font(NotchTheme.chromeIcon(small ? 11 : 12))
-                if words { Text(reply.title) }
-            }
-            .font(small ? NotchTheme.chromeTabSmall : NotchTheme.chromeTab)
-            .foregroundColor(isPicked ? NotchTheme.chromeAccent : NotchTheme.chromeTabInk)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, small ? 9 : 13)
-            .frame(height: Self.row)
-            .background(alignment: .top) {
-                if isPicked {
-                    ChromeTongue()
-                        .padding(.horizontal, -ChromeTongue.flare)
-                        .padding(.top, -Self.rise)
-                        .matchedGeometryEffect(id: "tongue-\(fit)", in: tongue)
+                .buttonStyle(CosyChoicePress())
+                .onHover { inside in
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                        if inside { hovered = reply.id } else if hovered == reply.id { hovered = nil }
+                    }
                 }
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(ChromeTabPress())
-        .help(words ? "" : reply.title)
-        .onHover { inside in
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
-                if inside { hovered = reply.id } else if hovered == reply.id { hovered = nil }
-            }
-        }
+        .padding(Cosy.Space.choicesPad)
+        .fixedSize()
+        .background(ZStack {
+            let shape = RoundedRectangle(cornerRadius: Cosy.Corner.choices, style: Cosy.Corner.bubbleStyle)
+            CosyDrop(shape: shape, shadow: Cosy.Effect.bubbleDrop)
+            shape.fill(Cosy.Colour.bubble)
+        })
     }
 }
 
-/// A tab sinks a little when pressed. Its hover is the tongue coming to it.
-private struct ChromeTabPress: ButtonStyle {
+/// An answer nudges along when pressed.
+private struct CosyChoicePress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .offset(x: configuration.isPressed ? 2 : 0)
+            .opacity(configuration.isPressed ? 0.8 : 1)
             .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
@@ -266,7 +127,7 @@ private final class BubbleHostingView: NSHostingView<BubbleView> {
 /// brings this app to the front.
 @MainActor
 final class ManagerBubble {
-    static let width: CGFloat = 330
+    static let width: CGFloat = 340
 
     private let model = BubbleModel()
     private var panel: NSPanel?
@@ -311,7 +172,7 @@ final class ManagerBubble {
         let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        // No box: his words and the answers carry their own soft shadows, drawn in the view.
+        // The bubble and the answers' card draw their own soft shadows.
         panel.hasShadow = false
         // Above the island (the main menu's level + 3), so an open island never hides what he says.
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 5)

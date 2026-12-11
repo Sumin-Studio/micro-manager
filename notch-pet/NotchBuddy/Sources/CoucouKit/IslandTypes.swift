@@ -252,8 +252,8 @@ enum IslandConst {
         // His call: he sits in his picture, the small one while it rings, then the big one.
         .incoming:  ViewLayout(height: CallLayout.ringSize.height, botX: CallLayout.photo.midX, botY: CallLayout.photo.midY + 2,
                                botDiameter: CallLayout.photo.width * 0.78, agentMode: .none),
-        .call:      ViewLayout(height: CallLayout.callSize.height, botX: CallLayout.tile.midX, botY: CallLayout.tile.midY + 1,
-                               botDiameter: CallLayout.tile.height * 0.56, agentMode: .none),
+        .call:      ViewLayout(height: CallLayout.callSize.height, botX: CallLayout.botCentre.x, botY: CallLayout.botCentre.y,
+                               botDiameter: CallLayout.botDiameter, agentMode: .none),
     ]
 
     // Project colors — keyed by lowercase display name or slug
