@@ -18,134 +18,143 @@
       },
       "start": 41
     },
-    "emerge": {
-      "end": 88,
+    "close_big": {
+      "end": 98,
       "marks": {
         "hit": [
-          72
+          83
         ]
       },
       "start": 68
     },
-    "idle": {
-      "end": 283,
+    "emerge": {
+      "end": 121,
       "marks": {
-        "drag": [
-          100
-        ],
-        "puff": [
-          136
+        "hit": [
+          105
         ]
       },
-      "start": 91
+      "start": 101
+    },
+    "idle": {
+      "end": 316,
+      "marks": {
+        "drag": [
+          133
+        ],
+        "puff": [
+          169
+        ]
+      },
+      "start": 124
     },
     "march": {
-      "end": 306,
+      "end": 339,
       "marks": {
         "tap": [
-          291,
-          301
+          324,
+          334
         ]
       },
-      "start": 286
+      "start": 319
     },
     "notice": {
-      "end": 329,
+      "end": 362,
       "marks": {
         "hit": [
-          313
+          346
         ]
       },
-      "start": 309
+      "start": 342
     },
     "point": {
-      "end": 364,
+      "end": 397,
       "marks": {
         "hit": [
-          345
+          378
         ]
       },
-      "start": 332
+      "start": 365
     },
     "present": {
-      "end": 407,
+      "end": 440,
       "marks": {
         "hit": [
-          376
+          409
         ]
       },
-      "start": 367
+      "start": 400
     },
     "retreat": {
-      "end": 425,
-      "marks": {
-        "hit": [
-          417
-        ]
-      },
-      "start": 410
-    },
-    "scold": {
       "end": 458,
       "marks": {
-        "tap": [
-          440,
-          449
+        "hit": [
+          450
         ]
       },
-      "start": 428
+      "start": 443
     },
-    "stroll": {
-      "end": 501,
+    "scold": {
+      "end": 491,
+      "marks": {
+        "tap": [
+          473,
+          482
+        ]
+      },
       "start": 461
     },
+    "stroll": {
+      "end": 534,
+      "start": 494
+    },
     "suspicious": {
-      "end": 552,
-      "start": 504
+      "end": 585,
+      "start": 537
     },
     "wait": {
-      "end": 747,
+      "end": 780,
       "marks": {
         "drag": [
-          564
+          597
         ],
         "puff": [
-          600
+          633
         ],
         "tap": [
-          562,
-          574,
-          586,
-          598,
-          610,
-          622,
-          634,
-          646,
-          658,
-          670,
-          682,
-          694,
-          706,
-          718,
-          730,
-          742
+          595,
+          607,
+          619,
+          631,
+          643,
+          655,
+          667,
+          679,
+          691,
+          703,
+          715,
+          727,
+          739,
+          751,
+          763,
+          775
         ]
       },
-      "start": 555
+      "start": 588
     },
     "walk": {
-      "end": 774,
-      "start": 750
+      "end": 807,
+      "start": 783
     },
     "watch": {
-      "end": 825,
-      "start": 777
+      "end": 858,
+      "start": 810
     }
   },
-  "exported": "2026-12-11T18:43:34+13:00",
+  "exported": "2026-12-11T19:57:55+13:00",
   "first": 0,
   "fps": 24.0,
-  "last": 825,
+  "last": 858,
   "source": "cat_real.blend",
   "version": 1
 }

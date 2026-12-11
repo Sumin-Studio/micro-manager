@@ -15,8 +15,9 @@ final class Show {
 
     /// Walking speed in points per second. Slow on purpose.
     private let speed: CGFloat = 520
-    /// How far above his middle a carried icon rides.
-    private let headGap: CGFloat = 50
+    /// How far above his middle a carried icon rides, and where he stands under a file:
+    /// 50 for a body 48 tall, more for a bigger one.
+    private var headGap: CGFloat { stage.sprite.bodyRect.height / 2 + 26 }
     /// Same size as a Desktop icon, so the pick-up lines up with the real one.
     private let iconSize: CGFloat = 64
 
@@ -35,8 +36,27 @@ final class Show {
                 x: newValue.x - stage.sprite.frame.width / 2,
                 y: newValue.y - stage.sprite.frame.height / 2
             ))
-            carried?.setFrameOrigin(NSPoint(x: newValue.x - iconSize / 2, y: newValue.y + headGap - iconSize / 2))
+            placeCarried()
         }
+    }
+
+    /// Where the carried picture goes now: in his paws if he has them, else on his head.
+    private func carriedFrame() -> NSRect {
+        let him = stage.sprite.frame
+        if let hold = stage.sprite.hold, hold.width > 1, hold.height > 1 {
+            // Sized by how far apart his paws are when he faces you, and not squeezed when
+            // he turns: walking, turned, his paws come in to the paper's edges. A little
+            // below them, so it covers his tummy, not his face, and stops at his feet.
+            let side = hold.height * 0.8
+            return NSRect(x: him.minX + hold.midX - side / 2, y: him.minY + hold.midY - 0.1 * side - side / 2,
+                          width: side, height: side)
+        }
+        return NSRect(x: him.midX - iconSize / 2, y: him.midY + headGap - iconSize / 2, width: iconSize, height: iconSize)
+    }
+
+    private func placeCarried() {
+        guard let carried else { return }
+        carried.frame = carriedFrame()
     }
 
     // MARK: The whole run
@@ -71,13 +91,13 @@ final class Show {
                 continue
             case .success(let entry):
                 report.moved.append(entry)
-                pickUp(picture)
-                await pause(0.3)
+                await pickUp(picture, from: fileSpot)
 
                 // Carry it to where it goes and drop it in.
                 let target = await dropPoint(for: entry, mover: mover)
                 stage.sprite.pose = .carry
-                await walk(to: clamp(NSPoint(x: target.x - 54, y: max(target.y - 4, stage.home.midY))))
+                await walk(to: clamp(NSPoint(x: target.x - (stage.sprite.bodyRect.width / 2 + 30),
+                                             y: max(target.y - 4, stage.home.midY))))
                 stage.sprite.pose = .drop
                 await drop(into: target)
             }
@@ -223,14 +243,29 @@ final class Show {
         stage.place()
     }
 
-    /// The file's picture appears on his head, right where the real icon was.
-    private func pickUp(_ picture: NSImage) {
-        let view = NSImageView(frame: NSRect(x: 0, y: 0, width: iconSize, height: iconSize))
+    /// The file's picture appears right where the real icon was, just over his head, and
+    /// comes down into his paws (or settles on his head, with no paws to hold it).
+    private func pickUp(_ picture: NSImage, from place: NSPoint) async {
+        let start = NSRect(x: place.x - iconSize / 2, y: place.y - iconSize / 2, width: iconSize, height: iconSize)
+        let view = NSImageView(frame: start)
         view.image = picture
         view.imageScaling = .scaleProportionallyUpOrDown
         content.addSubview(view, positioned: .above, relativeTo: stage.sprite)
+        let began = CACurrentMediaTime()
+        let duration = 0.3
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / duration)
+            let eased = t * t * (3 - 2 * t)
+            let end = carriedFrame()
+            view.frame = NSRect(x: start.minX + (end.minX - start.minX) * eased,
+                                y: start.minY + (end.minY - start.minY) * eased,
+                                width: start.width + (end.width - start.width) * eased,
+                                height: start.height + (end.height - start.height) * eased)
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
+        }
         carried = view
-        spot = spot  // puts the picture in place above him
+        placeCarried()
     }
 
     /// The carried picture falls into its folder and is gone.
@@ -238,12 +273,13 @@ final class Show {
         guard let view = carried else { return }
         carried = nil
         let start = NSPoint(x: view.frame.midX, y: view.frame.midY)
+        let held = max(view.frame.width, view.frame.height)
         let began = CACurrentMediaTime()
         let duration = 0.38
         while true {
             let t = min(1, (CACurrentMediaTime() - began) / duration)
             let eased = t * t
-            let size = iconSize * (1 - 0.7 * eased)
+            let size = held * (1 - 0.7 * eased)
             // A small arc up, then down into the folder.
             let arc = sin(t * .pi) * 14
             view.frame = NSRect(

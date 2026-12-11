@@ -1536,6 +1536,43 @@ def hang_arms(c):
                 frames[f] = cat.world_turn(arm, fwd=fwd + HANG["fwd"], out=HANG["out"])
 
 
+def clip_close_big():
+    """An option beside the approved close, not in its place (Simon to choose): a bigger
+    bonk that reads at the desk's size. From the front a raised paw is hidden by his head
+    (his arms are short and his head is wide), so this one is told by his whole body and
+    both paws: a deep crouch, a hop up with both arms raised, a hold at the top, then down
+    hard with both paws slammed in front of him (present's path, which clears his belly)
+    and a big squash. One hit, on the frame the paws land. The app plays "close"; this one
+    only plays where it is asked for by name."""
+    c = cat.Clip("close_big", 30)
+    hit = 16
+    # Body: crouch, hop up and lean back, held, then down hard and over.
+    c.move(1).size(1, "root")
+    c.size(4, "root", 1.14, 0.84).move(4, up=-0.03)
+    c.size(9, "root", 0.9, 1.12).move(9, up=0.12).size(13, "root", 0.92, 1.1).move(13, up=0.13)
+    c.size(hit, "root", 1.24, 0.76).move(hit, up=-0.03, fwd=0.03)
+    c.size(20, "root", 1.1, 0.9).move(20, up=-0.01, fwd=0.03)
+    c.size(26, "root", 1.0, 1.0).move(26)
+    c.pose(1, "spine").pose(4, "spine", fwd=0.12).pose(9, "spine", fwd=-0.22).pose(13, "spine", fwd=-0.24)
+    c.pose(hit, "spine", fwd=0.28).pose(20, "spine", fwd=0.22).pose(26, "spine")
+    c.pose(1, "head").pose(9, "head", fwd=-0.15).pose(13, "head", fwd=-0.15)
+    c.pose(hit, "head", fwd=0.12).pose(20, "head", fwd=0.1).pose(26, "head")
+    # Both arms: up beside his head (as high as the approved close's), then slammed down in
+    # front of him.
+    c.pair(1, "upper_arm").pair(4, "upper_arm", fwd=-0.3, out=0.15)
+    for f in (9, 13):
+        c.pair(f, "upper_arm", fwd=-0.5, out=1.9)
+    c.pair(1, "paw").pair(13, "paw", fwd=0.4)
+    for f in (hit, 20):
+        c.pair(f, "upper_arm", fwd=1.0, out=-0.1, turn=-0.5).pair(f, "paw", fwd=0.3)
+    c.pair(26, "upper_arm").pair(26, "paw")
+    # Ears up on the way up, flat on the bonk.
+    c.pair(1, "ear").pair(9, "ear", fwd=0.15).pair(13, "ear", fwd=0.15)
+    c.pair(hit, "ear", fwd=-0.5, out=0.3).pair(20, "ear", fwd=-0.45, out=0.3).pair(26, "ear")
+    c.mark("hit", hit)
+    return c
+
+
 def clip_blink():
     """A blink, which the app plays now and then by itself. The blockout has none. His eyes
     are bumps in the face, so the eye bones squash them flat to a line and back."""
@@ -1628,6 +1665,9 @@ def make_clips(rig):
             clips.append(clip_smoking(rig, clip.name if clip.name == "wait" else "idle"))
             continue
         clips.append(clip)
+    big = clip_close_big()
+    hang_arms(big)
+    clips.append(big)
     if "pupil.L" in rig.pose.bones:
         clips.append(clip_blink())
     for clip in clips:

@@ -111,6 +111,10 @@ the clip plays. So `celebrate` in the model replaces the hop, it is not added to
 things the app always does itself: the squash when he is poked, and the wider, flatter shape
 he holds while he is the box (the `box` clip plays once on top of that, as he turns into it).
 
+**His size on the desk.** An 80-point view, his body 48 of it. Try another without saving it
+with a launch argument, `-deskSize 120`. The gap he leaves under a file and beside a folder
+grows with him; his speeds (520 and 760 points a second) and his 7-point hops do not.
+
 **Facing left and right.** In `walk`, `carry` and `march` the app turns the whole model about
 50 degrees toward where he is going, and back to face you when he stops. How far is "Turn
 to walk" on the Studio page. So animate those
@@ -816,11 +820,19 @@ as a whole, Animal Crossing style.
   them went into his face, because the paws were nearly at his chin. A wide folder 0.16 tall
   and 0.03 thick, its middle just under and in front of the paws, clears his head by 0.05 and
   his body in every frame (checked against every point of him). The clip holds nothing: the
-  desk pet's show (`Show.swift`) floats the real 64-point file icon 50 points above his
-  middle. With him 48 points tall in an 80-point view, his middle is 1.4 points under the
-  view's, so the icon sits on top of his head, its bottom edge about 5 points into his ears,
-  not in his paws. Putting it in his paws would be a change there: about 20 points across
-  while carried, its middle about 15 points under his middle.
+  desk pet's show (`Show.swift`) draws the real file icon. Simon: over his head it made no
+  sense, his paws were in front of his tummy. So it sits in his paws now: the app finds the
+  middle of each paw (`LeftHandMiddle2`, `RightHandMiddle2`; `SceneAvatar.holdSpot`), and
+  the icon is 0.8 of their gap as he faces you (about 25 points at the 80-point size), a
+  little under them, upright, following them each frame as he bobs and turns. Turned to
+  walk, his near paw is at the paper's edge. He takes it down from where it was on the
+  desktop into his paws in 0.3 s, and drops it into the folder from there. A model without
+  those bones carries it on his head, as before.
+- **`close_big`**: an option beside `close`, not in its place, for Simon to choose. At the
+  desk's size `close` is hard to read: his raised paw is hidden behind his head. This one
+  is told by his whole body: a deep crouch, a hop up (0.13 of his height) with both arms
+  raised as high as `close`'s, then both paws slammed down in front (present's path, which
+  clears his belly) with a big squash. 30 frames, `hit` on 16. The app plays `close`.
 - **`suspicious`**: `watch`'s body (standing straight, paws behind his back) with
   suspicious's face and tilt: eyes narrowed, ears out flat, head tipped. No lean, no paw at
   the chin.

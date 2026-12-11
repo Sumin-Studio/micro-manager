@@ -448,4 +448,27 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         buildIfNeeded()
         return view
     }
+
+    /// His paws, found once per model: the middle of each paw (the bones as the model
+    /// names them). A model without them holds nothing.
+    private var paws: (model: ObjectIdentifier, left: SCNNode, right: SCNNode)?
+
+    func holdSpot() -> CGRect? {
+        guard let model, view.bounds.width > 1 else { return nil }
+        if paws?.model != ObjectIdentifier(model) {
+            guard let left = model.bone("LeftHandMiddle2"), let right = model.bone("RightHandMiddle2") else { return nil }
+            paws = (ObjectIdentifier(model), left, right)
+        }
+        guard let paws else { return nil }
+        let a = paws.left.presentation.worldPosition, b = paws.right.presentation.worldPosition
+        let seenA = view.projectPoint(a), seenB = view.projectPoint(b)
+        // How far apart they are when he faces you: the gap in the scene, laid across the screen.
+        let middle = SCNVector3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
+        let gap = CGFloat(simd_distance(simd_float3(a), simd_float3(b)))
+        let across = view.projectPoint(SCNVector3(middle.x + gap, middle.y, middle.z))
+        let seenMiddle = view.projectPoint(middle)
+        let facing = abs(across.x - seenMiddle.x)
+        let wide = abs(seenA.x - seenB.x)
+        return CGRect(x: seenMiddle.x - wide / 2, y: (seenA.y + seenB.y) / 2 - facing / 2, width: wide, height: facing)
+    }
 }

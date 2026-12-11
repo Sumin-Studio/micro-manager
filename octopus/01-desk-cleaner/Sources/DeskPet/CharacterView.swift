@@ -25,6 +25,11 @@ open class CharacterView: NSView {
     /// He faces right. Walking left flips him.
     open var facesLeft = false
 
+    /// Where he holds a thing he carries, in this view's own points: the space between
+    /// his paws, as wide as he holds them apart and as tall as that gap is when he faces
+    /// you. nil: he has no paws to hold it with, so it rides on his head.
+    open var hold: NSRect? { nil }
+
     /// True if the point (in this view's own coordinates) is on the character.
     /// Clicks anywhere else go through to whatever is underneath.
     open func covers(_ point: NSPoint) -> Bool {

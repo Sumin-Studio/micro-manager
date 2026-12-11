@@ -80,8 +80,14 @@ final class DeskAvatarCharacter: CharacterView {
     private let model = DeskAvatarModel()
 
     /// The avatar draws its body at 0.3 of the view's width around the middle, so a
-    /// view of 80 points gives a body of 48, the size the walk was tuned for.
-    override var size: CGSize { CGSize(width: 80, height: 80) }
+    /// view of 80 points gives a body of 48, the size the walk was tuned for. Try another
+    /// with a launch argument, which is not saved: `-deskSize 120`.
+    static let side: CGFloat = {
+        let asked = UserDefaults.standard.double(forKey: "deskSize")
+        return asked >= 40 && asked <= 400 ? CGFloat(asked) : 80
+    }()
+
+    override var size: CGSize { CGSize(width: Self.side, height: Self.side) }
 
     override var bodyRect: NSRect {
         let radius = size.width * 0.3
@@ -114,6 +120,13 @@ final class DeskAvatarCharacter: CharacterView {
 
     override var pose: Pose {
         didSet { apply(pose, after: oldValue) }
+    }
+
+    /// Between his paws, for the file he carries.
+    override var hold: NSRect? {
+        let renderer = model.box.renderer
+        guard let native = renderer.makeNativeView(), native.window != nil, let spot = renderer.holdSpot() else { return nil }
+        return native.convert(spot, to: self)
     }
 
     override var facesLeft: Bool {
