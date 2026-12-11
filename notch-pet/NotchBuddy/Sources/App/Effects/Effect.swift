@@ -178,8 +178,9 @@ struct Effect: Codable, Equatable {
     var wash = 0.3
     /// How hard it shakes, 0 to 1.
     var shake = 0.5
-    /// The big word's size, as a share of the screen's height.
-    var size = 0.24
+    /// The big word's size, as a share of his height unit (`EffectArt.unit`). Kept small next to
+    /// him: the user found the words "way too big compared to the pet" (11 Dec 2026).
+    var size = 0.14
     /// The big word's tilt, in degrees.
     var tilt = -8.0
     /// How long it stays, in seconds.
@@ -240,8 +241,8 @@ struct Effect: Codable, Equatable {
     /// The bulges behind the word, from the nearest out: how far each reaches past the
     /// one before. 0 leaves one out.
     var band1Width = 0.1
-    var band2Width = 0.13
-    var band3Width = 0.05
+    var band2Width = 0.0
+    var band3Width = 0.0
     /// How far each bulge is pushed down and to the right of the one before, for depth.
     var bandShift = 0.02
     /// How far a hard shadow drops. 0 is none.
@@ -572,16 +573,16 @@ struct Effect: Codable, Equatable {
         return made
     }
 
-    /// The word in cream, and behind it bulges in two colours that say what kind of moment
-    /// it is, `deep` next to the letters so that cream letters stand out against it and
-    /// `light` round that, then a thin warm brown line round the whole word, as the cosy
-    /// village game draws its stickers. Never black.
+    /// The word in cream with one warm brown line round it, as the cosy village game draws
+    /// its words: the user found stacked colour outlines too busy ("too many colours going
+    /// on the text", 11 Dec 2026). The moment's colours stay on what is round the word (the
+    /// dots and marks), and wait in the two outer bulges, which are off unless widened.
     mutating func dress(_ light: Paint, _ deep: Paint) {
         colour = .milk
         fade = .milk
-        band1 = deep
-        band2 = light
-        band3 = .brownLine
+        band1 = .brownLine
+        band2 = deep
+        band3 = light
         dotColour = light
         // The line under the word is there to be read: cream, like the word.
         underColour = .milk
@@ -590,60 +591,61 @@ struct Effect: Codable, Equatable {
 
     /// How each moment comes. The big word is a sound effect, in Japanese: a bang, a stare,
     /// a gasp, clapping. Anything he says to you, or that explains what is going on, is
-    /// the line under it, in English, because the people this is for read English. The words are cream, and the colours behind them carry the
-    /// meaning: coral for a telling-off, with peach, mustard or sage; teal, leaf and rose
-    /// for the good ones. A soft, warm set after the cosy village game the user gave as the
-    /// look, with warm brown in place of black. Yours to change.
+    /// the line under it, in English, because the people this is for read English. The words are cream with one warm brown line, small next to
+    /// him, and the colours round them carry the meaning: coral for a telling-off, with
+    /// peach, mustard or sage; teal, leaf and rose for the good ones. A soft, warm set after
+    /// the cosy village game the user gave as the look, with warm brown in place of black.
+    /// Yours to change.
     static func plain(_ moment: Moment) -> Effect {
         var e = Effect()
         switch moment {
         case .suspicious:   // the stare
             e.words = "ジーッ…"; e.topRow = 2
             e.lines = false; e.tone = true; e.reach = 0.3; e.wash = 0; e.shake = 0.15
-            e.size = 0.09; e.tilt = -4; e.seconds = 1.4; e.talk = 0
+            e.size = 0.06; e.tilt = -4; e.seconds = 1.4; e.talk = 0
             e.dress(.sage, .pond)
         case .scold:        // "Eh!? What are you doing!?" The shock: two stark frames, then the burst.
             e.words = "えっ！？"; e.small = "What are you doing!?"; e.topRow = 2
             e.lines = false; e.flash = true; e.reach = 0.55; e.wash = 0; e.shake = 0.7
-            e.size = 0.17; e.tilt = -7; e.seconds = 1.7; e.talk = 1.4
+            e.size = 0.1; e.tilt = -7; e.seconds = 1.7; e.talk = 1.4
             e.frames = 2; e.dark = 0.7
             e.dress(.peach, .coral)
         case .march:        // the rumble of something coming
             e.words = "ゴゴゴゴ"; e.place = .sides; e.upright = true
             e.lines = false; e.reach = 0.5; e.wash = 0; e.shake = 0.5
-            e.size = 0.11; e.tilt = 6; e.seconds = 1.8; e.talk = 1.2
+            e.size = 0.07; e.tilt = 6; e.seconds = 1.8; e.talk = 1.2
             e.dress(.mustard, .bark)
         case .count:        // the number is put in as it counts
             e.words = "3"
             e.lines = false; e.reach = 0.45; e.wash = 0; e.shake = 0.3
-            e.size = 0.2; e.tilt = 0; e.seconds = 0.7; e.talk = 0
+            e.size = 0.12; e.tilt = 0; e.seconds = 0.7; e.talk = 0
             e.dress(.mustard, .coral)
         case .shut:         // bang: the whole of a hit, as his arms come down
             e.words = "バンッ！"; e.topRow = 2
             e.lines = false; e.flash = true; e.reach = 0.6; e.wash = 0; e.shake = 1
-            e.size = 0.19; e.tilt = -10; e.seconds = 1.2; e.talk = 0
+            e.size = 0.11; e.tilt = -10; e.seconds = 1.2; e.talk = 0
             e.frames = 3; e.dark = 0.78; e.spark = 0.2; e.ring = 0.8; e.shards = true; e.smear = true
             e.dress(.sage, .coral)
         case .thump:        // thud: he thumps the desk back at you. Small, and soon over.
             e.words = "ドンッ"
             e.lines = false; e.reach = 0.3; e.wash = 0; e.shake = 0.6
-            e.size = 0.08; e.tilt = -8; e.seconds = 0.6; e.talk = 0
+            e.size = 0.05; e.tilt = -8; e.seconds = 0.6; e.talk = 0
             e.frames = 1; e.dark = 0.5; e.spark = 0.1; e.ring = 0.5; e.shards = true
             e.dress(.mustard, .fern)
         case .relief:       // a smile
             e.words = "ニコッ"; e.small = "Back on task!"
             e.lines = false; e.reach = 0.4; e.wash = 0; e.shake = 0.1
-            e.size = 0.14; e.tilt = -6; e.seconds = 1.1; e.talk = 0.8
+            e.size = 0.085; e.tilt = -6; e.seconds = 1.1; e.talk = 0.8
             e.dress(.mustard, .fern)
         case .session:      // the sound of snapping to attention
             e.words = "シャキーン"; e.small = "Focus time!"; e.topRow = 2
             e.lines = false; e.reach = 0.55; e.wash = 0; e.shake = 0.2
-            e.size = 0.16; e.tilt = -5; e.seconds = 1.3; e.talk = 1.0
+            e.size = 0.095; e.tilt = -5; e.seconds = 1.3; e.talk = 1.0
             e.dress(.mist, .teal)
         case .review:       // clapping
             e.words = "パチパチ"; e.small = "Good work!"; e.topRow = 2
             e.lines = false; e.reach = 0.4; e.wash = 0; e.shake = 0
-            e.size = 0.12; e.tilt = -4; e.seconds = 1.4; e.talk = 1.1
+            e.size = 0.075; e.tilt = -4; e.seconds = 1.4; e.talk = 1.1
             e.dress(.blush, .rose)
         }
         return e

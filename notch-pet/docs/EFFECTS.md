@@ -29,9 +29,11 @@ What the picture shows, and what is copied here:
 
 The colours follow a cosy village game the user gave as the look (11 Dec 2026: "our art
 style is more animal crossing so we gotta tone our colours down and try match their art
-style in terms of colours and line work"). Cream letters; behind them coral, peach,
-mustard, sage, leaf, teal, mist, rose and blush; and a thin warm brown line round the
-whole word, as that game draws its stickers. Warm brown takes the place of black
+style in terms of colours and line work"). Cream letters with one warm brown line
+round the whole word and nothing more on them: stacked colour outlines were "too many
+colours going on the text". The moment's colours (coral, peach, mustard, sage, leaf,
+teal, mist, rose, blush) are only on what is round the word. The words are small next to
+him, about his head's width: at first they were "way too big compared to the pet". Warm brown takes the place of black
 everywhere: the line, the shade, and the dark of an impact frame (cocoa, with cream
 spikes). It is inspired by that look and copies nothing of the game's. The colours are
 quiet already, so "Muted" and "Paler" start near 0.
