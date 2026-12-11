@@ -7,6 +7,25 @@ enum ManagerAnswer: String, CaseIterable {
     case fiveMore, thisIsWork, blockIt, reopen
     /// About the Desktop: leave the mess, or file it without waiting for the count.
     case leaveIt, doItNow
+    /// A pick from a list he gave, by its place: the setup call's answers and the call you
+    /// ask for. What each one means is up to whoever gave the list (`ManagerHost.picked`).
+    case pick1, pick2, pick3, pick4
+
+    /// The pick for a place in a list, counted from 0.
+    static func pick(_ place: Int) -> ManagerAnswer {
+        [.pick1, .pick2, .pick3, .pick4][min(max(place, 0), 3)]
+    }
+
+    /// Its place in the list, counted from 0. nil for an answer that is not a pick.
+    var place: Int? {
+        switch self {
+        case .pick1: return 0
+        case .pick2: return 1
+        case .pick3: return 2
+        case .pick4: return 3
+        default:     return nil
+        }
+    }
 
     /// The icon beside it on a tab.
     var symbol: String {
@@ -17,6 +36,7 @@ enum ManagerAnswer: String, CaseIterable {
         case .reopen:     return "arrow.uturn.backward"
         case .leaveIt:    return "hand.wave.fill"
         case .doItNow:    return "bolt.fill"
+        case .pick1, .pick2, .pick3, .pick4: return "chevron.right"
         }
     }
 }
@@ -25,6 +45,14 @@ struct BubbleButton: Identifiable, Equatable {
     let answer: ManagerAnswer
     let title: String
     var id: String { answer.rawValue }
+
+    /// What you said, as it shows on your side of a call's chat. A pick says its own title.
+    var said: String { answer.place == nil ? answer.yourWords : title + "." }
+
+    /// A list of picks, in order.
+    static func picks(_ titles: [String]) -> [BubbleButton] {
+        titles.prefix(4).enumerated().map { BubbleButton(answer: .pick($0.offset), title: $0.element) }
+    }
 }
 
 @MainActor

@@ -2,13 +2,23 @@
 
 The app people see is called Meow-ager. The repository, the code and the bundle id still say Micro Manager.
 
-A Mac pet that lives in the notch and on the desk. One native Swift app, one character.
+A Mac pet that lives on your desk. One native Swift app, one character, and one simple job: for the hours you say you are working, he keeps you off the sites you banned.
 
-He also manages you. Start a focus session and he watches the app and the tab in front, tells you off when you drift to a blocked site, and in the end closes the tab. If you let him, he asks Claude about the things his block list does not cover, and he grades your day. See [PLAN.md](PLAN.md).
+The character is a 3D cat in a suit, built into the app. His call and his speech bubbles follow the cosy design system in [notch-pet/docs/DESIGN-SYSTEM.md](notch-pet/docs/DESIGN-SYSTEM.md).
 
-The character is a 3D cat in a suit, built into the app. His call and his speech bubbles follow the cosy design system in [notch-pet/docs/DESIGN-SYSTEM.md](notch-pet/docs/DESIGN-SYSTEM.md). The hub window is still stand-in styling.
+## How it works
 
-## What works today
+- **The setup call.** The first time you open the app, and at the start of each day, the notch rings and opens into his call. He asks two things, and you answer by picking from the list under the chat: how long you are working today, and what to keep you off. The banned sites are remembered, so most days that is "Keep these". "Let me pick" goes through six kinds of site (social, video, news, shopping, games, chat) one at a time. If macOS has not let him see your tabs yet, he asks once more, and the macOS prompts only show if you say "Allow it".
+- **Then he lives on the desk.** He drops out of the notch and walks to his spot at the right end of the Dock. Between things he stands there and has a smoke.
+- **He watches for those hours.** Stay on a banned site and he gets cross in steps: he asks at 10 seconds, tells you off at 30, walks over to the window at 60, counts down from 10 at 75, and closes the tab at 85. Go back to work and he lets it go. Now and then on a calm day he strolls along the Dock and tells you to hurry up. When the hours end he stops watching and stays as a pet.
+- **Call him.** Click him, click the notch, or pick "Call Meow-ager" in the menu bar. He goes up into the notch and asks what you need: tidy the Desktop (Claude plans the moves, he carries each file to its folder, and "Put it back" on his right-click menu undoes it), set today up again, or never mind.
+- **That is all there is to see.** No window, no Dock icon, no settings pages. The menu bar has Call Meow-ager, Set up today and Quit.
+
+What he sees stays in memory on this Mac. One thing is written down: a short note of each day for his own count (how many tellings-off, how many tabs closed, and the name of one site). Never a window title or an address.
+
+## The parts underneath
+
+Everything below came before the simple flow above, and most of it is switched off, not gone: `Features.classic` in `Sources/App/Features.swift` hides the fork's island home, its chat, the hub window and its pages, the shortcuts, the text services and the focus session started by hand. The ladder, the call, the desk, the effects and the character are the same code the simple flow runs on. Makers can still draw the hub's pages into pictures in a practice run.
 
 **In the notch**
 
@@ -94,7 +104,7 @@ The signature: the script uses the certificate named in `MEOWAGER_SIGN` if you s
 
 It is self-signed and kept in a keychain file of its own in `~/Library/Application Support/Meow-ager`. Your login keychain is not touched. A zip packaged on that Mac carries the signature, so the other Mac keeps its permissions across updates too.
 
-First run: the window opens on Start here. Allow Accessibility there (he reads window titles and finds the close button he walks to) and the browser you use (he reads the address of the tab in front and closes it). Then start a focus session on the Manager page, or from the cat in the menu bar. He uses the Claude Code login on the Mac for the chat, tidying and "Ask Claude". Focus sessions and the block list work without it.
+First run: he rings. Pick your hours and your banned sites, say "Allow it" when he asks to see your tabs, and click Allow on the macOS prompts yourself. Then he is on your desk.
 
 ## Build and run
 

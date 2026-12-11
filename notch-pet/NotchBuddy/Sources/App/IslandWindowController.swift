@@ -148,14 +148,18 @@ final class IslandWindowController: NSWindowController {
         }
 
         container.addSubview(hosting)    // z-bottom: SwiftUI + mouse events
-        container.addSubview(dropView)   // z-top: drag only (hitTest→nil, transparent to mouse)
+        // Files dropped on the notch open the fork's upload panel. Not without the classic UI.
+        if Features.classic {
+            container.addSubview(dropView)   // z-top: drag only (hitTest→nil, transparent to mouse)
+        }
         panel.contentView = container
 
         startPolling()
         observeScreenForPolling()
         startKeyMonitor()
         startLocalKeyMonitor()
-        startHotKeys()
+        // The global shortcuts open the fork's panels.
+        if Features.classic { startHotKeys() }
         wireFSM()
 
         // Make panel key whenever the prompt/chat view becomes active
@@ -235,7 +239,8 @@ final class IslandWindowController: NSWindowController {
             self?.fsm.homeToPetitDelay = delay
         }
         openOnHoverSubscription = state.$openOnHover.sink { [weak self] on in
-            self?.fsm.openOnHover = on
+            // Hover opens the fork's home, and there is none without the classic UI.
+            self?.fsm.openOnHover = on && Features.classic
         }
 
         fsm.onTransition = { [weak self] from, to in
@@ -395,7 +400,8 @@ final class IslandWindowController: NSWindowController {
             if fsm.state == .coucou {
                 NotificationCenter.default.post(name: .greetingHover, object: nil)
             }
-            fsm.mouseEntered()
+            // Without the fork's home there is nothing to peek at: a resting notch stays as it is.
+            if Features.classic || fsm.state != .hidden { fsm.mouseEntered() }
         }
         if !inIsland && previouslyInIsland {
             fsm.mouseLeft()
@@ -540,6 +546,13 @@ final class IslandWindowController: NSWindowController {
         fsm.collapse()
         setMode(.compact)
         window?.resignKey()
+    }
+
+    /// The bare notch, now. Only for an island that is resting compact: an open call stays.
+    func rest() {
+        guard !Features.classic, state.mode == .compact, fsm.isHeldOpen?() != true else { return }
+        fsm.hiddenExternally()
+        setMode(.hidden)
     }
 
     // MARK: - Global hot keys (Carbon)
@@ -783,6 +796,12 @@ final class IslandWindowController: NSWindowController {
             self?.collapse()
         }
 
+        // He has left the notch for the desk, so the island has nothing to show: straight
+        // back to the bare notch, without waiting out the compact island's minute.
+        NotificationCenter.default.addObserver(forName: .islandRest, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rest() }
+        }
+
         // .botDizzy — posted by BotEngine.slap() on 3rd hit; show confused view + recover after 3.3s
         NotificationCenter.default.addObserver(forName: .botDizzy, object: nil, queue: .main) { [weak self] _ in
             self?.handleDizzy()
@@ -815,7 +834,9 @@ final class IslandWindowController: NSWindowController {
                 guard self.isBotHit(event.locationInWindow) else { return }
                 // Notch Mochi is invisible when on desktop — no drag, no slap
                 guard !self.state.mochiOnDesktop else { return }
-                self.attachDragStart = NSEvent.mouseLocation
+                // Dragging him out of the notch puts the fork's desktop pet out. Ours gets to
+                // the desk by himself, so there is no drag without the classic UI.
+                if Features.classic { self.attachDragStart = NSEvent.mouseLocation }
                 // Post slap only when expanded
                 guard self.state.mode == .expanded else { return }
                 NotificationCenter.default.post(name: .triggerSlap, object: nil)
@@ -877,7 +898,10 @@ final class IslandWindowController: NSWindowController {
                     finishDrag()
                 } else {
                     self.attachDragStart = nil
-                    if hadPendingClick && self.state.mode != .expanded {
+                    if hadPendingClick && self.state.mode != .expanded && !Features.classic {
+                        // A click on the notch calls him. There is no home panel to open.
+                        ManagerHost.shared.callMe()
+                    } else if hadPendingClick && self.state.mode != .expanded {
                         if self.fsm.state == .home {
                             // FSM already thinks it's open (e.g. the view folded it): just reopen.
                             self.expand(to: self.defaultView())
@@ -1323,6 +1347,7 @@ extension Notification.Name {
     static let botMorphTo       = Notification.Name("notchBuddy.botMorphTo")
     static let islandAction     = Notification.Name("notchBuddy.islandAction")
     static let islandCollapse      = Notification.Name("notchBuddy.islandCollapse")
+    static let islandRest          = Notification.Name("notchBuddy.islandRest")
     static let islandSendMessage   = Notification.Name("notchBuddy.islandSendMessage")
     static let islandNewConversation = Notification.Name("notchBuddy.islandNewConversation")
     static let islandToggleDiff           = Notification.Name("notchBuddy.islandToggleDiff")

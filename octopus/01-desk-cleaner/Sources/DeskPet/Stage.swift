@@ -30,6 +30,8 @@ final class Stage: NSObject, NSMenuDelegate {
 
     /// The right-click menu's "put it back".
     var onPutBack: (() -> Void)?
+    /// A click on him.
+    var onClick: (() -> Void)?
     /// How many files the last tidy moved. 0 means nothing to put back.
     var lastTidyCount: () -> Int = { 0 }
 
@@ -73,6 +75,8 @@ final class Stage: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit \(appName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         sprite.menu = menu
+        // A click on him. Clicks only reach the stage while the pointer is over him or his box.
+        sprite.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(clicked)))
 
         // Re-place when the screen or the Dock size changes.
         NotificationCenter.default.addObserver(
@@ -106,6 +110,8 @@ final class Stage: NSObject, NSMenuDelegate {
     )
 
     @objc private func putBack() { onPutBack?() }
+
+    @objc private func clicked() { onClick?() }
 
     @objc private func askToSeeTrash() { Dock.askToSeeTrash() }
 

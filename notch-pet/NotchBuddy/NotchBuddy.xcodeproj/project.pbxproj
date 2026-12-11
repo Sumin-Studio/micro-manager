@@ -51,6 +51,7 @@
 		57251211943B23F85582E786 /* ClaudeDesktopChatWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95FF987AE2A4E9EFB6A15519 /* ClaudeDesktopChatWatcher.swift */; };
 		5B9252B212B4D76209C0E7ED /* GreyAreas.swift in Sources */ = {isa = PBXBuildFile; fileRef = A78BFCDA4766B63D65E0EFBB /* GreyAreas.swift */; };
 		5B9A00AFB0837731FA678E4E /* IslandStateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8212018F09EA1E96FBD63CD /* IslandStateMachine.swift */; };
+		5C94F17D52ED1785425F1088 /* SetupCall.swift in Sources */ = {isa = PBXBuildFile; fileRef = D195D35C392393676C5DD0DF /* SetupCall.swift */; };
 		60E361FFE84C387E5E3ED1AA /* SoundEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BE21C2B315D37AA70ED45E9 /* SoundEngine.swift */; };
 		62C4EE3F74DAA59764729E62 /* UploadCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B241B043223AFBBFB7418A5E /* UploadCanvasView.swift */; };
 		67EB37F09515A3983EAA4D25 /* HubStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 233094E76E7A506A5078D6F3 /* HubStyle.swift */; };
@@ -237,6 +238,7 @@
 		CD9B4404333674689682E26F /* AngerMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AngerMark.swift; sourceTree = "<group>"; };
 		D0F0D0F67E7C56B9E37E7648 /* ClaudeHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeHost.swift; sourceTree = "<group>"; };
 		D1281BF6B7F7BAF2741C3E1B /* EffectArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectArt.swift; sourceTree = "<group>"; };
+		D195D35C392393676C5DD0DF /* SetupCall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupCall.swift; sourceTree = "<group>"; };
 		D5F327F2FCE96439DA64B9E6 /* NotchTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchTheme.swift; sourceTree = "<group>"; };
 		D710BD7834228045869D0184 /* IslandWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandWindowController.swift; sourceTree = "<group>"; };
 		D797CC384B5BC70D34F121BC /* ChatMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMarkdown.swift; sourceTree = "<group>"; };
@@ -517,6 +519,7 @@
 				B61D76D17748B73C28F81A61 /* ManagerCall.swift */,
 				95B17C8D1A80F0CFAAE823F6 /* ManagerCallView.swift */,
 				2255369255DFD26C12ADFC44 /* ManagerHost.swift */,
+				D195D35C392393676C5DD0DF /* SetupCall.swift */,
 				596812F507288B2042C3FC57 /* Voice.swift */,
 			);
 			path = Manager;
@@ -756,6 +759,7 @@
 				6B0B39207A8DA88EA35E785A /* ScreenCapture.swift in Sources */,
 				380409B4D8586D40897B54D8 /* ScreenPage.swift in Sources */,
 				9DF4F035935BE19B2F0186D5 /* SettingsPage.swift in Sources */,
+				5C94F17D52ED1785425F1088 /* SetupCall.swift in Sources */,
 				C07E9A04E827284FDF33DB16 /* ShortcutLogic.swift in Sources */,
 				1EAFEE80A8066B77F9410025 /* ShortcutsSettingsView.swift in Sources */,
 				60E361FFE84C387E5E3ED1AA /* SoundEngine.swift in Sources */,

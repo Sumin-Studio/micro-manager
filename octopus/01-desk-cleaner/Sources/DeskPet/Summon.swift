@@ -96,6 +96,7 @@ public final class Summon {
         stage.box.onCancel = { [weak self] in self?.hide() }
         stage.box.onTyped = { [weak self] in self?.userTyped() }
         stage.onPutBack = { [weak self] in self?.putBack() }
+        stage.onClick = { [weak self] in self?.onClick?() }
         stage.box.onChoice = { [weak self] in self?.chose($0) }
         stage.lastTidyCount = { [weak self] in self?.lastTidyCount ?? 0 }
         listen.onWords = { [weak self] words in
@@ -178,7 +179,8 @@ public final class Summon {
     /// Bring him out with the box open, as a tap of the shortcut does.
     /// For a button or a menu item. Does nothing while he is busy.
     public func call() {
-        guard state == .hidden || state == .telling else { return }
+        guard state == .hidden || state == .telling || isResting else { return }
+        stage.boxFollowsHim = false
         beginListening(question: nil)
     }
 
@@ -280,9 +282,10 @@ public final class Summon {
 
     /// Put the last tidy back. From his right-click menu, or a button in the host.
     public func putBack() {
-        guard state != .busy, state != .visiting else { return }
+        guard state != .busy, state != .visiting || isResting else { return }
         listen.stop()
         hideLater?.cancel()
+        stage.boxFollowsHim = false
         setState(.busy)
         stage.giveKeysBack()
         stage.sprite.pose = .think
@@ -322,8 +325,90 @@ public final class Summon {
         guard state != .busy, state != .visiting else { return }
         hideLater?.cancel()
         listen.stop()
+        if staysOut, state != .hidden {
+            // He lives out here: back to resting at his spot, not away.
+            stage.giveKeysBack()
+            rest()
+            return
+        }
         setState(.hidden)
         stage.disappear()
+    }
+
+    // MARK: Living on the desk
+
+    /// With this on he does not go away when he is done with something: he rests at his
+    /// spot by the Dock. The user's words: "it just sits, lives on your desk ... after it
+    /// cleans up files, or between tasks, it will just sit on your desktop".
+    public var staysOut = false
+
+    /// You clicked him.
+    public var onClick: (() -> Void)?
+
+    /// His spot by the Dock, in screen coordinates: where the middle of him is at home.
+    public var homeSpot: NSPoint {
+        if stage.home == .zero { stage.place() }
+        return stage.window.convertPoint(toScreen: NSPoint(x: stage.home.midX, y: stage.home.midY))
+    }
+
+    /// He is out, at his spot, with nothing on and nothing to say.
+    public var isResting: Bool {
+        state == .visiting && arrived && !stage.isAway && stage.box.isHidden
+    }
+
+    /// He comes out at his spot by the Dock, with no drop and no walk, and rests there.
+    /// False while he is listening or in the middle of a tidy.
+    public func comeOut() -> Bool {
+        guard state == .hidden || state == .telling else { return false }
+        rest()
+        return true
+    }
+
+    /// While he is out: he walks back to his spot by the Dock and rests there. False if
+    /// he is not out, or another move took over on the way.
+    public func goHome(as walking: CharacterView.Pose = .walk) async -> Bool {
+        guard state == .visiting else { return false }
+        visitTurn += 1
+        let mine = visitTurn
+        arrived = false
+        waiting = nil
+        stage.box.isHidden = true
+        if stage.home == .zero { stage.place() }
+        let home = NSPoint(x: stage.home.midX, y: stage.home.midY)
+        let here = stage.sprite.frame
+        if hypot(here.midX - home.x, here.midY - home.y) > 2 {
+            await show.go(to: home, as: walking, speed: walking == .stroll ? 220 : 420)
+            guard visitTurn == mine, state == .visiting else { return false }
+        }
+        rest()
+        return true
+    }
+
+    /// At his spot, idle, with no words: where he is between things.
+    private func rest() {
+        hideLater?.cancel()
+        arrived = true
+        waiting = nil
+        stage.box.isHidden = true
+        stage.boxFollowsHim = true
+        stage.sprite.pose = .idle
+        stage.isAway = false
+        stage.appear()
+        if state != .visiting { setState(.visiting) }
+    }
+
+    /// Tidy with these words while he is out on the desk: he walks to his spot and gets on
+    /// with it, as `tidyUnasked` does from away. False if another move took over.
+    public func tidyFromDesk(_ instruction: String) async -> Bool {
+        guard state == .visiting else { return tidyUnasked(instruction) }
+        guard await goHome() else { return false }
+        stage.boxFollowsHim = false
+        beginListening(question: nil, takeKeys: false, listenToo: false)
+        stage.box.hear(instruction)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            MainActor.assumeIsolated { self?.send(instruction) }
+        }
+        return true
     }
 
     private func setState(_ new: State) {

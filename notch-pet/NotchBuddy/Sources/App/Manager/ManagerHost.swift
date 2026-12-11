@@ -22,8 +22,12 @@ struct ClosedThing: Identifiable, Equatable {
 /// He is in one place at a time (`Whereabouts`): in the notch, where he calls you, or out on
 /// the desk. Never on a call and walking about at once.
 ///
-/// He only watches during a focus session you started, or when you put him on duty.
-/// He only closes anything during a focus session, and only what is on your block list.
+/// The day, as the user described it (12 Dec 2026): when the app is first opened and at
+/// the start of each day he rings, and on that call you set today's working hours and
+/// today's banned sites. Then he lives on the desk. He watches for those hours, tells you
+/// off, closes what is on the block list if he has to, and rests at his spot between
+/// things. Call him (a click on him or on the notch) and he can tidy the Desktop.
+/// He only watches and closes during the hours you gave him.
 @MainActor
 final class ManagerHost: ObservableObject {
     static let shared = ManagerHost()
@@ -99,6 +103,22 @@ final class ManagerHost: ObservableObject {
     private let bubble = ManagerBubble()
     /// While he tells you off he is on a call with you, in the notch. See ManagerCall.
     private let call = ManagerCall.shared
+    /// The call he sets the day up on. See SetupCall.
+    private let setup = SetupCall()
+    /// Today's hours, set on the setup call. nil until there has been one.
+    @Published private(set) var day: DayPlan?
+    /// He lives on the desk, and only goes up into the notch for a call.
+    private var livesOnDesk: Bool { !Features.classic }
+    /// What the picks under his words mean, on a call you asked for.
+    private enum Asked { case tidy, setUp, access, nothing }
+    private var menu: [Asked] = []
+    private var dayTimer: Timer?
+    /// When he last rang to set the day up, so he does not ring again right after.
+    private var lastRang = Date.distantPast
+    /// Whether he was out on the desk at the last refresh.
+    private var wasOut = false
+    /// Browsers he has already said he cannot see into.
+    private var saidBlind: Set<String> = []
 
     // MARK: Settings
 
@@ -118,6 +138,13 @@ final class ManagerHost: ObservableObject {
     static let effectsKey = "managerEffects"
     static let speaksKey = "managerSpeaks"
     static let floorKey = "managerWalksTheFloor"
+    /// Today's hours, as the setup call left them (a `DayPlan`, as JSON).
+    static let dayKey = "managerDay"
+    /// True once the setup call has been finished at least once.
+    static let setUpKey = "managerSetUp"
+    /// True once macOS has been sent to its Accessibility list for him, so the setup call
+    /// does not bring it up every morning.
+    static let askedWindowsKey = "managerAskedWindows"
     static let practiceKey = "managerPractice"
     static let speedKey = "managerSpeed"
 
@@ -146,6 +173,7 @@ final class ManagerHost: ObservableObject {
             bigEffects = defaults.object(forKey: Self.effectsKey) as? Bool ?? true
             speaks = defaults.bool(forKey: Self.speaksKey)
             walksTheFloor = defaults.object(forKey: Self.floorKey) as? Bool ?? true
+            if let saved = defaults.data(forKey: Self.dayKey) { day = try? JSONDecoder().decode(DayPlan.self, from: saved) }
         }
         EffectBook.shared.load(saving: !practice)
         NotificationCenter.default.addObserver(forName: .avatarHit, object: nil, queue: .main) { [weak self] note in
@@ -164,7 +192,10 @@ final class ManagerHost: ObservableObject {
         bubble.onAnswer = { [weak self] in self?.answer($0) }
         call.onAnswer = { [weak self] in self?.answer($0) }
         call.onSound = { [weak self] in self?.sound($0) }
-        call.onOver = { [weak self] in self?.whereabouts.hungUp() }
+        call.onOver = { [weak self] in
+            self?.whereabouts.hungUp()
+            self?.callOver()
+        }
         call.speed = speed
         rounds = Rounds(speed: speed)
         // An answer pressed under his words on the desk.
@@ -175,9 +206,11 @@ final class ManagerHost: ObservableObject {
             self.deskButtons = []
             self.answer(said)
         }
+        DeskPetHost.shared.onClick = { [weak self] in self?.callMe() }
         refresh()
         retime()
         retimeTidy()
+        if livesOnDesk { openTheDay() }
         if practice { out("manager: practice, \(Int(speed)) times faster") }
         Task { out("manager: \(await whatHeCanSee())") }
     }
@@ -208,8 +241,17 @@ final class ManagerHost: ObservableObject {
         }
     }
 
+    /// He is in the middle of a tidy (listening, carrying, saying what he did).
+    private var tidying: Bool {
+        switch DeskPetHost.shared.state {
+        case .listening, .busy, .telling: return true
+        case .hidden, .visiting: return false
+        }
+    }
+
     private func tick() {
-        guard manager.isWatching, !looking, !closingNow else { return }
+        // On a call that asks you things, and in the middle of a tidy, he is not watching.
+        guard manager.isWatching, !looking, !closingNow, !call.asking, !tidying else { return }
         ticks += 1
         // Every two seconds is enough until he is on his way over. Then every second, for the countdown.
         if !practice && mood < .marching && ticks % 2 == 1 { return }
@@ -228,6 +270,7 @@ final class ManagerHost: ObservableObject {
             let verdict = manager.look(now: Date(), seen: seen)
             apply(verdict, seen: seen)
             maybeWalkTheFloor(seen: seen)
+            if let seen { hintIfBlind(seen) }
         }
     }
 
@@ -391,6 +434,11 @@ final class ManagerHost: ObservableObject {
         } else {
             look = notchLook
         }
+        // He has left the notch for the desk: the island has nothing to show and rests.
+        if livesOnDesk, whereabouts.out != wasOut {
+            wasOut = whereabouts.out
+            if wasOut { NotificationCenter.default.post(name: .islandRest, object: nil) }
+        }
         if AppState.shared.managerState != look {
             AppState.shared.managerState = look
             // A closed notch with no agent in it is the bare notch, with him out of sight.
@@ -534,7 +582,12 @@ final class ManagerHost: ObservableObject {
             deskTurn += 1
             deskButtons = said.buttons
             DeskPetHost.shared.strike(said.pose, saying: said.line, choices: said.buttons.map(\.title))
-            if let wait = said.thenLeave { goBackUp(after: wait) }
+            if let wait = said.thenLeave {
+                goBackUp(after: wait)
+            } else if livesOnDesk, said.buttons.isEmpty, let wait = said.seconds {
+                // A passing remark: he goes back to his spot once it has been read.
+                settle(after: wait)
+            }
         case .bubble:
             out("manager says: \(said.line)")
             bubble.show(said.line, buttons: said.buttons, for: said.seconds)
@@ -727,7 +780,12 @@ final class ManagerHost: ObservableObject {
 
     /// He springs back up into the notch, `seconds` from now (a practice run is sped up).
     /// Anything new on the desk before then calls it off.
-    private func goBackUp(after seconds: TimeInterval = 0) {
+    ///
+    /// He lives on the desk, so "back up" is back to his spot there (`settle`). Only a call
+    /// takes him up into the notch (`forACall`), and `then` runs once he is in it.
+    private func goBackUp(after seconds: TimeInterval = 0, forACall: Bool = false,
+                          then: (@MainActor @Sendable () -> Void)? = nil) {
+        if livesOnDesk, !forACall { return settle(after: seconds) }
         guard whereabouts.out, whereabouts.place != .goingUp else { return }
         deskTurn += 1
         let mine = deskTurn
@@ -750,6 +808,32 @@ final class ManagerHost: ObservableObject {
             if session != nil { rounds.reset(now: Date()) }
             refresh()
             flushHeld()
+            then?()
+        }
+    }
+
+    /// His spot by the Dock, where he lives.
+    private var homeSpot: NSPoint { DeskPetHost.shared.homeSpot }
+
+    /// He walks back to his spot on the desk and rests there, `seconds` from now. That is
+    /// where he is between things: idle, having a smoke. Anything new on the desk before
+    /// then calls it off.
+    private func settle(after seconds: TimeInterval = 0) {
+        guard whereabouts.out, whereabouts.place != .goingUp else { return }
+        deskTurn += 1
+        let mine = deskTurn
+        Task { @MainActor in
+            if seconds > 0 { try? await Task.sleep(for: .milliseconds(Int(seconds / speed * 1000))) }
+            guard deskTurn == mine else { return }
+            // Still on his way down: he goes once he has landed.
+            for _ in 0..<60 where whereabouts.place == .goingDown {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard deskTurn == mine, whereabouts.place == .desk else { return }
+            deskButtons = []
+            guard await DeskPetHost.shared.goHome() else { return }
+            out("manager: at his spot")
+            if session != nil { rounds.reset(now: Date()) }
         }
     }
 
@@ -763,7 +847,8 @@ final class ManagerHost: ObservableObject {
                          self?.goBackUp(after: 9)
                      })
         } else {
-            say(line, for: 10, after: effect(.review), thenLeave: 4, pose: .present)
+            // On the desk, where he lives, it stays up long enough to read.
+            say(line, for: 10, after: effect(.review), thenLeave: livesOnDesk ? 9 : 4, pose: .present)
         }
     }
 
@@ -777,7 +862,9 @@ final class ManagerHost: ObservableObject {
     /// A round is due: a calm session, you at the Mac, him in the notch with nothing on.
     private func maybeWalkTheFloor(seen: Seen?) {
         guard walksTheFloor, session != nil else { return }
-        let free = whereabouts.place == .notch && !call.holdsTheIsland && !closingNow && DeskPetHost.shared.state == .hidden
+        let free = livesOnDesk
+            ? DeskPetHost.shared.isResting && !call.holdsTheIsland && !closingNow
+            : whereabouts.place == .notch && !call.holdsTheIsland && !closingNow && DeskPetHost.shared.state == .hidden
         guard rounds.due(now: Date(), calm: mood == .watching && offence == nil && free, here: (seen?.idle ?? 0) < 60) else { return }
         walkTheFloor()
     }
@@ -785,6 +872,7 @@ final class ManagerHost: ObservableObject {
     /// He drops out of the notch, strolls off down to the Dock line, has a look at what you
     /// are doing and goes back up. One time in two he says something.
     func walkTheFloor() {
+        if whereabouts.place == .desk { return strollAbout() }
         guard whereabouts.place == .notch, !call.holdsTheIsland else { return }
         out("manager: walking the floor")
         let screen = NSScreen.screens.first?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -802,6 +890,25 @@ final class ManagerHost: ObservableObject {
                 self.goBackUp(after: line == nil ? 4.5 : 6)
             }
         })
+    }
+
+    /// Walking the floor from where he lives: he strolls along the Dock line, has a look
+    /// at what you are doing, and goes back to his spot. One time in two he says something.
+    private func strollAbout() {
+        guard DeskPetHost.shared.isResting else { return }
+        out("manager: walking the floor")
+        let screen = NSScreen.screens.first?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let home = homeSpot
+        let stop = NSPoint(x: max(screen.minX + 120, home.x - screen.width * CGFloat.random(in: 0.2...0.45)), y: home.y)
+        let line = Bool.random() ? Lines.walkingTheFloor(task: "") : nil
+        deskTurn += 1
+        let mine = deskTurn
+        Task { @MainActor in
+            guard await DeskPetHost.shared.move(to: stop, as: .stroll, then: .watch),
+                  self.deskTurn == mine, self.mood <= .watching else { return }
+            if let line { self.say(line, pose: .watch) }
+            self.settle(after: line == nil ? 4.5 : 6)
+        }
     }
 
     // MARK: Closing
@@ -871,7 +978,7 @@ final class ManagerHost: ObservableObject {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(Int(seconds / speed * 1000)))
             guard deskTurn == mine, whereabouts.place == .desk, mood == .watching else { return }
-            say(Lines.backUpstairs(), for: 3, thenLeave: 1.6, pose: .idle)
+            say(livesOnDesk ? Lines.backToMySpot() : Lines.backUpstairs(), for: 3, thenLeave: 1.6, pose: .idle)
         }
     }
 
@@ -1016,8 +1123,241 @@ final class ManagerHost: ObservableObject {
             leaveTheMess()
         case .doItNow:
             fileThem()
+        case .pick1, .pick2, .pick3, .pick4:
+            if let place = answer.place { picked(place) }
         }
         refresh()
+    }
+
+    // MARK: The day
+
+    /// The app has just opened. With today's hours already set he carries on watching. With
+    /// no plan for today he rings to make one. Otherwise he is simply out on the desk.
+    private func openTheDay() {
+        let clock = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkTheDay() }
+        }
+        RunLoop.main.add(clock, forMode: .common)
+        dayTimer = clock
+        // A moment after launch, so the island and the desk are both up.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            MainActor.assumeIsolated { self?.firstMove() }
+        }
+    }
+
+    private func firstMove() {
+        let now = Date()
+        if let plan = day, plan.isOn(at: now) {
+            watch(until: plan.ends)
+            comeDown(to: homeSpot, saying: Lines.dayResumed("until " + Hours.clock(plan.ends)), walking: .walk, stand: .point,
+                     then: { [weak self] in self?.settle(after: 4) })
+        } else if !practice, DayPlan.isOwed(day, now: now) {
+            ringToSetUp()
+        } else {
+            // Today's hours are over, or this is a practice run: he is out on the desk.
+            backToTheDesk()
+        }
+    }
+
+    /// Once a minute: a new day has started and you are at the Mac, so he rings to set it up.
+    private func checkTheDay() {
+        guard livesOnDesk, !practice, session == nil, !call.isOn, !setup.isOn, !closingNow else { return }
+        let now = Date()
+        guard DayPlan.isOwed(day, now: now) else { return }
+        // Not to an empty chair, and not again straight after you hung up on it.
+        guard ActivityWatcher.idleSeconds() < 60, now.timeIntervalSince(lastRang) > 15 * 60 else { return }
+        ringToSetUp()
+    }
+
+    /// The setup call: he goes up into the notch if he is out, rings, and asks how long you
+    /// are working today and what to keep you off.
+    func ringToSetUp() {
+        guard !call.isOn, !setup.isOn, !closingNow else { return }
+        lastRang = Date()
+        upForACall { [weak self] in
+            guard let self else { return }
+            Task { @MainActor in
+                let blind = await self.needsAccess()
+                guard !self.call.isOn, !self.setup.isOn, self.whereabouts.ring() else { return }
+                self.bubble.hide()
+                let firstTime = !self.practice && !UserDefaults.standard.bool(forKey: Self.setUpKey)
+                self.setup.begin(sites: self.blockList, firstTime: firstTime, needsAccess: blind) { self.setUp($0) }
+            }
+        }
+    }
+
+    /// What the setup call set, once you answered its last question: the banned sites are
+    /// saved, today's hours are saved, and he starts watching. A practice run saves nothing.
+    private func setUp(_ outcome: DaySetup.Outcome) {
+        blockList = outcome.sites
+        saveBlockList()
+        keep(true, for: Self.setUpKey)
+        let plan = DayPlan(starts: Date(), ends: outcome.ends)
+        day = plan
+        if let saved = try? JSONEncoder().encode(plan) { keep(saved, for: Self.dayKey) }
+        if outcome.askMacOS { askMacOS() }
+        watch(until: plan.ends)
+        // He hangs up a moment after his last line, and comes down to say the day has started.
+        let line = Lines.dayStarted(outcome.until)
+        call.hangUp(after: 2.5, then: { [weak self] in
+            guard let self else { return }
+            self.comeDown(to: self.homeSpot, saying: line, walking: .walk, stand: .point,
+                          then: { [weak self] in
+                              self?.effect(.session, onTheMarkOf: "point")
+                              self?.settle(after: 4.5)
+                          })
+        })
+    }
+
+    /// He watches from now until the day's hours end.
+    private func watch(until ends: Date) {
+        stopTidyCountdown()
+        manager.asksClaude = asksClaude
+        saidCannotReach = false
+        // Hours set again in the middle of a day: what he had counted so far goes in the log.
+        if let report = manager.end(now: Date()) { record(report) }
+        manager.start(until: ends, now: Date())
+        lastReport = nil
+        spoke = false
+        refresh()
+        retime()
+        out("manager: watching until the day's hours end")
+        sound("session")
+        rounds.reset(now: Date())
+    }
+
+    /// A call ended, however it ended. Nothing of an unfinished setup is saved, and once
+    /// the island has folded he goes back down to the desk, where he lives.
+    private func callOver() {
+        setup.stop()
+        menu = []
+        guard livesOnDesk else { return }
+        call.hangUp(after: 0, then: { [weak self] in self?.backToTheDesk() })
+    }
+
+    /// From the notch down to his spot on the desk, with nothing to say.
+    private func backToTheDesk() {
+        guard livesOnDesk, whereabouts.place == .notch, !call.isOn else { return }
+        comeDown(to: homeSpot, walking: .walk, stand: .idle, then: { [weak self] in self?.settle() })
+    }
+
+    /// Runs `begin` once he is in the notch: at once if he is there, or after he has sprung
+    /// up from the desk. Not while he is on his way somewhere or in the middle of a tidy.
+    private func upForACall(then begin: @escaping @MainActor @Sendable () -> Void) {
+        switch whereabouts.place {
+        case .notch:
+            begin()
+        case .desk:
+            guard DeskPetHost.shared.state == .visiting else { return }
+            goBackUp(forACall: true, then: begin)
+        case .call, .goingDown, .goingUp:
+            break
+        }
+    }
+
+    /// You called him: a click on him, on the notch, or "Call him" in the menu bar. He goes
+    /// up into the notch and asks what you need. With no plan for today, it is the setup call.
+    func callMe() {
+        guard livesOnDesk, !call.isOn, !setup.isOn, !closingNow else { return }
+        // Cross, he is busy with you already.
+        guard mood < .suspicious else { return }
+        if !practice, DayPlan.isOwed(day, now: Date()) { return ringToSetUp() }
+        upForACall { [weak self] in
+            guard let self, !self.call.isOn, self.whereabouts.ring() else { return }
+            self.bubble.hide()
+            self.call.ring(about: Lines.askedTopic) { [weak self] in self?.askWhat() }
+            // You rang him, so there is nothing to pick up.
+            self.call.pickUp(.you)
+        }
+    }
+
+    private func askWhat() {
+        call.asking = true
+        Task { @MainActor in
+            let blind = await needsAccess()
+            guard call.isOn, !setup.isOn else { return }
+            var asked: [(Asked, String)] = [(.tidy, "Tidy my Desktop"), (.setUp, "Set up today again")]
+            if blind { asked.append((.access, "Let you see my tabs")) }
+            asked.append((.nothing, "Never mind"))
+            menu = asked.map(\.0)
+            say(Lines.youCalled(), buttons: BubbleButton.picks(asked.map(\.1)))
+        }
+    }
+
+    /// You picked from a list he gave: the setup call's answers, or what you called him for.
+    private func picked(_ place: Int) {
+        if setup.picked(place) { return }
+        guard menu.indices.contains(place) else { return }
+        let asked = menu[place]
+        menu = []
+        switch asked {
+        case .tidy:
+            say(Lines.tidyOnIt)
+            call.hangUp(after: 1.2, then: { [weak self] in self?.tidyTheDesktop() })
+        case .setUp:
+            Task { @MainActor in
+                let blind = await needsAccess()
+                guard call.isOn else { return }
+                setup.begin(sites: blockList, firstTime: false, needsAccess: blind) { self.setUp($0) }
+            }
+        case .access:
+            say(Lines.accessOnIt, thenLeave: 2.5)
+            askMacOS()
+        case .nothing:
+            say(Lines.neverMind, thenLeave: 1.5)
+        }
+    }
+
+    /// Asked for on a call: he comes down and files the Desktop, then rests at his spot.
+    private func tidyTheDesktop() {
+        guard whereabouts.place == .notch else { return }
+        comeDown(to: homeSpot, walking: .walk, stand: .idle, then: {
+            Task { @MainActor in
+                out("manager: tidying the Desktop, as asked")
+                _ = await DeskPetHost.shared.tidyFromDesk(Self.tidyInstruction)
+            }
+        })
+    }
+
+    /// macOS has not let him see windows, or has not been asked about a browser that is
+    /// open. It asks for nothing.
+    private func needsAccess() async -> Bool {
+        guard !practice else { return false }
+        if !AXIsProcessTrusted(), !UserDefaults.standard.bool(forKey: Self.askedWindowsKey) { return true }
+        for browser in BrowserTabs.installed() where BrowserTabs.isRunning(browser) {
+            if await BrowserTabs.access(to: browser) == .notAsked { return true }
+        }
+        return false
+    }
+
+    /// Shows the macOS prompts: one for each browser that is open, and Accessibility. Only
+    /// ever after you said so on a call ("Allow it"). Each waits for your click.
+    private func askMacOS() {
+        guard !practice else { return out("manager: would ask macOS to let him see") }
+        Task { @MainActor in
+            for browser in BrowserTabs.installed() where BrowserTabs.isRunning(browser) {
+                let id = browser.bundleID
+                _ = await Task.detached { PermissionCheck.automation(of: id, ask: true) }.value
+            }
+            if !AXIsProcessTrusted() {
+                _ = await PermissionCheck.ask(.accessibility)
+                keep(true, for: Self.askedWindowsKey)
+            }
+            saidBlind = []
+            out("manager: \(await whatHeCanSee())")
+        }
+    }
+
+    /// A browser is in front that macOS has not been asked about, so he cannot tell what
+    /// you are on in it. He says so once, and how to fix it.
+    private func hintIfBlind(_ seen: Seen) {
+        guard livesOnDesk, !practice, mood == .watching, seen.url == nil, !saidBlind.contains(seen.bundleID),
+              let browser = Browser.with(bundleID: seen.bundleID), browser.family != .unreadable else { return }
+        saidBlind.insert(seen.bundleID)
+        Task { @MainActor in
+            guard await BrowserTabs.access(to: browser) == .notAsked else { return }
+            say(Lines.cannotSeeTabs(in: browser.name), for: 8, pose: .watch)
+        }
     }
 
     // MARK: The block list
@@ -1210,7 +1550,9 @@ final class ManagerHost: ObservableObject {
         case "/answer":
             // On a call an answer goes in through the call, as a click on its chip would.
             func reply(_ said: ManagerAnswer) {
-                if call.isOn { call.choose(BubbleButton(answer: said, title: said.yourWords)) } else { answer(said) }
+                // A pick is pressed as the answer he offered, so your side of the chat says its words.
+                let offered = call.replies.first { $0.answer == said } ?? BubbleButton(answer: said, title: said.yourWords)
+                if call.isOn { call.choose(offered) } else { answer(said) }
             }
             switch value("say") {
             case "five":   reply(.fiveMore)
@@ -1219,6 +1561,11 @@ final class ManagerHost: ObservableObject {
             case "reopen": reply(.reopen)
             case "leave":  answer(.leaveIt)
             case "now":    answer(.doItNow)
+            // A pick from a list he gave: the setup call's answers, the call you asked for.
+            case "pick1":  reply(.pick1)
+            case "pick2":  reply(.pick2)
+            case "pick3":  reply(.pick3)
+            case "pick4":  reply(.pick4)
             // His call's own buttons.
             case "pickup":  call.pickUp()
             case "decline": call.decline()
@@ -1234,6 +1581,13 @@ final class ManagerHost: ObservableObject {
             } else {
                 tryCall()
             }
+        case "/setup":
+            // /setup rings the setup call, as the app does when it is first opened and at the
+            // start of each day. A practice run saves nothing.
+            ringToSetUp()
+        case "/callme":
+            // /callme calls him, as a click on him or on the notch does.
+            callMe()
         case "/floor":
             // /floor: he walks the floor now, as he does now and then in a calm session.
             walkTheFloor()

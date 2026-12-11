@@ -4,6 +4,14 @@ A desk pet and a notch pet in one Mac app, with one character, who also manages 
 
 Two parts are the user's and can run alongside everything else: the UI design (step 6) and the 3D octopus (step 5). The user is modelling him. The rig and a first pass of every animation are now made by a script, on a rough stand-in octopus, so that the user's model can go onto a rig that already works and the tuning can start from something. See "Step 5: the octopus rig, the Studio and the effects".
 
+## Where it stands (12 Dec 2026)
+
+The user tried the first installed build and said the flow was wrong: old UI, and a focus session nobody asked for. What it is now, in their words: a very simple tool. He rings to set the day up (working hours, banned sites, remembered), then lives on the desk and smokes, watches for those hours, tells you off, closes the tab, and tidies files when asked on a call. That is built on the `mvp` branch: see "The day" in `CLAUDE.md` and "How it works" in `README.md`. The fork's UI is switched off (`Features.classic`), not yet deleted.
+
+Not done yet: typing an answer on the call (there is no design for a typing box), so a site outside the six kinds cannot be banned from the call. Deleting the switched-off code. Seeing the new flow on a real notch.
+
+Everything below is the history up to that point. Where it says "focus session" or "hub", read it as how things were.
+
 ## Steps
 
 | # | Step | Status |

@@ -148,7 +148,7 @@ public struct Verdict: Equatable, Sendable {
 /// The manager's rules. Feed it what is in front every second or two with `look`,
 /// and do what the events say. It holds no window and asks macOS for nothing.
 ///
-/// In a focus session he climbs the ladder. For something on the block list it ends
+/// While he is watching (the hours set on the setup call) he climbs the ladder. For something on the block list it ends
 /// with closing the tab. For his own guesses (Claude's judgement, non-stop scrolling)
 /// it ends at telling you off.
 /// Outside one, and only if `onDuty`, he nags about a blocked site and does nothing else.
@@ -213,6 +213,20 @@ public struct Manager: Sendable {
         asked = []
         mood = .watching
     }
+
+    /// The day's watch: from now until `ends`, the end of the hours set on the setup call.
+    /// A practice run is sped up, and so is how long it lasts.
+    public mutating func start(until ends: Date, now: Date) {
+        let length = max(60, ends.timeIntervalSince(now)) / ladder.speed
+        session = Session(task: Self.work, started: now, ends: now.addingTimeInterval(length), snoozesLeft: ladder.snoozes)
+        wipe()
+        judgements = [:]
+        asked = []
+        mood = .watching
+    }
+
+    /// What a day's session is called in the day log. He never says it.
+    public static let work = "Work"
 
     @discardableResult
     public mutating func end(now: Date) -> Report? {

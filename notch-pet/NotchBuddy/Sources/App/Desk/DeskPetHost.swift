@@ -73,6 +73,9 @@ final class DeskPetHost: ObservableObject {
             AppState.shared.outOnDesk = new != .hidden
         }
         summon.onChoice = { [weak self] place in self?.onChoice(place) }
+        summon.onClick = { [weak self] in self?.onClick() }
+        // He lives on the desk: when he is done with something he rests at his spot.
+        summon.staysOut = !Features.classic
         summon.start()
         self.summon = summon
         lastTidyCount = summon.lastTidyCount
@@ -101,6 +104,30 @@ final class DeskPetHost: ObservableObject {
 
     /// He comes out and tidies with these words, as if you had said them.
     func tidyUnasked(_ instruction: String) -> Bool { summon?.tidyUnasked(instruction) ?? false }
+
+    // MARK: Living on the desk
+
+    /// You clicked him.
+    var onClick: () -> Void = {}
+
+    /// His spot by the Dock, where he lives: the middle of him, in screen points.
+    var homeSpot: NSPoint { summon?.homeSpot ?? NSPoint(x: 400, y: 120) }
+
+    /// He is out, at his spot, with nothing on.
+    var isResting: Bool { summon?.isResting ?? false }
+
+    /// He comes out at his spot with no drop and no walk. False if he is busy.
+    func comeOut() -> Bool { summon?.comeOut() ?? false }
+
+    /// He walks back to his spot and rests there. False if another move took over.
+    func goHome(as walking: CharacterView.Pose = .walk) async -> Bool {
+        await summon?.goHome(as: walking) ?? false
+    }
+
+    /// He tidies with these words from where he lives on the desk, as if you had said them.
+    func tidyFromDesk(_ instruction: String) async -> Bool {
+        await summon?.tidyFromDesk(instruction) ?? false
+    }
 
     // MARK: The manager's visit
 

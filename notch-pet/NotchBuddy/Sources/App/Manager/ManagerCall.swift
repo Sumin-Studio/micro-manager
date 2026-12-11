@@ -92,6 +92,11 @@ final class ManagerCall: ObservableObject {
     /// than the longest wait on the ladder (30 seconds from the telling-off to the walk over),
     /// or he would hang up just before he set off.
     static let quietFor: TimeInterval = 45
+    /// On a call that asks you things (the setup call, the call you asked for) he waits
+    /// this long instead: you are reading the answers.
+    static let quietWhileAsking: TimeInterval = 150
+    /// Set by whoever is asking. Back to false when the call is over.
+    var asking = false
 
     /// You hung up on him in this stretch off task. His next call starts with "We got cut off."
     private var cutOff = false
@@ -202,7 +207,7 @@ final class ManagerCall: ObservableObject {
     /// One of the chips. Your words go in the chat, then the host acts on them.
     func choose(_ reply: BubbleButton) {
         guard call?.phase == .live else { return }
-        call?.you(reply.answer.yourWords, at: Date())
+        call?.you(reply.said, at: Date())
         replies = []
         keepAwake()
         onAnswer(reply.answer)
@@ -253,6 +258,7 @@ final class ManagerCall: ObservableObject {
         out("manager call: over (\(byYou ? "you" : call?.answered == nil ? "missed" : "he") hung up)")
         onSound("hangup")
         onOver()
+        asking = false
         replies = []
         typing = false
         outbox = []
@@ -297,6 +303,7 @@ final class ManagerCall: ObservableObject {
     func forget() {
         turn += 1
         whenGone = []
+        asking = false
         onOver()
         call = nil
         replies = []
@@ -309,7 +316,7 @@ final class ManagerCall: ObservableObject {
     private func keepAwake() {
         quietTurn += 1
         let mine = quietTurn, which = turn
-        after(Self.quietFor) { [weak self] in
+        after(asking ? Self.quietWhileAsking : Self.quietFor) { [weak self] in
             guard let self, self.turn == which, self.quietTurn == mine,
                   self.call?.phase == .live, !self.talking else { return }
             self.hangUp()
@@ -337,6 +344,7 @@ extension ManagerAnswer {
         case .reopen:     return "Can I have it back?"
         case .leaveIt:    return "Leave it."
         case .doItNow:    return "Do it now."
+        case .pick1, .pick2, .pick3, .pick4: return "That one."
         }
     }
 }
