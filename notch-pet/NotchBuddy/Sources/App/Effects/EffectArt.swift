@@ -346,7 +346,7 @@ enum EffectArt {
                                  .init(color: e.paper.color.opacity(e.wash), location: 0.7)]),
                 center: centre, startRadius: 0, endRadius: reach))
         }
-        if e.tone { back.fill(tone(around: centre, reach: reach), with: .color(e.tint(e.dotColour).opacity(0.9))) }
+        if e.tone { back.fill(tone(around: centre, within: heart, reach: reach), with: .color(e.tint(e.dotColour).opacity(0.9))) }
         // Behind his words, colour: a ground in one of the bulges' colours and fat rays in
         // the other, fanning out from him. This is what says what kind of moment it is. It
         // is whole behind the words and fades away to nothing at its edges, so that on a
@@ -784,17 +784,20 @@ enum EffectArt {
         return path
     }
 
-    /// Halftone: a ring of dots round him that grow with distance.
-    private static func tone(around centre: CGPoint, reach: Double) -> Path {
+    /// Halftone: a ring of dots round him that grow with distance. They fill the whole
+    /// round area the fade is drawn in (`heart`, out to `reach`), so they never stop at a
+    /// straight edge: the user saw the top cut off flat when they only filled a square
+    /// round him.
+    private static func tone(around centre: CGPoint, within heart: CGPoint, reach: Double) -> Path {
         let gap = max(6, reach / 26)
         var dots = Path()
         var row = 0
-        var y = centre.y - reach
-        while y < centre.y + reach {
-            var x = centre.x - reach + (row % 2 == 0 ? 0 : gap / 2)
-            while x < centre.x + reach {
+        var y = heart.y - reach
+        while y < heart.y + reach {
+            var x = heart.x - reach + (row % 2 == 0 ? 0 : gap / 2)
+            while x < heart.x + reach {
                 let along = (hypot(x - centre.x, y - centre.y) / reach - 0.38) / 0.45
-                if along > 0 {
+                if along > 0, hypot(x - heart.x, y - heart.y) < reach {
                     let r = gap * 0.5 * min(1, along)
                     dots.addEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
                 }

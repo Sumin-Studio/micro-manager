@@ -601,7 +601,8 @@ struct Effect: Codable, Equatable {
         switch moment {
         case .suspicious:   // the stare
             e.words = "ジーッ…"; e.topRow = 2
-            e.lines = false; e.tone = true; e.reach = 0.3; e.wash = 0; e.shake = 0.15
+            // No dotted glow round him: the user found it out of the cosy theme (11 Dec 2026).
+            e.lines = false; e.tone = false; e.reach = 0.3; e.wash = 0; e.shake = 0.15
             e.size = 0.06; e.tilt = -4; e.seconds = 1.4; e.talk = 0
             e.dress(.sage, .pond)
         case .scold:        // "Eh!? What are you doing!?" The shock: two stark frames, then the burst.
