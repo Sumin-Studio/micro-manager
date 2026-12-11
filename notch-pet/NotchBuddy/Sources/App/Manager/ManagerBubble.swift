@@ -83,7 +83,7 @@ struct ChromeTabbedPane<Content: View>: View {
 }
 
 /// Your answers, as the post's tab bar: they sit in the pane's sunk tray with thin lines between
-/// them, and the picked one is a white tongue cut out of the pane above, its words in pink.
+/// them, and the picked one is a tongue cut out of the pane above, its words in the teal accent.
 /// The tongue rests on the first answer and goes to whichever one the mouse is on.
 /// If the answers will not fit, the words get smaller, and then only the first keeps its words.
 struct ChromeTabs: View {
@@ -144,7 +144,7 @@ struct ChromeTabs: View {
                 if words { Text(reply.title) }
             }
             .font(small ? NotchTheme.chromeTabSmall : NotchTheme.chromeTab)
-            .foregroundColor(isPicked ? NotchTheme.chromePink : NotchTheme.chromeTabInk)
+            .foregroundColor(isPicked ? NotchTheme.chromeAccent : NotchTheme.chromeTabInk)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, small ? 9 : 13)

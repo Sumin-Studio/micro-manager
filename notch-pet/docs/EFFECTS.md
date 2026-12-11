@@ -20,20 +20,25 @@ gave as the reference (a poster of a burger with ダブル and バーガー on i
 [an article on impact frames](https://indieforgames.com/procedural-impact-frame-vfx-shader-particles/).
 What the picture shows, and what is copied here:
 
-- **The letters are big, heavy, sharp and blocky, and they lean.** One solid colour, white
-  or near it. No line round them, no fade, no shine.
+- **The letters are big, heavy and blocky, with soft corners, and they lean a little.** One
+  solid colour, cream. No line right on them, no fade, no shine.
 - **The colour is behind them.** Solid bulges, orange then red then orange, follow the
   word's shape, each reaching further out than the last. That is what gives it depth, and
   the colours say what kind of moment it is.
 - **Everything is a solid colour.**
 
-The colours themselves follow a second picture the user gave, for a Y2K look: a bright sky
-blue, cyan, lime, lemon, mint, pink, an orange red and a slate. They are drawn muted, not
-neon, and not pale either. At full strength the user called them "too neon and not washed
-out". With 45% white mixed in they were "too washed", and the pale colour fading away
-round white letters "looks like its glowing". So what takes the neon out is each colour's
-own grey ("Muted", 30% to begin with), which leaves it as dark as it was, with only a
-little white on top ("Paler", 10%).
+The colours follow a cosy village game the user gave as the look (11 Dec 2026: "our art
+style is more animal crossing so we gotta tone our colours down and try match their art
+style in terms of colours and line work"). Cream letters; behind them coral, peach,
+mustard, sage, leaf, teal, mist, rose and blush; and a thin warm brown line round the
+whole word, as that game draws its stickers. Warm brown takes the place of black
+everywhere: the line, the shade, and the dark of an impact frame (cocoa, with cream
+spikes). It is inspired by that look and copies nothing of the game's. The colours are
+quiet already, so "Muted" and "Paler" start near 0.
+
+Before that the colours were a Y2K set (sky blue, cyan, lime, lemon, mint, pink, an orange
+red and a slate, muted). The user had found them "too neon" at full strength and "too
+washed" with white mixed in. That set is gone, but its colours can still be picked.
 
 Two posts on X were also given, and could not be opened (X wants a login). Every word,
 number and colour below is there to be changed.

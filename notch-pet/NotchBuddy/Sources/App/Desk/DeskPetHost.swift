@@ -194,11 +194,11 @@ final class DeskPetHost: ObservableObject {
         style.tagFill = NSColor(NotchTheme.paper).withAlphaComponent(0.97)
         style.tagCorner = NotchTheme.cornerPill
         // The answers under his words are the tab bar of his call and of his bubble under the
-        // notch: a sunk tray, the picked one a tongue of the box in pink, icons from the answer.
+        // notch: a sunk tray, the picked one a tongue of the box in the teal accent, icons from the answer.
         style.chipFont = NotchTheme.chromeTabNS
         style.chipSmallFont = NotchTheme.chromeTabSmallNS
         style.chipText = NSColor(NotchTheme.chromeTabInk)
-        style.chipFirstText = NSColor(NotchTheme.chromePink)
+        style.chipFirstText = NSColor(NotchTheme.chromeAccent)
         style.trayFill = NSColor(NotchTheme.chromeTray)
         style.trayShade = NSColor(NotchTheme.chromeSunk)
         style.tabDivider = NSColor(NotchTheme.chromeDivider)

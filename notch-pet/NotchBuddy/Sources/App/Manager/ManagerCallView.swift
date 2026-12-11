@@ -1,10 +1,12 @@
 import ManagerKit
 import SwiftUI
 
-// His call, drawn in the island in the chrome look Simon picked from a phone's music player
-// (Y2K), kept crisp as the post is (near-white panes, one thin grey line round each part, almost
-// no shadow, pink only on the picked tab and the pink button), and laid out as a call: his picture on the left with his name on it and the call's
-// buttons in a bar under it, the glossy pink hang-up among them, and the chat on the right.
+// His call, drawn in the island in the chrome shapes Simon picked from a phone's music player,
+// kept crisp as the post is (one thin line round each part, almost no shadow, the accent only on
+// the picked tab and the round button), in the soft warm colours of a cosy village game (cream
+// panes, a warm tan line, cocoa type, teal). Laid out as a call: his picture on the left with his
+// name on it and the call's buttons in a bar under it, the round teal hang-up among them, and the
+// chat on the right.
 // There is no closing countdown here: he can only close a tab from your window, out on the desk.
 // Two layers, because he sits between them: the island's one BotPlacement draws him over
 // `ManagerCallView` and under `ManagerCallFront`, in the frames `CallLayout` gives. Every colour
@@ -217,7 +219,7 @@ private struct CallBand: View {
     }
 }
 
-/// His notes, always on. A grey dot that breathes: pink is kept for the pink button.
+/// His notes, always on. A muted dot that breathes: the accent is kept for the round button.
 private struct NotesChip: View {
     @Environment(\.accessibilityReduceMotion) private var calm
 
@@ -243,7 +245,7 @@ private struct NotesChip: View {
 }
 
 /// The call's buttons, where a call app keeps them: in a bar under his picture, your mic,
-/// your camera and the glossy pink hang-up.
+/// your camera and the round teal hang-up.
 private struct CallControls: View {
     @ObservedObject var call: ManagerCall
 

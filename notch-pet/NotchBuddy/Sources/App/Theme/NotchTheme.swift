@@ -44,47 +44,49 @@ enum NotchTheme {
 
     // MARK: Chrome: his call and his speech bubbles
     //
-    // Simon's pick (10 Dec 2026, from a picture of a phone's music player on X): a light Y2K
-    // "chrome" look, kept crisp (11 Dec, after a review against the post): near-white panes
-    // with one thin grey line round each part, a sunk lavender tray for the tabs with the
-    // picked tab a white tongue cut out of the pane above, almost no drop shadow, and pink on
-    // two things only: the picked tab and the one strong pink button.
+    // Simon's pick (10 Dec 2026, from a picture of a phone's music player on X): the "chrome"
+    // shapes, kept crisp (11 Dec, after a review against the post): panes with one line round
+    // each part, a sunk tray for the tabs with the picked tab a tongue cut out of the pane
+    // above, almost no drop shadow, and the accent on two things only: the picked tab and the
+    // one round button. Its colours were then toned down to a cosy village game's (below).
     // The call (Manager/ManagerCallView), the bubble under the notch (ManagerBubble) and his
     // box on the desk (DeskPetHost.applyStyle) all take these.
-    static let chromePanel    = Color(red: 0.984, green: 0.973, blue: 0.992)       // #FBF8FD a pane, and the tongue
-    static let chromeTop      = Color.white                                         // a bar: white at the top
-    static let chromeBottom   = Color(red: 0.945, green: 0.925, blue: 0.965)       // #F1ECF6 going lavender at the bottom
-    static let chromeTray     = Color(red: 0.918, green: 0.894, blue: 0.941)       // #EAE4F0 the sunk tray the tabs sit in
+    // Soft and warm, after the cosy village game's menus the user gave as the look (11 Dec 2026):
+    // cream panes, a warm tan line round each part, brown ink in place of near-black, and
+    // one teal accent (the picked tab and the one round button) in place of pink.
+    static let chromePanel    = Color(red: 1.000, green: 0.984, blue: 0.937)       // #FFFBEF a pane, and the tongue
+    static let chromeTop      = Color(red: 1.000, green: 0.992, blue: 0.965)       // #FFFDF6 a bar: near white at the top
+    static let chromeBottom   = Color(red: 0.957, green: 0.933, blue: 0.863)       // #F4EEDC going warm cream at the bottom
+    static let chromeTray     = Color(red: 0.937, green: 0.902, blue: 0.812)       // #EFE6CF the sunk tray the tabs sit in
     static let chromeRim      = Color.white                                         // the lit inside of a top edge
-    static let chromeEdge     = Color(red: 0.663, green: 0.643, blue: 0.682)       // #A9A4AE the thin line round every part
-    static let chromeSunk     = Color(red: 0.420, green: 0.380, blue: 0.478).opacity(0.22) // inside a sunk tray's top edge
-    static let chromeShadow   = Color(red: 0.227, green: 0.204, blue: 0.259).opacity(0.10) // the little there is, under a knob
-    static let chromeKnobTop    = Color.white                                       // raised parts: knobs, his lines, the name tag
-    static let chromeKnobBottom = Color(red: 0.953, green: 0.937, blue: 0.965)     // #F3EFF6
+    static let chromeEdge     = Color(red: 0.718, green: 0.659, blue: 0.557)       // #B7A88E the warm line round every part
+    static let chromeSunk     = Color(red: 0.420, green: 0.333, blue: 0.227).opacity(0.20) // inside a sunk tray's top edge
+    static let chromeShadow   = Color(red: 0.290, green: 0.231, blue: 0.169).opacity(0.10) // the little there is, under a knob
+    static let chromeKnobTop    = Color(red: 1.000, green: 0.996, blue: 0.980)     // raised parts: knobs, his lines, the name tag
+    static let chromeKnobBottom = Color(red: 0.965, green: 0.941, blue: 0.878)     // #F6F0E0
 
-    static let chromeInk      = Color(red: 0.075, green: 0.067, blue: 0.086)       // #131116 titles
-    static let chromeText     = Color(red: 0.180, green: 0.173, blue: 0.196)       // #2E2C32 what he says
-    static let chromeTabInk   = Color(red: 0.333, green: 0.318, blue: 0.357)       // #55515B a tab not picked, a knob's icon
-    static let chromeMuted    = Color(red: 0.522, green: 0.506, blue: 0.549)       // #85818C under the title, the call's own lines
-    static let chromeDivider  = Color(red: 0.812, green: 0.788, blue: 0.839)       // #CFC9D6 between tabs
-    static let chromeBadge    = Color(red: 0.580, green: 0.565, blue: 0.604)       // #94909A the small tag by his name
-    static let chromeRingTrack = Color(red: 0.796, green: 0.780, blue: 0.812)      // #CBC7CF the dial's horseshoe
-    static let chromeRing     = Color(red: 0.431, green: 0.416, blue: 0.455)       // #6E6A74 the part of it left, and its numbers
-    static let chromeArtEdge  = Color(red: 0.231, green: 0.212, blue: 0.251).opacity(0.6) // the dark line round his picture
+    static let chromeInk      = Color(red: 0.290, green: 0.231, blue: 0.169)       // #4A3B2B titles: cocoa, never black
+    static let chromeText     = Color(red: 0.353, green: 0.282, blue: 0.212)       // #5A4836 what he says
+    static let chromeTabInk   = Color(red: 0.478, green: 0.416, blue: 0.333)       // #7A6A55 a tab not picked, a knob's icon
+    static let chromeMuted    = Color(red: 0.627, green: 0.565, blue: 0.478)       // #A0907A under the title, the call's own lines
+    static let chromeDivider  = Color(red: 0.863, green: 0.812, blue: 0.706)       // #DCCFB4 between tabs
+    static let chromeBadge    = Color(red: 0.725, green: 0.663, blue: 0.553)       // #B9A98D the small tag by his name
+    static let chromeRingTrack = Color(red: 0.878, green: 0.835, blue: 0.745)      // #E0D5BE the dial's horseshoe
+    static let chromeRing     = Color(red: 0.549, green: 0.478, blue: 0.384)       // #8C7A62 the part of it left, and its numbers
+    static let chromeArtEdge  = Color(red: 0.420, green: 0.333, blue: 0.227).opacity(0.55) // the warm line round his picture
 
-    static let chromePink       = Color(red: 0.918, green: 0.267, blue: 0.471)     // #EA4478 the picked tab
-    static let chromePinkTop    = Color(red: 0.969, green: 0.463, blue: 0.624)     // #F7769F the pink button, lit from the top
-    static let chromePinkBottom = Color(red: 0.910, green: 0.282, blue: 0.498)     // #E8487F
-    static let chromePinkRim    = Color(red: 1.000, green: 0.620, blue: 0.753)     // #FF9EC0 the lighter ring just inside its edge
-    static let chromePinkEdge   = Color(red: 0.702, green: 0.094, blue: 0.298)     // #B3184C its thin dark outline
-    static let chromePinkInk    = Color(red: 0.545, green: 0.078, blue: 0.149)     // #8B1426 the big icon pressed into it
+    static let chromeAccent       = Color(red: 0.165, green: 0.616, blue: 0.565)   // #2A9D90 the picked tab
+    static let chromeAccentTop    = Color(red: 0.373, green: 0.780, blue: 0.710)   // #5FC7B5 the round button, lit from the top
+    static let chromeAccentBottom = Color(red: 0.188, green: 0.651, blue: 0.592)   // #30A697
+    static let chromeAccentRim    = Color(red: 0.639, green: 0.886, blue: 0.839)   // #A3E2D6 the lighter ring just inside its edge
+    static let chromeAccentEdge   = Color(red: 0.141, green: 0.478, blue: 0.439)   // #247A70 its thin dark outline
+    static let chromeAccentInk    = Color(red: 1.000, green: 0.984, blue: 0.937)   // #FFFBEF its icon, in cream
 
-    /// His picture's ground, until the office scene from Blender goes there: pale sky to lilac.
-    static let chromeArtTop     = Color(red: 0.851, green: 0.910, blue: 0.984)     // #D9E8FB
-    static let chromeArtBottom  = Color(red: 0.949, green: 0.851, blue: 0.957)     // #F2D9F4
+    // His picture's ground, until the office scene from Blender is behind him.
+    static let chromeArtTop     = Color(red: 0.863, green: 0.937, blue: 0.894)     // #DCEFE4 a soft mint sky
+    static let chromeArtBottom  = Color(red: 0.957, green: 0.922, blue: 0.827)     // #F4EBD3
 
-    /// The thin line round every part.
-    static let chromeLine: CGFloat = 0.75
+    static let chromeLine: CGFloat = 1
 
     static let chromeTitle = Font.system(size: 15.5, weight: .heavy)
     static let chromeSay   = Font.system(size: 13, weight: .semibold)               // his words in a bubble
@@ -290,8 +292,8 @@ struct TongueShape: Shape {
     }
 }
 
-/// The one pink button, as the post's play button: a strong pink dome lit from the top, a
-/// lighter ring just inside its edge and a thin dark-pink line round it, and a big deep-red
+/// The one round accent button, as the post's play button: a teal dome lit from the top, a
+/// lighter ring just inside its edge and a thin dark-teal line round it, and a big cream
 /// icon pressed into it. No shine.
 struct ChromeGlossButton: View {
     let symbol: String
@@ -303,16 +305,16 @@ struct ChromeGlossButton: View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .fill(LinearGradient(colors: [NotchTheme.chromePinkTop, NotchTheme.chromePinkBottom],
+                    .fill(LinearGradient(colors: [NotchTheme.chromeAccentTop, NotchTheme.chromeAccentBottom],
                                          startPoint: .top, endPoint: .bottom))
                 Circle()
-                    .strokeBorder(NotchTheme.chromePinkRim.opacity(0.85), lineWidth: 1.5)
+                    .strokeBorder(NotchTheme.chromeAccentRim.opacity(0.85), lineWidth: 1.5)
                     .padding(0.75)
                 Circle()
-                    .strokeBorder(NotchTheme.chromePinkEdge, lineWidth: 0.9)
+                    .strokeBorder(NotchTheme.chromeAccentEdge, lineWidth: 0.9)
                 Image(systemName: symbol)
                     .font(NotchTheme.chromeIcon(size * 0.42))
-                    .foregroundStyle(NotchTheme.chromePinkInk.shadow(.inner(color: .black.opacity(0.4), radius: 1.2, y: 1.2)))
+                    .foregroundStyle(NotchTheme.chromeAccentInk.shadow(.drop(color: NotchTheme.chromeAccentEdge.opacity(0.6), radius: 0.6, y: 0.8)))
             }
             .frame(width: size, height: size)
             .shadow(color: NotchTheme.chromeShadow, radius: 1.5, y: 1)

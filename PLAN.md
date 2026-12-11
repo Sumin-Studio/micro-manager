@@ -391,6 +391,12 @@ The user picked a look from a post on X: a phone's music player, light Y2K "chro
 - **Buttons** lift a touch under the mouse and sink when pressed (`ChromePressStyle`).
 - **The desk box matches the notch bubble**: the same pane, tray, tongue and icons, drawn in AppKit by `TextBox` from new `DeskStyle` fields, the icon for each answer from `ManagerHost.deskSymbol`. Without a tray colour the desk pet keeps its old chips.
 
+**Softer and warmer, after a cosy village game (11 Dec 2026).** The user said our art style is "more animal crossing", and to tone the colours down and match its colours and line work, in code. So, inspired by that look and copying nothing of the game's:
+
+- **The big words and hits**: cream letters, soft corners and less lean; coral, peach, mustard, sage, leaf, teal, mist, rose and blush behind them; a thin warm brown line round the whole word; warm brown in place of black everywhere, so the dark impact frame is cocoa with cream spikes and is a little lighter. The anger mark is a softer red with a cream edge. Muted and Paler start near 0, since the colours are quiet already.
+- **The call and his bubbles**: warm cream panes and tray, a warm tan line round each part (1 pt), cocoa brown type, and teal in place of pink on the picked tab and the one round button (`chromeAccent…`, was `chromePink…`). His picture's ground is a soft mint to cream. The shapes are unchanged.
+- Before and after pictures were drawn off screen with the real cat and shown on a local page, not on the user's screen.
+
 Mine, not the user's: the "1:1" tag where the post has its "E", the first answer being the pink one, the icons on the answers, pale pink for your lines, and the sky-to-lilac ground behind him until the office scene.
 
 **Checked** with pictures drawn off screen by a small program that builds the real view files (the call ringing, live with two and with three answers, ended; the notch bubble; the desk box with the cat), and nothing on the user's screen. The app builds, the manager's 57 tests and the desk tests pass. **Not checked:** any of it live in the app, so not the animations, the desk box's shadow (a layer drawn off screen leaves it out; the picture adds the same one), or a Mac with a notch.
