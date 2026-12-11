@@ -15,6 +15,8 @@ func run() -> Int32 {
         return 2
     }
     let model: AvatarModel
+    // The numbers the app would use for this model: its lights, how far its eyes turn.
+    let tuning = Tuning.read(beside: URL(fileURLWithPath: path))
     do {
         model = try AvatarModel(contentsOf: URL(fileURLWithPath: path), exact: true)
     } catch {
@@ -48,6 +50,7 @@ func run() -> Int32 {
     func shots(_ pose: (AvatarModel, SCNRenderer, Int) -> Void) -> [NSImage] {
         guard let copy = try? AvatarModel(contentsOf: model.url, exact: true) else { return [] }
         let stage = Stage()
+        stage.light(tuning)
         stage.scene.rootNode.addChildNode(copy.node)
         stage.frame(viewSize: size)
         let renderer = SCNRenderer(device: nil, options: nil)
@@ -73,7 +76,8 @@ func run() -> Int32 {
             renderer.sceneTime = once ? length * Double(step + 1) / 5 : length * Double(step) / 4
         }))
     }
-    let turns: [(Float, Float)] = [(-0.45, 0), (0.45, 0), (0, -0.3), (0, 0.3)]
+    let across = Float(tuning.lookAcross * .pi / 180), up = Float(tuning.lookUp * .pi / 180)
+    let turns: [(Float, Float)] = [(-across, 0), (across, 0), (0, -up), (0, up)]
     strips.append(("eyes: to his right, to his left, up, down", shots { copy, _, step in
         copy.look(yaw: turns[step].0, pitch: turns[step].1)
     }))

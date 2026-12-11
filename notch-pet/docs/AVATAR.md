@@ -650,8 +650,9 @@ Blender. Making the file again writes over hand changes, so pick one way per cli
 `avatar/blender/make_cat_real.py` builds `cat_real.blend` from Simon's model,
 `avatar/blender/source/cat_businessman.glb` (made in Tripo, auto-rigged with a 65-bone
 Mixamo skeleton, one skinned mesh of 5,670 points, one material with base colour,
-roughness-metal and normal textures). Exported, it is `export/cat.usdz` and
-`cat.clips.json`, and `export/preview/real/` has every clip drawn in the office, the reel,
+roughness-metal and normal textures). Exported, it is `export/cat.usdz`, `cat.clips.json`
+and `cat.tuning.json` (the lights and eye turns for his flat look, see below), and
+`export/preview/real/` has every clip drawn in the office, the reel,
 a contact sheet, an `index.html` with 80 px copies, and `viewer.html`, a 3D viewer of
 `cat.glb` with every clip (three.js from a CDN, so it needs the internet).
 
@@ -665,16 +666,48 @@ What the script does to the model, every time it runs:
 - **Rest pose.** The model came in a T-pose. The arms are brought 58° down to his sides and
   that is made the rest pose (the mesh is set in the pose, then the skeleton's rest moved to
   it), so a bone a clip does not key hangs naturally and the app sizes him by his body.
+- **Shorter arms.** Simon found the arms too long. Upper arm and forearm are cut to 80% of
+  their length (`ARM_LENGTH`), skin and bones together, each squashed along itself only, and
+  that is made the rest pose. Shoulder to wrist goes from 0.205 to 0.164; the paw keeps its
+  size and the shoulder stays put.
+- **The flat look.** Simon's picture is flat colour: a facet one colour, no shine, no bumps,
+  only the light making a facet lighter or darker. Tripo's texture is soft and has shading
+  painted in, so each facet takes the colour most of it is (the texture sampled at its middle
+  and toward each corner, each sample put to its nearest in `SEEN`, then a vote), from
+  Simon's palette in `LOOK`: fur `#FCE3C5`, inner ears `#F4A374`, suit `#4A5078`, shirt
+  `#F2EEEA`, tie `#DC3B2B`, ink `#1E1E20`. Each colour is its own material: rough 1, metal
+  0, specular 0, no texture at all, and every facet is flat shaded. With the texture gone the
+  seams it needed go too (glTF had cut the surface into 101 pieces along them), and they are
+  welded back into one. `cat.tuning.json` sets the lights for it, `light` 600 and
+  `softLight` 450: with the app's usual 900 and 350 the fur burns out to white. Then a facet
+  facing the light comes out near `#FCE3C5` and one facing away near `#B89877`.
+- **The flat face.** Simon wants the glasses, eyes, nose and mouth flat, like a drawing, to
+  animate them the way drawings are (a blink is a dot squashed to a line, a gasp is a mouth
+  swapped for an "o"). Tripo modelled them as bumps. The bumps are smoothed back into his
+  head (each point slides along the line to the middle of his head to its neighbours'
+  distance, the face round them held still), and flat ink shapes, measured off the model, are
+  laid on the head 3.5 thousandths in front: eye dots, glasses with their arms round to the
+  sides, nose, mouth. Each part has a bone (below). Parts only some clips show (a gasp, a
+  frown, cross brows) are kept at a hundredth of their size inside his head, round a bone
+  just behind his face, and a clip shows one by scaling its bone by 100.
 - **Skin weights.** Tripo gave every head point about 5% on each shoulder (lifting an arm
   pulled his face), the arms about 9% on `Head`, and the paws to finger bones the paws do not
   have. The head now keeps only `Head` and `Neck`, the arms lose `Head`, `Neck` and the spine,
   the jacket loses `Head`, the fingers go to the hand, at most four bones a point.
 - **Added bones.** `root` on the floor over `Hips` (no deform; hops and the squash are on it).
   `card` under `Spine2` with the report card built small in his chest, as on the blockout.
-  `ear.L` and `ear.R`, weighted by distance up each ear. `eyeL` and `eyeR`: his eyes are round
-  bumps in the face surface, not separate pieces, so each bone pivots 5 hundredths behind its
-  bump and owns the bump with a soft edge. A turn slides the bump across the face like a
-  pupil, and a squash flattens it to a line. No tail: the model has none.
+  `ear.L` and `ear.R`, weighted by distance up each ear. No tail: the model has none. And the
+  face, all under `Head`:
+
+  | Bone | What it holds |
+  |---|---|
+  | `eyeL`, `eyeR` | nothing itself. It turns from the middle of the bend of his face round the eye (16 hundredths behind it), so a turn slides the dot over his face. The app turns these to follow the pointer: `cat.tuning.json` has `lookAcross` 5.8 and `lookUp` 5.0 degrees, as far as a dot can go before it reaches his glasses |
+  | `pupil.L`, `pupil.R` | the eye dots, on the eye bones. A clip's eye sizes go here (squashed across and up, never in depth) |
+  | `glasses` | frames, bridge and the arms round to the sides |
+  | `mouth` | his usual mouth: the line from his nose and the ω |
+  | `mouth.o`, `mouth.frown`, `brow.L`, `brow.R` | a gasp, a frown and cross brows, tucked away until a clip scales the bone by 100 |
+
+  His nose stays on `Head`.
 
 The bones, blockout to this rig (each turn is in the armature's axes and converted to the
 bone's own, so the clips are the same pose descriptions as the blockout's):
@@ -687,7 +720,8 @@ bone's own, so the clips are the same pose descriptions as the blockout's):
 | `paw.L` | `LeftForeArm` |
 | `thigh.L`, `foot.L` | `LeftUpLeg`, `LeftFoot` |
 | `shin.L` | left out: his leg is one bone from hip to ankle, `LeftLeg` is a stub at the ankle |
-| `ear.L`, `eyeL`, `card` | the same names, added. Ears take 70% of each turn |
+| `ear.L`, `card` | the same names, added. Ears take 70% of each turn |
+| `eyeL` | `pupil.L`: the eye sizes go to the dot. Its parent `eyeL` is left free for the app to turn |
 | `tail_1` … `tail_3` | left out |
 
 The clips are the blockout's, same names, frames, loops and marks, plus `blink` (once, 6
@@ -696,20 +730,26 @@ because his head is twice as wide as the blockout's and his arms are short for i
 cannot reach his chin or glasses, and arms straight up go into his head. `suspicious` (paw
 under his chin), `point` (paw beside his glasses, then thrust at you), `close` (wind-up beside
 his head, bonk in front), `carry` and `present` (paws together in front), `emerge` and
-`retreat` (arms up in a V). Those are in `FIXES` in the script.
+`retreat` (arms up in a V). Those are in `FIXES` in the script, and were looked at again on
+the shorter arms. `FIXES` also gives four clips a face: `notice` gasps (the "o" from the pop
+until he lands), `scold` is cross all the way through (brows down, a frown), `present`
+squeezes his eyes half shut while he holds the card up, and `suspicious` keeps the
+blockout's narrowed eyes.
 
-`avatar-check` on the export: 10 of 24 clips (and the six proposed ones), eyes found,
-textures in the USDZ, root, eye and card scale kept.
+`avatar-check` on the export: 10 of 24 clips (and the six proposed ones), eyes found, the
+dots move inside the lenses at the tuning's eye turns. `avatar-check` reads the tuning file
+next to the model, for the lights and how far the eyes turn, as the app does.
 
 **Still rough, and needs the model itself changed:**
 
-- **The eyes are bumps in the face.** Following and blinking work, but the bump only slides a
-  little. Separate eyeballs (or at least a ring of edges round each bump) would look better.
 - **The ears are low cones in the head surface.** Tipping them far creases the top of the
   head. Edge loops at their base, or separate ears, would let them flop.
 - **No knees.** The leg bends only at the hip. Fine for this style; a knee needs the leg cut
   into two bones and edges at the knee.
-- **Arms short for the head.** Paw-to-face gestures stop short of the face.
+- **Arms short for the head**, and shorter now. Paw-to-face gestures stop short of the face.
+- **The flat face is laid on the head as it stands at rest.** A part that moves a long way
+  over the face (the glasses jumping, say) would sink into the curve of his head; keep face
+  moves small, or turn parts from behind as the eyes do.
 - **A thin dark sliver hangs at the front of the jacket hem**, seen from the side. It is in the
   model.
 - **The right hand's finger bones all sit at the wrist** (the auto-rig's fault). Harmless: the

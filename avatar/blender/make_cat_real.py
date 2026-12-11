@@ -14,7 +14,15 @@ AVATAR.md and plays the cat's clips:
     clip does not key hangs naturally, and the app sizes him by his body, not a T.
   - The skin weights get a cheap clean-up (see `clean_weights`).
   - The report card is built small inside his chest on a `card` bone, as on the blockout.
-  - Ears get a bone each, eyes get a bone each (see `add_ears` and `add_eyes`).
+  - His arms are cut to 0.8 of their length (upper arm and forearm; paws and shoulders
+    stay as they are, see `shorten_arms`).
+  - Ears get a bone each (see `add_ears`).
+  - The look is made flat, like Simon's drawing: each facet gets one colour from a small
+    palette (read off the texture), the textures go, normals are flat, nothing shines
+    (see `flat_look`). The lights in export/cat.tuning.json go with this look.
+  - The modelled glasses, eyes, nose and mouth are smoothed away and drawn back on as
+    flat ink shapes with bones of their own, so clips can move them: eyes that follow
+    the pointer, glasses, mouth, a gasp, a frown and brows (see `clear_face`, `add_face`).
   - The 15 clips are made by make_cat_blockout.py's own pose descriptions, through
     BONE_MAP. Same names, timings, marks, loops and Fake User.
 
@@ -32,7 +40,10 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -44,6 +55,9 @@ PREFIX = "mixamorig:"
 # How far the arms come down from the T-pose to make the rest pose, from level. 58
 # degrees leaves the paws just clear of his jacket.
 ARMS_DOWN = math.radians(58)
+# Simon: the arms are too long. Upper arm and forearm are cut to this share of their
+# length, the paw stays the size it is, and the shoulder stays where it is.
+ARM_LENGTH = 0.8
 
 # The blockout's bones -> this rig's bones, with each one's share of the turn.
 BONE_MAP = {
@@ -53,13 +67,21 @@ BONE_MAP = {
     "chest": [("Spine1", 0.4), ("Spine2", 0.6)],
     "neck": [("Neck", 1.0)],
     "head": [("Head", 1.0)],
-    "eyeL": [("eyeL", 1.0)],
-    "eyeR": [("eyeR", 1.0)],
+    # His eyes are flat dots now (see `add_face`). eyeL and eyeR are the bones the app
+    # turns to follow the pointer, so a clip's eye sizes go to the dots under them.
+    "eyeL": [("pupil.L", 1.0)],
+    "eyeR": [("pupil.R", 1.0)],
     # His ears are low cones in one surface with the head: tipped as far as the blockout's,
     # the top of the head creases, so they take 70% of each turn.
     "ear.L": [("ear.L", 0.7)],
     "ear.R": [("ear.R", 0.7)],
     "card": [("card", 1.0)],
+    "glasses": [("glasses", 1.0)],
+    "mouth": [("mouth", 1.0)],
+    "mouth.o": [("mouth.o", 1.0)],
+    "mouth.frown": [("mouth.frown", 1.0)],
+    "brow.L": [("brow.L", 1.0)],
+    "brow.R": [("brow.R", 1.0)],
     # No tail on this model.
     "tail_1": [], "tail_2": [], "tail_3": [],
 }
@@ -234,6 +256,48 @@ def arms_down_as_rest(rig, body):
     say("arms down %.0f degrees from level, made the rest pose" % math.degrees(ARMS_DOWN))
 
 
+def shorten_arms(rig, body):
+    """Cuts the upper arm and forearm to ARM_LENGTH of their length, skin and bones
+    together, and makes that the rest pose. Each bone is squashed along itself only, so
+    the arm keeps its thickness; the paw is not squashed, only carried up."""
+    select_only(rig)
+    bpy.ops.object.mode_set(mode="POSE")
+    for bone in rig.pose.bones:
+        bone.rotation_mode = "QUATERNION"
+        bone.rotation_quaternion = (1, 0, 0, 0)
+        bone.scale = (1, 1, 1)
+    before = {}
+    for side in ("Left", "Right"):
+        # Each bone takes its own squash, along its own length, and not its parent's:
+        # the forearm is a few degrees off the line of the upper arm.
+        for name in ("ForeArm", "Hand"):
+            rig.data.bones[side + name].inherit_scale = "NONE"
+        rig.pose.bones[side + "Arm"].scale = (1, ARM_LENGTH, 1)
+        rig.pose.bones[side + "ForeArm"].scale = (1, ARM_LENGTH, 1)
+        before[side] = (rig.data.bones[side + "Hand"].head_local - rig.data.bones[side + "Arm"].head_local).length
+    bpy.context.view_layer.update()
+    for side in ("Left", "Right"):
+        arm, fore = rig.pose.bones[side + "Arm"], rig.pose.bones[side + "ForeArm"]
+        gap = (fore.head - arm.tail).length
+        if gap > 1e-4:
+            raise SystemExit("The %s forearm came away from the upper arm (%.4f)." % (side, gap))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    select_only(body)
+    modifier = next(m for m in body.modifiers if m.type == "ARMATURE")
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
+    select_only(rig)
+    bpy.ops.object.mode_set(mode="POSE")
+    bpy.ops.pose.armature_apply(selected=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for side in ("Left", "Right"):
+        for name in ("ForeArm", "Hand"):
+            rig.data.bones[side + name].inherit_scale = "FULL"
+    modifier = body.modifiers.new("Armature", "ARMATURE")
+    modifier.object = rig
+    after = (rig.data.bones["LeftHand"].head_local - rig.data.bones["LeftArm"].head_local).length
+    say("arms cut from %.3f to %.3f, shoulder to wrist" % (before["Left"], after))
+
+
 # --- bones he did not come with ----------------------------------------------------------
 
 def add_bones(rig, extra):
@@ -301,28 +365,481 @@ def add_ears(rig, body):
         say("ear." + side, take_from_head(body, "ear." + side, weight_of), "vertices")
 
 
-# The eyes are round bumps in the face, inside the glasses. Each bone pivots a little
-# behind its bump, so a turn slides the bump across the face like a pupil moving.
-EYE_AT = Vector((0.087, -0.195, 0.664))
-EYE_DEPTH = 0.05
-EYE_INNER, EYE_OUTER = 0.016, 0.03
+# --- the flat look -----------------------------------------------------------------------
+# Simon's picture is flat colour: each facet one colour, no shine, no bumps, only the
+# light making a facet lighter or darker. Tripo's texture is soft and has shading painted
+# into it, so each facet takes the one colour most of it is, from a short list, as its own
+# material, and the texture goes.
+
+# What the texture has in it (k-means on its texels, then checked on the model), by the
+# colour each becomes.
+SEEN = {
+    "fur": ["FBE3C2", "F8D9B4", "EFCBA5", "E9C49F", "E6C09B", "EAC29E", "CAA380", "9D8777"],
+    "peach": ["F69C6B", "F4A374"],
+    "suit": ["474A73", "424675", "333861", "232647"],
+    "shirt": ["F1F3F2", "D7D6D4", "C6C6C4"],
+    "tie": ["CF2C21", "DE271F"],
+    "ink": ["100D0D", "21201B"],
+}
+# Simon's palette: each colour as it is facing the light.
+LOOK = {
+    "fur": "FCE3C5",
+    "peach": "F4A374",
+    "suit": "4A5078",
+    "shirt": "F2EEEA",
+    "tie": "DC3B2B",
+    "ink": "1E1E20",
+}
+# Above this he is head: ink up here is the face Tripo modelled on, which goes flat.
+FACE_ABOVE = 0.5
 
 
-def add_eyes(rig, body):
-    extra = {}
-    for name, sign in (("eyeL", 1), ("eyeR", -1)):
-        at = Vector((EYE_AT.x * sign, EYE_AT.y + EYE_DEPTH, EYE_AT.z))
-        extra[name] = (at, at + Vector((0, -0.05, 0)), "Head", True)
+def srgb(code):
+    return [int(code[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+
+
+def linear(code):
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb(code)) + (1.0,)
+
+
+def lab(rgb):
+    """sRGB (0 to 1, in the last axis) to CIE Lab, where near means looks alike."""
+    rgb = np.asarray(rgb, dtype=float)
+    lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    to_xyz = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
+    xyz = (lin @ to_xyz.T) / np.array([0.9505, 1.0, 1.089])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def flat_material(name, code):
+    """One flat colour: no shine, not metal, rough all over, no textures."""
+    mat = cat.material(name, linear(code), rough=1.0)
+    for node in mat.node_tree.nodes:
+        if node.type == "BSDF_PRINCIPLED":
+            node.inputs["Metallic"].default_value = 0.0
+            node.inputs["Specular IOR Level"].default_value = 0.0
+    return mat
+
+
+def facet_colours(body):
+    """For each facet, the name of the colour most of it is: the texture sampled at its
+    middle and toward each corner, each sample put to its nearest in SEEN, then a vote.
+    A facet on its own, every neighbour one other colour, is a speck and takes theirs."""
+    me = body.data
+    bsdf = next(n for n in me.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    image = bsdf.inputs["Base Color"].links[0].from_node.image
+    w, h = image.size
+    texels = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
+    names = [name for name, seen in SEEN.items() for _ in seen]
+    known = lab([srgb(code) for seen in SEEN.values() for code in seen])
+    uv = me.uv_layers.active.data
+    colours = []
+    for p in me.polygons:
+        if p.material_index != 0:
+            colours.append(None)
+            continue
+        corners = [Vector(uv[i].uv) for i in p.loop_indices]
+        middle = sum(corners, Vector((0, 0))) / len(corners)
+        rgb = [texels[min(h - 1, max(0, int(q.y * h))), min(w - 1, max(0, int(q.x * w)))]
+               for q in [middle] + [middle.lerp(c, 0.6) for c in corners]]
+        votes = [names[i] for i in ((lab(rgb)[:, None, :] - known[None]) ** 2).sum(-1).argmin(1)]
+        colours.append(max(votes, key=lambda n: (votes.count(n), n == votes[0])))
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    was = list(colours)
+    specks = 0
+    for f in bm.faces:
+        around = {was[g.index] for e in f.edges for g in e.link_faces if g is not f} - {None}
+        if was[f.index] is not None and len(around) == 1 and was[f.index] not in around:
+            colours[f.index] = next(iter(around))
+            specks += 1
+    bm.free()
+    say("colours read off the texture, %d specks taken in" % specks)
+    return colours
+
+
+def flat_look(body, face_to_fur=True):
+    """Each facet one flat colour of Simon's palette, flat shaded (a facet faces one way all
+    over), no shine, no texture. The facets of the face Tripo modelled on his head are
+    marked "modelled_face" for `clear_face`, and made fur for the flat face to go on.
+
+    With the texture gone, the seams it needed go too: glTF cuts the surface apart along
+    every texture seam (101 pieces here), and they are welded back into one."""
+    me = body.data
+    colours = facet_colours(body)
+    skin = me.materials[0]
+    made = {name: flat_material(name, code) for name, code in LOOK.items()}
+    me.materials[0] = made["fur"]
+    for name in LOOK:
+        if name != "fur":
+            me.materials.append(made[name])
+    slot = {name: list(me.materials).index(mat) for name, mat in made.items()}
+    face, count = [0] * len(me.polygons), {}
+    for p in me.polygons:
+        name = colours[p.index]
+        if name is None:
+            continue
+        if p.center.z > FACE_ABOVE and name not in ("fur", "peach"):
+            # On his head, ink is the modelled face, and anything else that is not fur or
+            # inner ear is a glint painted on it (the glasses have white ones).
+            face[p.index] = 1
+            name = "fur" if face_to_fur else name
+        p.material_index = slot[name]
+        count[name] = count.get(name, 0) + 1
+    me.attributes.new("modelled_face", "INT", "FACE").data.foreach_set("value", face)
+    images = {n.image for n in skin.node_tree.nodes if n.type == "TEX_IMAGE" and n.image}
+    bpy.data.materials.remove(skin)
+    for image in images:
+        bpy.data.images.remove(image)
+    select_only(body)
+    bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    pieces = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    pieces -= len(bm.verts)
+    bm.to_mesh(me)
+    bm.free()
+    me.polygons.foreach_set("use_smooth", [False] * len(me.polygons))
+    me.update()
+    say("flat colours:", ", ".join("%s %d" % kv for kv in sorted(count.items(), key=lambda kv: -kv[1])),
+        "facets; the face on his head (%d facets) goes to fur; %d seam points welded" % (sum(face), pieces))
+
+
+# --- the face ----------------------------------------------------------------------------
+# Simon wants the glasses, eyes, nose and mouth flat, like a drawing on his head, so they
+# can be animated as drawings are (a blink is a dot squashed to a line, a gasp is a mouth
+# swapped for an "o"). Tripo modelled them as bumps. The bumps are smoothed back into his
+# head, and flat ink shapes are laid on it a hair in front, each on a bone of its own.
+
+# The middle of his head. Bumps slide in along the line to here, and the flat face stands
+# off his head along it.
+HEAD_MIDDLE = Vector((0.0, -0.03, 0.66))
+FACE_LIFT = 0.0035
+SMOOTH_ROUNDS = 25
+BUMP_REACH = 0.012
+# A part that is only shown in some clips (an open mouth, a frown, brows) is kept at this
+# size, tucked inside his head round its bone, which sits TUCK behind his face. A clip
+# shows it by scaling the bone by SHOW.
+HIDDEN = 0.01
+SHOW = 1 / HIDDEN
+TUCK = 0.012
+
+# The shapes, as seen from the front (x across, z up), measured off Tripo's model. His left
+# side; the right is the mirror.
+EYE_AT, EYE_SIZE = (0.092, 0.663), 0.02
+# How far a dot may slide when he looks about, before it reaches his glasses.
+EYE_ROOM = (0.016, 0.014)
+LENS = (0.045, 0.185, 0.618, 0.732)   # middle line of the frame: inner, outer, bottom, top
+LENS_CUT, LENS_CORNER = 0.022, 0.008  # the big cut corners (top inner, bottom outer), the rest
+FRAME = 0.02                          # how thick the frames are
+TEMPLE_Z, TEMPLE_BACK = 0.703, -0.07  # the arms go back along his head to here
+NOSE = [(-0.026, 0.612), (0.026, 0.612), (0.0, 0.584)]
+MOUTH_AT = (0.0, 0.566)
+STROKE = 0.013
+
+
+def surface(tree, x, z):
+    """The point on his head straight in from the front at (x, z)."""
+    hit = tree.ray_cast(Vector((x, -1.0, z)), Vector((0, 1, 0)))[0]
+    if hit is None:
+        raise SystemExit("Nothing on his face at x %.3f, z %.3f." % (x, z))
+    return hit
+
+
+def outward(point):
+    return (point - HEAD_MIDDLE).normalized()
+
+
+def clear_face(body):
+    """Smooths the modelled face (raised glasses, eyes, nose and mouth) back into his head.
+    Every point of those facets, and two rings round them, slides along the line to the
+    middle of his head to the average of its neighbours' distance, over and over, with the
+    head round them held still. Seen from the front nothing moves, so the facets keep
+    their shape; only the bumps go. A part with nothing still round it (a loose eyeball,
+    say) is taken out."""
+    me = body.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    marked = bm.faces.layers.int["modelled_face"]
+    bumps = {v.index for f in bm.faces if f[marked] for v in f.verts}
+    # Everything near a bump moves, by distance and not by rings of edges: the tip of the
+    # nose is a fan of tiny facets, and rings would stop short of its middle.
+    near_bump = KDTree(len(bumps))
+    for i in bumps:
+        near_bump.insert(bm.verts[i].co, i)
+    near_bump.balance()
+    moving = {v.index for v in bm.verts
+              if v.co.z > FACE_ABOVE - 0.03 and near_bump.find(v.co)[2] < BUMP_REACH}
+    moving |= {e.other_vert(bm.verts[i]).index for i in moving for e in bm.verts[i].link_edges}
+    near = {i: [e.other_vert(bm.verts[i]).index for e in bm.verts[i].link_edges] for i in moving}
+    held = [i for i in moving if any(j not in moving for j in near[i])]
+    reached, todo = set(held), list(held)
+    while todo:
+        for j in near[todo.pop()]:
+            if j in moving and j not in reached:
+                reached.add(j)
+                todo.append(j)
+    loose = moving - reached
+    reach = [(v.co - HEAD_MIDDLE).length for v in bm.verts]
+    for _ in range(400):
+        settled = {i: sum(reach[j] for j in near[i]) / len(near[i]) for i in reached}
+        for i, r in settled.items():
+            reach[i] = r
+    for i in reached:
+        v = bm.verts[i]
+        v.co = HEAD_MIDDLE + outward(v.co) * reach[i]
+    # The sides of a bump end up folded flat on top of each other: slivers that catch the
+    # light as thin lines. A few rounds of each point to the middle of its neighbours pull
+    # them apart into even facets. Too few rounds to flatten the face itself.
+    region = {bm.verts[i] for i in reached}
+    if loose:
+        bmesh.ops.delete(bm, geom=[bm.verts[i] for i in loose], context="VERTS")
+    inner = [v for v in region if all(e.other_vert(v) in region for e in v.link_edges)]
+    for _ in range(SMOOTH_ROUNDS):
+        middles = [sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges) for v in inner]
+        for v, middle in zip(inner, middles):
+            v.co = middle
+    bm.to_mesh(me)
+    bm.free()
+    me.attributes.remove(me.attributes["modelled_face"])
+    me.update()
+    say("modelled face smoothed into his head: %d points, %d loose ones taken out" % (len(reached), len(loose)))
+
+
+# Flat shapes, in front-view coordinates (2D vectors: x, z), as (points, faces).
+
+def densify(points, step, closed=False):
+    ends = list(points) + ([points[0]] if closed else [])
+    out = []
+    for a, b in zip(ends, ends[1:]):
+        n = max(1, math.ceil((b - a).length / step))
+        out += [a.lerp(b, k / n) for k in range(n)]
+    return out if closed else out + [ends[-1]]
+
+
+def band(points, width, closed=False):
+    """A band `width` wide along a line of points, mitred at the corners. It has a middle
+    row as well as its two edges, so it rides over a ridge in his head, not through it."""
+    n = len(points)
+    left, right = [], []
+    for i in range(n):
+        ways = []
+        if closed or i > 0:
+            ways.append((points[i] - points[i - 1]).normalized())
+        if closed or i < n - 1:
+            ways.append((points[(i + 1) % n] - points[i]).normalized())
+        along = sum(ways, Vector((0, 0))).normalized()
+        side = Vector((-along.y, along.x))
+        reach = width / 2 / max(side.dot(Vector((-ways[0].y, ways[0].x))), 0.3)
+        left.append(points[i] + side * reach)
+        right.append(points[i] - side * reach)
+    quads = []
+    for i in range(n if closed else n - 1):
+        j = (i + 1) % n
+        quads += [(i, j, 2 * n + j, 2 * n + i), (2 * n + i, 2 * n + j, n + j, n + i)]
+    return left + right + list(points), quads
+
+
+def filled(outline, rings=2):
+    """A shape filled from its middle (it must be roughly round, or convex)."""
+    middle = sum(outline, Vector((0, 0))) / len(outline)
+    n = len(outline)
+    points = [middle] + [middle.lerp(p, r / rings) for r in range(1, rings + 1) for p in outline]
+    faces = [(0, 1 + s, 1 + (s + 1) % n) for s in range(n)]
+    for r in range(rings - 1):
+        a, b = 1 + r * n, 1 + (r + 1) * n
+        faces += [(a + s, b + s, b + (s + 1) % n, a + (s + 1) % n) for s in range(n)]
+    return points, faces
+
+
+def oval(middle, across, up, sides=24):
+    return filled([Vector(middle) + Vector((math.cos(a) * across, math.sin(a) * up))
+                   for a in (2 * math.pi * s / sides for s in range(sides))])
+
+
+def arc(middle, radius, start, end, step=0.005):
+    n = max(2, math.ceil(abs(end - start) * radius / step))
+    return [Vector(middle) + Vector((math.cos(a), math.sin(a))) * radius
+            for a in (start + (end - start) * k / n for k in range(n + 1))]
+
+
+def stroke(points, width=STROKE):
+    """A line drawn with a round-ended pen."""
+    parts = [band(densify(points, 0.005), width)]
+    for end in (points[0], points[-1]):
+        parts.append(oval(end, width / 2, width / 2, 12))
+    return join_flat(parts)
+
+
+def join_flat(parts):
+    points, faces = [], []
+    for more, their in parts:
+        faces += [tuple(i + len(points) for i in f) for f in their]
+        points += list(more)
+    return points, faces
+
+
+def rounded(points, times=3):
+    for _ in range(times):
+        points = [q for a, b in zip(points, points[1:] + points[:1]) for q in (a.lerp(b, 0.25), a.lerp(b, 0.75))]
+    return points
+
+
+def lens(sign):
+    x0, x1, z0, z1 = LENS
+    c, r = LENS_CUT, LENS_CORNER
+    corners = [(x0 + r, z0), (x1 - c, z0), (x1, z0 + c), (x1, z1 - r), (x1 - r, z1), (x0 + c, z1),
+               (x0, z1 - c), (x0, z0 + r)]
+    return band(densify([Vector((sign * x, z)) for x, z in corners], 0.006, closed=True), FRAME, closed=True)
+
+
+def temple(tree, sign):
+    """A glasses arm, in 3D: from the outer edge of the frame round the side of his head to
+    TEMPLE_BACK, as a band FRAME high, found by looking in at his head from all round."""
+    def hit(angle, z):
+        way = Vector((sign * math.sin(angle), -math.cos(angle), 0))
+        start = Vector((HEAD_MIDDLE.x, HEAD_MIDDLE.y, z)) + way
+        found = tree.ray_cast(start, -way)[0]
+        if found is None:
+            raise SystemExit("Nothing on the side of his head at %.0f degrees." % math.degrees(angle))
+        return found
+    first = surface(tree, sign * (LENS[1] - FRAME * 0.25), TEMPLE_Z)
+    angle = math.atan2(abs(first.x), -(first.y - HEAD_MIDDLE.y))
+    points, faces = [], []
+    while angle < math.radians(115):
+        low, high = hit(angle, TEMPLE_Z - FRAME / 2), hit(angle, TEMPLE_Z + FRAME / 2)
+        points += [low, high]
+        if len(points) > 2:
+            k = len(points)
+            faces.append((k - 4, k - 2, k - 1, k - 3))
+        if (low.y + high.y) / 2 > TEMPLE_BACK:
+            break
+        angle += math.radians(2.5)
+    return points, faces
+
+
+def fit_circle(pairs):
+    """The middle (a, b) of the circle nearest to points (a, b)."""
+    a = np.array([[p, q, 1.0] for p, q in pairs])
+    rhs = -np.array([p * p + q * q for p, q in pairs])
+    d, e, _ = np.linalg.lstsq(a, rhs, rcond=None)[0]
+    return -d / 2, -e / 2
+
+
+def eye_pivot(tree, sign):
+    """Where the eye bone turns from, so a turn slides the dot over his face and not into
+    it or off it: the middle of the bend of his face round the eye, across and up."""
+    x, z = sign * EYE_AT[0], EYE_AT[1]
+    on = surface(tree, x, z)
+    steps = (-0.05, -0.025, 0.0, 0.025, 0.05)
+    across = [surface(tree, x + d, z) for d in steps]
+    up = [surface(tree, x, z + d) for d in steps]
+    cx, cy1 = fit_circle([(p.x, p.y) for p in across])
+    cz, cy2 = fit_circle([(p.z, p.y) for p in up])
+    pivot = Vector((cx, (cy1 + cy2) / 2, cz))
+    if not 0.12 <= (on - pivot).length <= 0.45:
+        pivot = on - outward(on) * 0.25
+    return on, pivot
+
+
+def add_face(rig, body):
+    """Lays the flat face on his head and gives each part its bone:
+
+      eyeL, eyeR       turn from deep behind his face (the app turns these to look at
+                       the pointer), so the dot slides over his face
+      pupil.L, .R      the dots, on the eye bones: squashed flat for a blink
+      glasses          frames, bridge and arms
+      mouth            his usual mouth, the line from his nose and the ω
+      mouth.o          a gasp, tucked away until a clip shows it
+      mouth.frown      a frown, tucked away
+      brow.L, .R       cross brows, tucked away
+
+    His nose stays on Head."""
+    me = body.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    ink = next(m for m in me.materials if m and m.name == "ink")
+
+    def front(shape):
+        """A front-view shape laid on his head: each point taken straight back onto it."""
+        points, faces = shape
+        return [surface(tree, p.x, p.y) for p in points], faces
+
+    parts = []   # (3D points on his head, faces, bone, tucked)
+    for side, sign in (("L", 1), ("R", -1)):
+        parts.append(front(oval((sign * EYE_AT[0], EYE_AT[1]), EYE_SIZE, EYE_SIZE)) + ("pupil." + side, False))
+        parts.append(front(lens(sign)) + ("glasses", False))
+        parts.append(temple(tree, sign) + ("glasses", False))
+        brow = [Vector((sign * 0.052, 0.757)), Vector((sign * 0.165, 0.787))]
+        parts.append(front(stroke(brow, 0.016)) + ("brow." + side, True))
+    bridge = band(densify([Vector((-LENS[0], 0.708)), Vector((LENS[0], 0.708))], 0.006), FRAME)
+    parts.append(front(bridge) + ("glasses", False))
+    parts.append(front(filled(rounded([Vector(p) for p in NOSE]))) + ("Head", False))
+    mx, mz = MOUTH_AT
+    bend = 0.035
+    mouth = join_flat([stroke([Vector((0.0, 0.592)), Vector((mx, mz + 0.004))]),
+                       stroke(arc((mx - bend, mz + 0.005), bend, -0.02, -math.pi + 0.15)),
+                       stroke(arc((mx + bend, mz + 0.005), bend, -math.pi + 0.02, -0.15))])
+    parts.append(front(mouth) + ("mouth", False))
+    parts.append(front(oval((0.0, 0.552), 0.017, 0.021)) + ("mouth.o", True))
+    frown = join_flat([stroke([Vector((0.0, 0.592)), Vector((0.0, 0.562))]),
+                       stroke(arc((0.0, 0.528), 0.033, 0.35, math.pi - 0.35))])
+    parts.append(front(frown) + ("mouth.frown", True))
+
+    # The bones.
+    extra, looks = {}, []
+    for side, sign in (("L", 1), ("R", -1)):
+        on, pivot = eye_pivot(tree, sign)
+        extra["eye" + side] = (pivot, on, "Head", True)
+        extra["pupil." + side] = (on - outward(on) * 0.0005, on + outward(on) * 0.03, "eye" + side, True)
+        looks.append((on - pivot).length)
+    for name, (x, z) in (("glasses", (0.0, 0.708)), ("mouth", MOUTH_AT), ("mouth.o", (0.0, 0.552)),
+                         ("mouth.frown", (0.0, 0.55)), ("brow.L", (0.108, 0.772)), ("brow.R", (-0.108, 0.772))):
+        on = surface(tree, x, z)
+        extra[name] = (on - outward(on) * TUCK, on + outward(on) * 0.03, "Head", True)
     add_bones(rig, extra)
-    for name, sign in (("eyeL", 1), ("eyeR", -1)):
-        centre = Vector((EYE_AT.x * sign, EYE_AT.y, EYE_AT.z))
 
-        def weight_of(co, centre=centre):
-            if co.y > centre.y + 0.02:
-                return 0.0
-            d = (co - centre).length
-            return 1.0 - smooth((d - EYE_INNER) / (EYE_OUTER - EYE_INNER))
-        say(name, take_from_head(body, name, weight_of), "vertices")
+    mesh = bpy.data.meshes.new("Face")
+    shape = bpy.data.objects.new("Face", mesh)
+    bpy.context.scene.collection.objects.link(shape)
+    mesh.materials.append(ink)
+    group = {}
+    fb = bmesh.new()
+    deform = fb.verts.layers.deform.verify()
+    for points, faces, bone, tucked in parts:
+        if bone not in group:
+            group[bone] = shape.vertex_groups.new(name=bone).index
+        tuck_at = extra[bone][0] if tucked else None
+        made = []
+        for p in points:
+            p = p + outward(p) * FACE_LIFT
+            if tuck_at is not None:
+                p = tuck_at + (p - tuck_at) * HIDDEN
+            v = fb.verts.new(p)
+            v[deform][group[bone]] = 1.0
+            made.append(v)
+        for f in faces:
+            new = fb.faces.new([made[i] for i in f])
+            new.smooth = False
+            new.normal_update()
+            if new.normal.dot(outward(new.calc_center_median())) < 0:
+                new.normal_flip()
+    fb.to_mesh(mesh)
+    fb.free()
+    for obj in bpy.context.view_layer.objects:
+        obj.select_set(obj in (shape, body))
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    reach = sum(looks) / 2
+    say("flat face laid on, %d shapes; eyes turn from %.3f behind his face: lookAcross %.1f, lookUp %.1f"
+        % (len(parts), reach, math.degrees(math.asin(EYE_ROOM[0] / reach)),
+           math.degrees(math.asin(EYE_ROOM[1] / reach))))
 
 
 # --- the report card ---------------------------------------------------------------------
@@ -335,7 +852,7 @@ CARD_PIVOT = Vector((0.0, -0.03, 0.33))
 def add_card(rig, body):
     add_bones(rig, {"card": (CARD_PIVOT, CARD_PIVOT + Vector((0, -0.06, 0)), "Spine2", True)})
     bm = bmesh.new()
-    slots = {"white": cat.WHITE, "red": cat.RED, "navy": cat.NAVY}
+    slots = {"white": LOOK["shirt"], "red": LOOK["tie"], "navy": LOOK["suit"]}
     names = list(slots)
 
     def box(colour, at, half):
@@ -354,7 +871,7 @@ def add_card(rig, body):
     bm.to_mesh(mesh)
     bm.free()
     for name in names:
-        mesh.materials.append(cat.material("card_" + name, slots[name], rough=0.6))
+        mesh.materials.append(flat_material("card_" + name, slots[name]))
     card = bpy.data.objects.new("Card", mesh)
     bpy.context.scene.collection.objects.link(card)
     group = card.vertex_groups.new(name="card")
@@ -420,8 +937,71 @@ def fix_retreat(c):
     c.pair(8, "upper_arm", out=1.9).pair(11, "upper_arm", out=2.0).pair(16, "upper_arm", out=2.0)
 
 
+# Faces, now that his face is drawn on: a part tucked away is shown by scaling its bone by
+# SHOW, and his usual mouth is put away by scaling it down to nothing. Depth is never
+# scaled, so nothing sinks into his head or stands off it.
+
+def face(c, frame, bone, across=1.0, up=1.0):
+    c._put(bone, "size", frame, (across, 1.0, up))
+
+
+def show(c, frame, bone):
+    c._put(bone, "size", frame, (SHOW, SHOW, SHOW))
+
+
+def tuck(c, frame, bone):
+    c._put(bone, "size", frame, (1.0, 1.0, 1.0))
+
+
+def swap_mouth(c, frames, to):
+    """His usual mouth swapped for `to` from the first frame to the last, and back."""
+    first, last = frames
+    c._put("mouth", "size", first - 1, (1.0, 1.0, 1.0))
+    c._put("mouth", "size", first, (HIDDEN, HIDDEN, HIDDEN))
+    c._put("mouth", "size", last, (HIDDEN, HIDDEN, HIDDEN))
+    c._put("mouth", "size", last + 1, (1.0, 1.0, 1.0))
+    tuck(c, first - 1, to)
+    show(c, first, to)
+    show(c, last, to)
+    tuck(c, last + 1, to)
+
+
+def face_notice(c):
+    # A gasp: the "o" from the pop until he has landed.
+    c._put("mouth", "size", 1, (1.0, 1.0, 1.0))
+    tuck(c, 1, "mouth.o")
+    swap_mouth(c, (5, 13), "mouth.o")
+
+
+def face_scold(c):
+    # Cross the whole way through: brows down, a frown.
+    for bone in ("brow.L", "brow.R", "mouth.frown"):
+        show(c, 1, bone)
+    c._put("mouth", "size", 1, (HIDDEN, HIDDEN, HIDDEN))
+
+
+def face_present(c):
+    # Pleased with himself: eyes squeezed half shut while he holds the card up.
+    for eye in ("eyeL", "eyeR"):
+        c.size(1, eye).size(8, eye).size(10, eye, 1.1, 0.55).size(30, eye, 1.1, 0.55).size(34, eye)
+
+
+def fix_notice(c):
+    face_notice(c)
+
+
+def fix_scold(c):
+    face_scold(c)
+
+
+def fix_present_and_face(c):
+    fix_present(c)
+    face_present(c)
+
+
 FIXES = {"suspicious": fix_suspicious, "point": fix_point, "close": fix_close, "carry": fix_carry,
-         "present": fix_present, "emerge": fix_emerge, "retreat": fix_retreat}
+         "present": fix_present_and_face, "emerge": fix_emerge, "retreat": fix_retreat,
+         "notice": fix_notice, "scold": fix_scold}
 
 
 def clip_blink():
@@ -429,7 +1009,7 @@ def clip_blink():
     are bumps in the face, so the eye bones squash them flat to a line and back."""
     c = cat.Clip("blink", 6, loops=False)
     for eye in ("eyeL", "eyeR"):
-        c.size(1, eye).size(3, eye, 1.15, 0.12).size(4, eye, 1.15, 0.12).size(7, eye)
+        c.size(1, eye).size(3, eye, 1.2, 0.12).size(4, eye, 1.2, 0.12).size(7, eye)
     return c
 
 
@@ -442,8 +1022,15 @@ def make_clips(rig):
         if clip.name in FIXES:
             FIXES[clip.name](clip)
         clips.append(clip)
-    if "eyeL" in rig.pose.bones:
+    if "pupil.L" in rig.pose.bones:
         clips.append(clip_blink())
+    for clip in clips:
+        # The eye sizes squash the flat dots across and up only, never in depth.
+        for (bone, channel), frames in clip.keys.items():
+            if bone in ("eyeL", "eyeR") and channel == "size":
+                for frame, value in frames.items():
+                    if len(value) == 2:
+                        frames[frame] = (value[0], 1.0, value[1])
     made = [cat.make_action(rig, clip, BONE_MAP) for clip in clips]
     for action in made:
         marks = ", ".join("%s %d" % (m.name, m.frame) for m in action.pose_markers)
@@ -452,7 +1039,7 @@ def make_clips(rig):
     return made
 
 
-def build(out_path, source=SOURCE, force=False, ears=True, eyes=True):
+def build(out_path, source=SOURCE, force=False, ears=True, flat_face=True):
     if os.path.exists(out_path) and not force:
         raise SystemExit("%s is already there. Add --force to write over it." % out_path)
     rig, body = import_model(source)
@@ -461,11 +1048,14 @@ def build(out_path, source=SOURCE, force=False, ears=True, eyes=True):
     stand_him_up(rig, body)
     clean_weights(body)
     arms_down_as_rest(rig, body)
+    shorten_arms(rig, body)
     add_bones(rig, {"root": ((0, 0, 0), (0, 0, 0.1), None, False)})
     if ears:
         add_ears(rig, body)
-    if eyes:
-        add_eyes(rig, body)
+    flat_look(body, face_to_fur=flat_face)
+    if flat_face:
+        clear_face(body)
+        add_face(rig, body)
     add_card(rig, body)
     rig.data.display_type = "STICK"
     rig.show_in_front = True
@@ -483,4 +1073,4 @@ if __name__ == "__main__":
     if not paths:
         raise SystemExit("Say where to save it: ... -P make_cat_real.py -- /path/to/cat_real.blend")
     build(os.path.abspath(paths[0]), force="--force" in arguments,
-          ears="--no-ears" not in arguments, eyes="--no-eyes" not in arguments)
+          ears="--no-ears" not in arguments, flat_face="--no-face" not in arguments)

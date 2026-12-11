@@ -47,7 +47,7 @@
   </div>
   <aside>
     <h1>Real cat in 3D</h1>
-    <p>The exported model with every clip. Drag to turn him, scroll to zoom. The small one in the corner is the desk size.</p>
+    <p>The exported model with every clip, in his flat look: one colour a facet, lit as the app lights him. His face is drawn on: watch blink, notice (a gasp), scold (brows and a frown) and present. Drag to turn him, scroll to zoom. The small one in the corner is the desk size.</p>
     <div class="clips" id="clips"></div>
     <div class="row" id="speeds"></div>
     <label><input type="checkbox" id="repeat" checked> Repeat clips that play once</label>
@@ -78,9 +78,12 @@ renderer.setScissorTest(true);
 stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight(0xfff4e6, 0x404650, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-sun.position.set(-2, 3, 4);
+// The app's two lights, as cat.tuning.json sets them for his flat look: a soft light all
+// round (softLight 450) and one main light (light 600) from above, in front and to the
+// right, 28.65 degrees across and 34.38 down. three.js wants them times pi to match.
+scene.add(new THREE.AmbientLight(0xffffff, 0.45 * Math.PI));
+const sun = new THREE.DirectionalLight(0xffffff, 0.6 * Math.PI);
+sun.position.set(1.6, 1.9, 2.2);
 scene.add(sun);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 48), new THREE.MeshStandardMaterial({ color: 0x3a3d42 }));
 floor.rotation.x = -Math.PI / 2;

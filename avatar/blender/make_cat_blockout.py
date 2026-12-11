@@ -769,8 +769,8 @@ def make_action(rig, clip, bone_map=None):
                 bone.location = m.inverted() @ Vector(value)
                 bone.keyframe_insert("location", frame=frame, group=bone_name)
             elif channel == "size":
-                wide, tall = value
-                world = (wide, wide, tall)
+                # (wide, tall), or (x, y, z) to give the depth its own number.
+                world = tuple(value) if len(value) == 3 else (value[0], value[0], value[1])
                 bone.scale = tuple(world[along[i]] for i in range(3))
                 bone.keyframe_insert("scale", frame=frame, group=bone_name)
     end = clip.length + 1
