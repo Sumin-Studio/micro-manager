@@ -684,6 +684,21 @@ What the script does to the model, every time it runs:
 - **Rest pose.** The model came in a T-pose. The arms are brought 58° down to his sides and
   that is made the rest pose (the mesh is set in the pose, then the skeleton's rest moved to
   it), so a bone a clip does not key hangs naturally and the app sizes him by his body.
+- **Arms by his sides.** Simon: his arms stood out from his body, as if he were posing.
+  Wherever a clip has them hanging by his sides (idle's free arm, the cigarette arm when it
+  is down, the walk and march swings, the start and end of notice, close, point, present,
+  emerge and retreat) they now hang in from the rest pose and a little forward (`HANG`, out
+  -0.1 and fwd 0.08 in the clip words), the paws against his jacket at his hips. The rest
+  pose itself is unchanged, so the poses made against it (carry, point, the cigarette) hold.
+  `hang_arms` does it: a blockout key with no twist, out 0 to 0.12 and a swing of at most
+  0.75 is an arm by his side, and keeps its swing. A clip that keys one arm and not the
+  other gets the other hung too; one that keys neither (blink, which plays over the others)
+  is left alone. Checked over every frame of every clip: the forearms and paws clear his
+  body by 0.003 to 0.008 where they hang and swing. On the way down from point and up into
+  present the paws now go round his belly, not through it (an extra key each). What still
+  touches him is on purpose and was there before: scold's paw on his hip, watch, stroll
+  and suspicious's paws behind his back, close's bonk in front of him, and the paw at his
+  mouth for a drag.
 - **Shorter arms.** Simon found the arms too long. Upper arm and forearm are cut to 80% of
   their length (`ARM_LENGTH`), skin and bones together, each squashed along itself only, and
   that is made the rest pose. Shoulder to wrist goes from 0.205 to 0.164; the paw keeps its
@@ -815,8 +830,8 @@ as a whole, Animal Crossing style.
   the cigarette hangs from the paw at the corner of his mouth, down and out over his
   shoulder, 60° below level, the lit end lowest (as Simon drew it). The arm comes down, his
   chin goes up and a small mouth opens under the ω. Then he stands and breathes, with the old
-  idle's breath and ear flick, until the next drag. Down by his side the cigarette points
-  forward and down; it turns in his paw between the two (its own bone turns, the arm does
+  idle's breath and ear flick, until the next drag. Down by his side (close in, like the
+  free arm) the cigarette points forward and down; it turns in his paw between the two (its own bone turns, the arm does
   not bend). Checked over every frame: no part of the cigarette is inside him. It shows
   wherever he idles (the notch, the desk, the Studio).
 

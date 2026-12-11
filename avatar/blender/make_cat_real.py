@@ -62,6 +62,11 @@ PREFIX = "mixamorig:"
 # How far the arms come down from the T-pose to make the rest pose, from level. 58
 # degrees leaves the paws just clear of his jacket.
 ARMS_DOWN = math.radians(58)
+# Simon: his arms stood out from his body, as if he were posing. Wherever a clip has them
+# hanging by his sides they come in from there and a little forward, the paws resting
+# against his jacket at his hips (`hang_arms`). The rest pose stays as it is, so the
+# poses made against it (carry, point, the cigarette) still hold.
+HANG = dict(fwd=0.08, out=-0.1)
 # Simon: the arms are too long. Upper arm and forearm are cut to this share of their
 # length, the paw stays the size it is, and the shoulder stays where it is.
 ARM_LENGTH = 0.8
@@ -1246,8 +1251,9 @@ def add_card(rig, body):
 SMOKE_DRAG = dict(fwd=1.8, out=0.2, turn=-1.1)
 SMOKE_DIP = 0.25
 SMOKE_LIFT = dict(fwd=1.0, out=0.35, turn=-0.5)
-# Down by his side, held a little forward so the cigarette is clear of his leg.
-SMOKE_DOWN = dict(fwd=0.3, out=0.1)
+# Down by his side and in close, like the free arm (Simon: the arms stood out), held a
+# little forward so the cigarette is clear of his leg.
+SMOKE_DOWN = dict(fwd=0.3, out=-0.08)
 # Which way the cigarette points out of his paw, in each arm pose (x to his left, y away
 # from you, z up). At the drag: 60 degrees below level, out to his right and a little
 # toward you, so the lit end is the lowest, outermost point, clear of his face.
@@ -1391,6 +1397,8 @@ def fix_point(c):
         c.pose(f, "upper_arm.R", fwd=2.2, out=0.1).pose(f, "paw.R", fwd=0.6)
     for f in (14, 24):
         c.pose(f, "upper_arm.R", fwd=1.8, out=-0.4, turn=-0.8).pose(f, "paw.R", fwd=0.3)
+    # On the way back down the paw goes round his belly, not through it.
+    c.pose(27, "upper_arm.R", fwd=1.0, out=0.05, turn=-0.4)
 
 
 def fix_close(c):
@@ -1418,7 +1426,8 @@ def fix_carry(c):
 
 
 def fix_present(c):
-    # Paws on the two edges of the card.
+    # Paws on the two edges of the card. On the way up they go round his belly.
+    c.pair(3, "upper_arm", fwd=0.45, out=0.05, turn=-0.15)
     c.pair(6, "upper_arm", fwd=1.0, out=-0.1, turn=-0.5)
     for f in (10, 30):
         c.pair(f, "upper_arm", fwd=1.3, out=0.0, turn=-0.8).pair(f, "paw")
@@ -1502,6 +1511,31 @@ FIXES = {"suspicious": fix_suspicious, "point": fix_point, "close": fix_close, "
          "notice": fix_notice, "scold": fix_scold}
 
 
+def words(bone, turn):
+    """`cat.world_turn` backwards: the fwd, out and turn a key was made from."""
+    d = cat.direction(bone)
+    toward = 1.0 if d.z > 0.01 else (-1.0 if d.z < -0.01 else 1.0)
+    side = cat.SIDE[bone]
+    outward = (1.0 if d.z >= 0 else -1.0) * side
+    return turn[0] * toward, turn[1] * outward, turn[2] * side
+
+
+def hang_arms(c):
+    """An arm by his side in the blockout's clips (no twist, out from 0 to 0.12, swung no
+    more than 0.75 either way, as walking and marching swing it) hangs in at HANG instead,
+    and keeps its swing. An arm a clip leaves out while it keys the other one hangs there
+    too. A clip that keys neither arm is left alone: blink plays over the others."""
+    arms = ("upper_arm.L", "upper_arm.R")
+    if not any((arm, "rot") in c.keys for arm in arms):
+        return
+    for arm in arms:
+        frames = c.keys.setdefault((arm, "rot"), {1: (0.0, 0.0, 0.0)})
+        for f, turn in frames.items():
+            fwd, out, twist = words(arm, turn)
+            if abs(twist) < 1e-6 and -1e-6 <= out <= 0.12 + 1e-6 and abs(fwd) <= 0.75 + 1e-6:
+                frames[f] = cat.world_turn(arm, fwd=fwd + HANG["fwd"], out=HANG["out"])
+
+
 def clip_blink():
     """A blink, which the app plays now and then by itself. The blockout has none. His eyes
     are bumps in the face, so the eye bones squash them flat to a line and back."""
@@ -1534,7 +1568,7 @@ def clip_smoking(rig, name):
     for f in range(1, n, 24):
         up = (f // 24) % 2 == 1
         c.size(f, "root", *((0.985, 1.025) if up else (1.0, 1.0)))
-        c.pose(f, "upper_arm.L", out=0.11 if up else 0.08)
+        c.pose(f, "upper_arm.L", fwd=HANG["fwd"], out=HANG["out"] + (0.03 if up else 0.0))
     c.pose(1, "ear.L").pose(130, "ear.L").pose(132, "ear.L", fwd=-0.25, out=0.3)
     c.pose(134, "ear.L").pose(136, "ear.L", fwd=-0.12, out=0.15).pose(139, "ear.L")
     c.pose(1, "head").pose(14, "head").pose(21, "head", fwd=SMOKE_DIP).pose(34, "head", fwd=SMOKE_DIP)
@@ -1584,6 +1618,7 @@ def make_clips(rig):
         clip = make()
         if clip.name in FIXES:
             FIXES[clip.name](clip)
+        hang_arms(clip)
         if smoking and clip.name in ("idle", "wait"):
             # Simon: his idle is the smoke break, and wait is that with the foot. The old idle
             # is kept in the file as `_idle_plain` (the export leaves out names starting "_").
