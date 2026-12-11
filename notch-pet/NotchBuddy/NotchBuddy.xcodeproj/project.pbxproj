@@ -122,6 +122,7 @@
 		F06EE0A97CB77096A337AA8B /* sounds in Resources */ = {isa = PBXBuildFile; fileRef = C066E2B991AA4F56B2724263 /* sounds */; };
 		F0F0E94AD80553BE5FD495D9 /* octopus.usdz in Resources */ = {isa = PBXBuildFile; fileRef = 0B8EF012014E4EFDB944FB5D /* octopus.usdz */; };
 		F38A10EF0C2783289D8FCCFA /* IslandRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A045DF4CDF1CCA3A5D44EE98 /* IslandRenderer.swift */; };
+		F56B13CDA30EBABF624FBBE7 /* CosyDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E05345241B66B06CDA1CCCB /* CosyDesk.swift */; };
 		F62FD6840A949890C4A818EF /* AnimationBench.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1857688EB0AEC77F81D955 /* AnimationBench.swift */; };
 		F8F95EAD88F70E0A147D1662 /* MacDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6544ED02D945CF9F00647AD1 /* MacDictation.swift */; };
 		FAD78D74C6906D4EC8AA4101 /* UploadSequenceEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FD65943C32E150F1CD65C31 /* UploadSequenceEngine.swift */; };
@@ -167,6 +168,7 @@
 		596812F507288B2042C3FC57 /* Voice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Voice.swift; sourceTree = "<group>"; };
 		5A5CB029F97C5F050CCF9A79 /* ClaudeDesktopChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeDesktopChat.swift; sourceTree = "<group>"; };
 		5DEF7CB3F334AAFDFDCC2A55 /* LegacyMochiAvatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyMochiAvatar.swift; sourceTree = "<group>"; };
+		5E05345241B66B06CDA1CCCB /* CosyDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CosyDesk.swift; sourceTree = "<group>"; };
 		5F547BF2BD3DD0089DF4031E /* TextPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextPage.swift; sourceTree = "<group>"; };
 		62CF42AE7611EF212CA0458F /* ShortcutsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsSettingsView.swift; sourceTree = "<group>"; };
 		6544ED02D945CF9F00647AD1 /* MacDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDictation.swift; sourceTree = "<group>"; };
@@ -270,6 +272,7 @@
 		023348EB5C3F2FF990EF7DAD /* Theme */ = {
 			isa = PBXGroup;
 			children = (
+				5E05345241B66B06CDA1CCCB /* CosyDesk.swift */,
 				A045DF4CDF1CCA3A5D44EE98 /* IslandRenderer.swift */,
 				D5F327F2FCE96439DA64B9E6 /* NotchTheme.swift */,
 			);
@@ -687,6 +690,7 @@
 				9AD370335A3ECC9C82375F93 /* CodexPlanGauge.swift in Sources */,
 				EE3AB10544113500486A9684 /* ColorHex.swift in Sources */,
 				68DFE1E978F773A9F6A8CA81 /* ConvertCardView.swift in Sources */,
+				F56B13CDA30EBABF624FBBE7 /* CosyDesk.swift in Sources */,
 				94008F9679B739045567174F /* DayLog.swift in Sources */,
 				B95E6E56FB914891C8B81BD9 /* DeskAvatarCharacter.swift in Sources */,
 				AD4CD098AC98513B5D4EEB38 /* DeskPage.swift in Sources */,

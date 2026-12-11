@@ -45,6 +45,21 @@ Each is a `CosyShadow` written as Figma writes it: colour, blur, offset. Figma's
 
 The teal button, bottom to top: its shadow on the glass (`accentDrop`), a line of light on the glass under it (`accentLip`), the teal from light to deep, light along its top inside (`accentLight`), dark all round its inside edge over that (`accentRim`), the faint edge line, and the icon in deep teal with `accentPress` inside its top so it looks pressed in. The "Rim" circles in the Figma frame are hidden there, so they are not drawn.
 
+## Glass (`Cosy.Glass`)
+
+Figma's Glass effect, by the numbers in Figma's effect panel (`CosyGlassSpec`). The user pointed at it: the island and the glass buttons are glass, not flat colours.
+
+| Token | Where | Frost | Refraction | Depth | Light | Angle | Dispersion |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `island` | The island (17:233) | 27 | 0.8 | 20 | 0.8 | -45 | 0.5 |
+| `button` | A glass button and answer (18:323) | 4.5 | 0.21 | 3 | 0.32 | -90 | 0 |
+
+How each is drawn:
+
+- **Frost.** The island frosts the desktop picture at the top middle of the screen (`CosyDesk`, blurred by `CosyFrost` at half the frost, as Figma's blurs are). Seeing what is really behind the island would mean reading the screen, which macOS asks the user for, and the app never asks. So, as in the Figma, where the glass frosts its own backdrop, the colours of the desk show through and windows under the island do not. The picture is read again when a call opens and the desktop picture or the screen changed. With no picture to read (a moving desktop) it falls back to the system's frost. A button's frost is not drawn: what is behind it is the island's own smooth glass, which a frost does not change.
+- **Light.** `CosyGlassLight`: a soft line of white just inside every edge, as bright on the edges facing away from the light as on the ones facing it, the way glass catches light going in and coming out. `Cosy.Glass.shine`, `soft` and `reach` turn Figma's light, depth and angle into SwiftUI's. They were set by reading the island's top, left, right and bottom edges and a glass button, pixel by pixel, in the Figma frame's own picture and in the app's, over Figma's own backdrop: they match within 2 to 4 points out of 255.
+- **Refraction and dispersion** bend and split the colours of what is behind at the edge. Over a smooth frosted desk they show next to nothing, and drawing them would mean bending the desk picture itself, so they are kept as numbers and not drawn.
+
 ## Type (`Cosy.Words`)
 
 | Token | Font | Where |
@@ -69,7 +84,9 @@ The teal button, bottom to top: its shadow on the glass (`accentDrop`), a line o
 
 | Part | What it is |
 | --- | --- |
-| `CosyGlass`, `CosyGlassTint` | The island's surface on a call: the desktop frosted behind it, the cream tint, line, glow and shadow. The tint alone is for pictures drawn off screen. |
+| `CosyGlass`, `CosyGlassTint` | The island's surface on a call: its shadow, the desk frosted behind it (`CosyFrost`), the cream tint and glow, the glass light and the line. |
+| `CosyGlassLight` | Figma's glass light on an edge, from a `CosyGlassSpec`: on the island and on every glass button and answer. |
+| `CosyDesk`, `CosyFrost` | The desktop picture at the top middle of the screen, and its frost. |
 | `CosyNameTag` | His name on the yellow tag, leaning back. On his picture's corner and his bubble's. |
 | `CosyGlassFace`, `CosyAccentFace` | The pale glass and the glossy teal, in any shape: the round buttons and the answer pills are the same recipe. |
 | `CosyGlassKnob`, `CosyGlassButton` | A round glass button (your mic, your camera, the decline with its ring running out). |

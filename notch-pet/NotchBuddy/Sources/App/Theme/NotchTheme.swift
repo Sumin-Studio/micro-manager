@@ -180,6 +180,18 @@ enum Cosy {
         static let bubbleDrop = CosyShadow(colour: hex(0x4A3B2B, 0.14), blur: 10, y: 3)
     }
 
+    /// Figma's Glass effect on the island and the glass buttons, by Figma's own numbers. See
+    /// `CosyGlassSpec` for what each does and `CosyGlassLight` for how it is drawn.
+    enum Glass {
+        static let island = CosyGlassSpec(frost: 27, refraction: 0.8, depth: 20, light: 0.8, angle: -45, dispersion: 0.5)    // Island, 17:233
+        static let button = CosyGlassSpec(frost: 4.5, refraction: 0.21, depth: 3, light: 0.32, angle: -90, dispersion: 0)   // Hang up / Glass, 18:323
+        // How Figma's numbers become the light on the edges, set by reading the light on the
+        // island's edges in the user's Figma picture, pixel by pixel, against the app's.
+        static let shine: CGFloat = 0.15   // the light's strength, for each of Figma's
+        static let soft: CGFloat = 0.1     // how far in it fades, for each point of depth
+        static let reach: CGFloat = 0.2    // how far it leans to the side the light is on, the same
+    }
+
     /// Type: SF Pro Rounded for anything said, SF Pro Heavy for the tabs.
     enum Words {
         static let line   = Font.system(size: 15, weight: .semibold, design: .rounded)   // Cosy/Line, 22 tall
@@ -263,6 +275,21 @@ struct CosyShadow {
     var radius: CGFloat { blur / 2 }
 }
 
+/// Figma's Glass effect, as its panel has it. Frost is how much what is behind is blurred (the
+/// same scale as a Figma blur, so SwiftUI's radius is half of it). Refraction and depth are how
+/// much what is behind is bent at the edge, and how far in from the edge. Light is how bright
+/// its edges catch the light, and angle where the light comes from, in Figma's degrees (-90 is
+/// straight down from above, -45 down from the top left). Dispersion is how much the colours of
+/// what is behind split at the edge.
+struct CosyGlassSpec {
+    let frost: CGFloat
+    let refraction: CGFloat
+    let depth: CGFloat
+    let light: CGFloat
+    let angle: CGFloat
+    let dispersion: CGFloat
+}
+
 extension ShapeStyle {
     /// This fill with a Figma inner shadow drawn over it, inside the shape.
     func inner(_ s: CosyShadow) -> some ShapeStyle {
@@ -295,13 +322,13 @@ struct CosyGlass<S: Shape>: View {
     var body: some View {
         ZStack {
             CosyDrop(shape: shape, shadow: Cosy.Effect.glassDrop)
-            FrostedBackdrop().clipShape(shape)
+            CosyFrost(glass: Cosy.Glass.island).clipShape(shape)
             CosyGlassTint(shape: shape)
         }
     }
 }
 
-/// The tint, line and glow of `CosyGlass`, without the frost (a picture drawn off screen has none).
+/// The tint, glow, light and line of `CosyGlass`, over its frost.
 struct CosyGlassTint<S: Shape>: View {
     let shape: S
 
@@ -311,7 +338,43 @@ struct CosyGlassTint<S: Shape>: View {
                                          .init(color: Cosy.Colour.glassBottom, location: 0.84)],
                                  startPoint: .top, endPoint: .bottom)
                 .inner(Cosy.Effect.glassGlow))
+            .overlay(CosyGlassLight(shape: shape, glass: Cosy.Glass.island))
             .overlay(shape.stroke(Cosy.Colour.glassEdge, lineWidth: Cosy.Line.island))
+    }
+}
+
+/// The light Figma's Glass effect puts on a glass edge: a soft line of light just inside every
+/// edge, brightest on the edges that face the light and as bright again on the ones that face
+/// away, as glass catches the light where it comes in and where it goes out. `light` says how
+/// bright, `depth` how far in it fades, `angle` which side the light is on.
+struct CosyGlassLight<S: Shape>: View {
+    let shape: S
+    let glass: CosyGlassSpec
+
+    var body: some View {
+        // Towards the light, in the view's own points (down is +y): -90 is straight up.
+        let angle = glass.angle * .pi / 180
+        let lean = glass.depth * Cosy.Glass.reach
+        let x = cos(angle) * lean, y = sin(angle) * lean
+        ZStack {
+            edge(x: -x, y: -y)   // lights the edges facing the light
+            edge(x: x, y: y)     // and the ones facing away
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// Light along the edges on the far side from (x, y): white inside the shape, less of it
+    /// the further in, as a Figma inner shadow is drawn.
+    private func edge(x: CGFloat, y: CGFloat) -> some View {
+        Color.white.opacity(glass.light * Cosy.Glass.shine)
+            .mask {
+                shape.fill(Color.black)
+                    .overlay(shape.fill(Color.black)
+                        .offset(x: x, y: y)
+                        .blur(radius: glass.depth * Cosy.Glass.soft)
+                        .blendMode(.destinationOut))
+                    .compositingGroup()
+            }
     }
 }
 
@@ -347,6 +410,7 @@ struct CosyGlassFace<S: InsettableShape>: View {
                                      startPoint: .top, endPoint: .bottom)
                     .inner(Cosy.Effect.knobLight)
                     .inner(Cosy.Effect.knobGlow))
+            CosyGlassLight(shape: shape, glass: Cosy.Glass.button)
             shape.strokeBorder(Cosy.Colour.muted, lineWidth: Cosy.Line.knob)
         }
     }
