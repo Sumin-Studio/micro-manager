@@ -416,6 +416,21 @@ Mine, not the user's: the bottom row across the whole width (the meeting app's o
 
 **Checked** with pictures drawn off screen by the small program that builds the real view files (ringing, live with two and three answers, ended, the words under the notch on a dark and a light screen, the desk words by the cat), and nothing on the user's screen. The app builds.
 
+## The cosy system from the user's Figma (12 Dec 2026)
+
+The user: "UI style ive re design study in detail, make into a system and apply", with the "Island" frame (17:233) and the "Speech bubble" (13:135) in "Micro Manager: call and bubbles". Then, on the hang-up: "look at the multiple drop shadow and inner shadow to achieve this 3D look".
+
+- **The system** is `Cosy` in `NotchTheme.swift`: colours, shadows, type, space, corners, lines and sizes, every one read from the Figma frames, and the parts built from them (glass island, name tag, glass and teal buttons, the pane with its tab, his chat line, the pointer, the arrow, the speech bubble, the answers' card). `notch-pet/docs/DESIGN-SYSTEM.md` lists them against the Figma.
+- **Shadows** are `CosyShadow` values with Figma's colour, blur and offset, drawn as Figma stacks them: each drop shadow its own layer that never shows through the fill, the inner shadows in Figma's order. SwiftUI's radius is half Figma's blur: a close-up of the teal button drawn at 5 times matches the user's own close-up within 1 to 3 points of colour down its middle, and the icon within half a point.
+- **The call** follows the Island frame: frosted cream glass, 640 by 298 with 48 pt bottom corners, his picture at (15, 43) 180 by 185 with the name tag on its corner, the three 46 pt buttons under it, the pane at x 204 with Chat and Settings tabs by the notch, his lines yellow with the corner by him square, yours plain on the right. He is a bigger close-up in his picture.
+- **His words** under the notch are the Speech bubble, 340 wide, with the answers' card hanging off its bottom right as in 13:135. On the desk the box is the same cream bubble with the answers inside it under his words.
+
+Mine, not the user's: the ringing pill (not drawn in Figma: made from the same parts), what the Settings tab shows (what the call is, read only), the answers in the call as the same card as under the notch, the teal line round his picture while he types, "Call ended" in cream, the chat starting from the top until it is full, and the two-colour office ground until the Blender scene.
+
+Not done: the desk bubble's tail (the box sits beside him, so it has nowhere to point yet), and the desk answers in their own card.
+
+**Checked** with pictures drawn off screen by the small program that builds the real view files, next to the user's Figma and the video call look before, and nothing on the user's screen. The app builds.
+
 ## Left over
 
 - **The scroll check is rough.** It knows a wheel moved in the last few seconds while a web page was in front, nothing more. It cannot tell a feed from a long document except by the pauses.

@@ -42,6 +42,12 @@ struct IslandContainer: View {
     /// = 0 in expanded mode (no ears), = earRadius in compact/notch mode.
     private var earOffset: CGFloat { max(0, -islandTopRadius) }
 
+    /// The bottom corners: small at rest, larger open, and his call's own (48 on the call).
+    private func corner(mode: IslandMode, view: IslandView) -> CGFloat {
+        guard mode == .expanded else { return IslandConst.roundedCorner }
+        return CallLayout.corner(for: view) ?? IslandConst.expandedCorner
+    }
+
     var body: some View {
         // Canvas active during drag-over (.upload), post-drop animation (.uploading),
         // AND choose overlay (.choose) — canvas handles the full sequence through user action.
@@ -51,18 +57,18 @@ struct IslandContainer: View {
             && (state.view == .upload || state.view == .uploading || state.view == .choose)
 
         let greetingActive = state.mode == .expanded && state.view == .greeting
-        // His call: the notch grows into a dark video call, and he sits in its picture.
+        // His call: the notch grows into frosted cream glass, and he sits in its picture.
         let callActive = state.mode == .expanded && state.view.isCall
 
         return ZStack(alignment: .topLeading) {
             // The island surface: a black notch at rest, Receipt Day's frosted panel when expanded,
-            // and the dark ground of his call while he is on one.
+            // and the cosy cream glass of his call while he is on one.
             let shape = IslandShape(width: islandWidth, height: islandHeight,
                                     cornerRadius: cornerRadius, topRadius: islandTopRadius)
             shape.fill(Color.black)
                 .opacity(state.mode == .expanded ? 0 : 1)
             FrostedPanel(shape: shape).opacity(state.mode == .expanded && !callActive ? 1 : 0)
-            shape.fill(NotchTheme.meetSurface).opacity(callActive ? 1 : 0)
+            CosyGlass(shape: shape).opacity(callActive ? 1 : 0)
 
             // Content
             if state.mode == .expanded {
@@ -113,7 +119,7 @@ struct IslandContainer: View {
                 .mask(alignment: .topLeading) {
                     // In his call he is cut to his picture, as on a real call.
                     if callActive, let cut = CallLayout.botMask(for: state.view) {
-                        RoundedRectangle(cornerRadius: cut.corner, style: .continuous)
+                        RoundedRectangle(cornerRadius: cut.corner, style: Cosy.Corner.callStyle)
                             .frame(width: cut.rect.width, height: cut.rect.height)
                             .offset(x: cut.rect.minX, y: cut.rect.minY)
                     } else {
@@ -157,7 +163,7 @@ struct IslandContainer: View {
             let (w, h) = islandSize(mode: newMode, view: state.view,
                                     progress: state.uploadProgress,
                                     nw: state.notchWidth, nh: state.notchHeight)
-            let cr  = newMode == .expanded ? IslandConst.expandedCorner : IslandConst.roundedCorner
+            let cr  = corner(mode: newMode, view: state.view)
             let tr: CGFloat = 0
             withAnimation(anim) {
                 islandWidth      = w
@@ -179,6 +185,7 @@ struct IslandContainer: View {
             withAnimation(openSpring) {
                 islandWidth  = w
                 islandHeight = newView == .prompt ? chatPromptHeight : h
+                cornerRadius = corner(mode: .expanded, view: newView)
             }
         }
         .onChange(of: state.chatHistory.count) { _, _ in
@@ -191,7 +198,7 @@ struct IslandContainer: View {
                                     nw: state.notchWidth, nh: state.notchHeight)
             islandWidth      = w
             islandHeight     = state.view == .prompt ? chatPromptHeight : h
-            cornerRadius     = state.mode == .expanded ? IslandConst.expandedCorner : IslandConst.roundedCorner
+            cornerRadius     = corner(mode: state.mode, view: state.view)
             islandTopRadius  = 0
         }
         .onReceive(NotificationCenter.default.publisher(for: .botGreet)) { _ in

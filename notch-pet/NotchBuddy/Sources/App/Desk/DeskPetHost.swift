@@ -169,44 +169,50 @@ final class DeskPetHost: ObservableObject {
             NSFont(name: name, size: size) ?? .monospacedSystemFont(ofSize: size, weight: weight)
         }
         var style = DeskStyle()
-        // His words on the desk match his words under the notch: on their own with no box
-        // behind them while he speaks, white with a soft dark shadow, and your answers as a video
-        // call's round-ended buttons, the first in blue (Simon: "replicate google meets calling
-        // UI for now and when it's speaking no BG u just text on bg"). The dark box comes back
-        // only for you to type in.
-        style.speechBare = true
-        style.textShadow = NSColor(NotchTheme.meetShade)
-        style.textShadowRadius = 2.5
-        style.boxFill = NSColor(NotchTheme.meetSurface).withAlphaComponent(0.94)
+        // His words on the desk are his cosy speech bubble, the same as under the notch (Simon's
+        // Figma "Speech bubble", 11 Dec 2026): soft cream with no outline and a faint warm shadow,
+        // big round corners, his words in rounded warm brown, and your answers under them as a
+        // cosy dialogue's choices, a coral pointer by the picked one. All from `Cosy` in NotchTheme.
+        style.speechBare = false
+        style.textShadow = .clear
+        style.boxFill = NSColor(Cosy.Colour.bubble)
         style.boxGradient = []
-        style.boxBorder = NSColor(NotchTheme.meetTile)
-        style.boxBorderWidth = 1
+        style.boxBorder = .clear
+        style.boxBorderWidth = 0
         style.boxRim = nil
-        style.boxShadow = .clear
-        style.boxCorner = NotchTheme.cornerBubble
-        style.boxPadX = 14
-        style.boxPadY = 10
-        style.boxIsDark = true
-        style.text = NSColor(NotchTheme.meetInk)
-        style.textHint = NSColor(NotchTheme.meetMuted)
-        style.textQuestion = NSColor(NotchTheme.meetMuted)
-        style.font = NotchTheme.meetSayNS
-        style.questionFont = NotchTheme.meetSmallNS
+        style.boxShadow = NSColor(Cosy.Effect.bubbleDrop.colour)
+        style.boxShadowRadius = Cosy.Effect.bubbleDrop.radius
+        style.boxShadowY = Cosy.Effect.bubbleDrop.y
+        style.boxCorner = Cosy.Corner.bubble
+        style.boxPadX = Cosy.Space.bubbleSide
+        style.boxPadY = Cosy.Space.bubbleBottom
+        style.boxIsDark = false
+        style.text = NSColor(Cosy.Colour.ink)
+        style.textHint = NSColor(Cosy.Colour.inkSoft)
+        style.textQuestion = NSColor(Cosy.Colour.tab)
+        style.font = Cosy.Words.lineNS
+        style.textLineSpacing = Cosy.Words.lineSpacing
+        style.questionFont = Cosy.Words.smallNS
         style.tagFont = plex("IBMPlexMono-Medium", 10, .medium)
         style.tagText = NSColor(NotchTheme.ink)
         style.tagFill = NSColor(NotchTheme.paper).withAlphaComponent(0.97)
         style.tagCorner = NotchTheme.cornerPill
-        style.chipFont = NotchTheme.meetButtonNS
-        style.chipText = NSColor(NotchTheme.meetInk)
-        style.chipFill = NSColor(NotchTheme.meetTile)
-        style.chipFirstFill = NSColor(NotchTheme.meetBlue)
-        style.chipFirstText = NSColor(NotchTheme.meetBlueInk)
+        style.chipFont = Cosy.Words.lineNS
+        style.chipText = NSColor(Cosy.Colour.inkSoft)
+        style.chipFirstText = NSColor(Cosy.Colour.ink)
+        style.chipFill = .clear
+        style.chipFirstFill = nil
         style.chipBorder = .clear
-        style.chipHeight = NotchTheme.meetAnswerHeight
-        style.chipCorner = NotchTheme.meetAnswerHeight / 2
-        style.chipPadX = 13
-        style.chipShadow = NSColor(NotchTheme.meetShadeSoft)
-        // nil: the answers are buttons, not the chrome look's tab bar.
+        style.chipShadow = .clear
+        style.chipHeight = 32
+        style.chipPadX = Cosy.Space.choicePad.leading
+        style.chipPadRight = Cosy.Space.choicePad.trailing
+        style.chipGap = 0
+        style.chipTop = 10
+        style.chipPointer = NSColor(Cosy.Colour.mark)
+        style.chipPointerSize = Cosy.Size.pointer
+        style.chipPointerGap = Cosy.Space.choiceGap
+        // nil: the answers are choices, not a tab bar.
         style.trayFill = nil
         style.chipSymbol = { ManagerHost.shared.deskSymbol(for: $0) }
         DeskStyle.current = style

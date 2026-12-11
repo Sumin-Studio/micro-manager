@@ -45,6 +45,8 @@ public struct DeskStyle {
     /// His question, shown small above what you type.
     public var textQuestion = NSColor(white: 1, alpha: 0.55)
     public var font = NSFont.systemFont(ofSize: 13)
+    /// Room between two lines of his words. 0: the font's own.
+    public var textLineSpacing: CGFloat = 0
     public var questionFont = NSFont.systemFont(ofSize: 11)
 
     // The answers under his words, while the manager has him out (one chip each).
@@ -65,6 +67,17 @@ public struct DeskStyle {
     public var chipFirstFill: NSColor? = nil
     /// The soft shadow under each chip.
     public var chipShadow = NSColor.clear
+    /// Room between his words and the answers. nil: `chipGap` and 2 more.
+    public var chipTop: CGFloat? = nil
+    /// Room on an answer's right. nil: `chipPadX`.
+    public var chipPadRight: CGFloat? = nil
+    /// The answers as a cosy dialogue's choices: one to a line, words only, and a small soft
+    /// pointer in this colour by the picked one (the first, or the one under the mouse), whose
+    /// words take `chipFirstText`. nil: chips.
+    public var chipPointer: NSColor? = nil
+    public var chipPointerSize = CGSize(width: 10, height: 12)
+    /// From the pointer to the words.
+    public var chipPointerGap: CGFloat = 8
 
     // The answers as a tab bar instead of chips, as in the manager's call: they sit in a sunk
     // tray along the bottom of the box, and the picked one (the first, or the one under the

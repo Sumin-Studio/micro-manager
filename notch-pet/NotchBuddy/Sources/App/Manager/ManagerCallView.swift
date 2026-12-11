@@ -1,18 +1,21 @@
 import ManagerKit
 import SwiftUI
 
-// His call, drawn in the island as a dark video call (Simon, 11 Dec 2026: "replicate google meets
-// calling UI for now"): his picture on the left with his name on it, the chat beside it as plain
-// lines with no bubbles ("when it's speaking no BG u just text on bg"), and a row along the
-// bottom with the time and the meeting on the left and the round buttons in the middle: your mic
-// and camera, both off in red, and the red hang-up.
+// His call, drawn in the island in the cosy system (Simon's Figma "Island", 11 Dec 2026): the
+// island goes frosted cream glass; his picture on the left with big round corners, his yellow
+// name tag leaning on its corner and the call's buttons under it (your mic and camera in pale
+// glass, the hang-up in glossy teal); and on the right the chat pane, near white, with its
+// picked tab growing out of its top beside the notch. In the chat his lines are yellow bubbles
+// with the corner nearest him square, yours are plain words on the right, and your answers are
+// a cream card with a coral pointer, as under the notch.
 // There is no closing countdown here: he can only close a tab from your window, out on the desk.
 // Two layers, because he sits between them: the island's one BotPlacement draws him over
-// `ManagerCallView` and under `ManagerCallFront`, in the frames `CallLayout` gives. Every colour
-// and font is a `meet…` token in NotchTheme, and the shared parts (`MeetRoundButton`,
-// `MeetPressStyle`, `meetLegible`) are at the bottom of that file.
+// `ManagerCallView` and under `ManagerCallFront`, in the frames `CallLayout` gives. Every colour,
+// font and size is a `Cosy` token in NotchTheme, and the shared parts (`CosyNameTag`,
+// `CosyGlassButton`, `CosyAccentButton`, `CosyTabPaneShape`, `CosyLineShape`) are at the bottom
+// of that file. `docs/DESIGN-SYSTEM.md` lists them against the Figma.
 
-/// Under him: the ring, or the call window with its picture, chat and buttons.
+/// Under him: the ring, or the call with its picture, buttons and chat.
 struct ManagerCallView: View {
     @ObservedObject var call: ManagerCall
     let view: IslandView
@@ -23,46 +26,40 @@ struct ManagerCallView: View {
         if view == .incoming {
             CallRinging(call: call)
         } else {
-            CallWindow(call: call, notchGap: notchGap)
+            CallWindow(call: call)
         }
     }
 }
 
-/// Over him: his name on his picture, the blue line round it while he talks, and "Call ended".
-/// No picture of you: he is the only one on screen.
+/// Over him: his picture's thin line, his name tag on its corner, a teal line while he talks,
+/// and "Call ended". No picture of you: he is the only one on screen.
 struct ManagerCallFront: View {
     @ObservedObject var call: ManagerCall
     let view: IslandView
 
     var body: some View {
-        let tile = CallLayout.tile
+        let tile = CallLayout.tile, photo = CallLayout.photo
         ZStack(alignment: .topLeading) {
-            if view == .call, call.call?.phase != .over {
-                // His name at the bottom left of his picture, where a call puts it.
-                Text(Lines.caller)
-                    .font(NotchTheme.meetName)
-                    .foregroundColor(.white)
-                    .meetLegible()
-                    .frame(width: tile.width - 24, height: tile.height - 20, alignment: .bottomLeading)
-                    .offset(x: tile.minX + 12, y: tile.minY + 10)
-                    .transition(.opacity)
-                if call.typing {
-                    // He is talking: a line round his picture and a moving sign in its corner.
-                    RoundedRectangle(cornerRadius: CallLayout.tileCorner, style: .continuous)
-                        .strokeBorder(NotchTheme.meetSpeaking, lineWidth: 3)
+            if view == .incoming {
+                RoundedRectangle(cornerRadius: CallLayout.photoCorner, style: Cosy.Corner.callStyle)
+                    .strokeBorder(Cosy.Colour.pictureLine, lineWidth: Cosy.Line.picture)
+                    .frame(width: photo.width, height: photo.height)
+                    .offset(x: photo.minX, y: photo.minY)
+            }
+            if view == .call {
+                if let made = call.call, made.phase == .over {
+                    CallEndedCurtain(length: made.length(at: Date()))
                         .frame(width: tile.width, height: tile.height)
                         .offset(x: tile.minX, y: tile.minY)
                         .transition(.opacity)
-                    TalkingSign()
-                        .offset(x: tile.maxX - 10 - 26, y: tile.minY + 10)
-                        .transition(.opacity)
                 }
-            }
-            if view == .call, let made = call.call, made.phase == .over {
-                CallEndedCurtain(length: made.length(at: Date()))
+                RoundedRectangle(cornerRadius: CallLayout.tileCorner, style: Cosy.Corner.callStyle)
+                    .strokeBorder(call.typing ? Cosy.Colour.accentPicked : Cosy.Colour.pictureLine,
+                                  lineWidth: call.typing ? 2.5 : Cosy.Line.picture)
                     .frame(width: tile.width, height: tile.height)
                     .offset(x: tile.minX, y: tile.minY)
-                    .transition(.opacity)
+                CosyNameTag(name: Lines.caller)
+                    .offset(x: CallLayout.nameTag.x, y: CallLayout.nameTag.y)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -74,6 +71,8 @@ struct ManagerCallFront: View {
 
 // MARK: - Ringing
 
+/// While it rings: a frosted pill with his small picture, his name and what the meeting is, a
+/// glass decline whose ring runs out, and the teal pick up.
 private struct CallRinging: View {
     @ObservedObject var call: ManagerCall
 
@@ -88,9 +87,9 @@ private struct CallRinging: View {
                 Spacer()
                 Text("Auto-answer on")
             }
-            .font(NotchTheme.meetSmall)
-            .foregroundColor(NotchTheme.meetMuted)
-            .padding(.horizontal, 24)
+            .font(Cosy.Words.small)
+            .foregroundColor(Cosy.Colour.tab)
+            .padding(.horizontal, 26)
             .frame(width: size.width, height: CallLayout.ringBand)
 
             if !missed {
@@ -102,14 +101,14 @@ private struct CallRinging: View {
                 .frame(width: photo.width, height: photo.height)
                 .offset(x: photo.minX, y: photo.minY)
 
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: Cosy.Space.gap) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(Lines.caller)
-                        .font(NotchTheme.meetTitle)
-                        .foregroundColor(NotchTheme.meetInk)
+                        .font(Cosy.Words.title)
+                        .foregroundColor(Cosy.Colour.title)
                     Text(missed ? Lines.missedCall : call.call?.topic ?? Lines.ringing)
-                        .font(NotchTheme.meetSmall)
-                        .foregroundColor(NotchTheme.meetMuted)
+                        .font(Cosy.Words.small)
+                        .foregroundColor(Cosy.Colour.tab)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -119,13 +118,13 @@ private struct CallRinging: View {
                     Button { call.decline() } label: {
                         RingsOut(call: call)
                     }
-                    .buttonStyle(MeetPressStyle())
+                    .buttonStyle(CosyPressStyle())
                     .help("Decline")
-                    MeetRoundButton(symbol: "phone.fill", fill: NotchTheme.meetGreen, help: "Answer") { call.pickUp() }
+                    CosyAccentButton(symbol: "phone.fill", help: "Answer") { call.pickUp() }
                 }
             }
-            .padding(.leading, photo.maxX + 12)
-            .padding(.trailing, 20)
+            .padding(.leading, photo.maxX + 14)
+            .padding(.trailing, 22)
             .frame(width: size.width, height: photo.height)
             .offset(y: photo.minY)
         }
@@ -134,35 +133,23 @@ private struct CallRinging: View {
     }
 }
 
-/// The decline button: a red disc whose thin ring runs out as the call rings out and he picks
-/// up for you.
+/// The decline: a glass button whose thin ring runs out as the call rings out and he picks up
+/// for you.
 private struct RingsOut: View {
     @ObservedObject var call: ManagerCall
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
-        let size = NotchTheme.meetButtonSize
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm)) { timeline in
             let rang = call.call?.rang ?? timeline.date
             let left = 1 - timeline.date.timeIntervalSince(rang) / (Call.ringsFor / max(call.speed, 1))
-            ZStack {
-                Circle().fill(NotchTheme.meetRed)
-                Circle()
-                    .trim(from: 0, to: calm ? 1 : max(0, min(1, left)))
-                    .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(3)
-                Image(systemName: "phone.down.fill")
-                    .font(NotchTheme.meetIcon(size * 0.36))
-                    .foregroundColor(.white)
-            }
+            CosyGlassKnob(symbol: "phone.down.fill", ring: calm ? 1 : left)
         }
-        .frame(width: size, height: size)
-        .contentShape(Circle())
+        .frame(width: Cosy.Size.button, height: Cosy.Size.button)
     }
 }
 
-/// Rings going out from his round picture while it rings.
+/// Soft teal lines going out from his picture while it rings.
 private struct RingPulse: View {
     @Environment(\.accessibilityReduceMotion) private var calm
 
@@ -175,8 +162,9 @@ private struct RingPulse: View {
                 for wave in 0..<2 {
                     let t = (time / 1.4 + Double(wave) * 0.5).truncatingRemainder(dividingBy: 1)
                     let grow = CGFloat(t) * picture.width * 0.3
-                    context.stroke(Path(ellipseIn: picture.insetBy(dx: -grow, dy: -grow)),
-                                   with: .color(NotchTheme.meetBlue.opacity(0.6 * (1 - t))), lineWidth: 1.5)
+                    let ring = picture.insetBy(dx: -grow, dy: -grow)
+                    context.stroke(Path(roundedRect: ring, cornerRadius: CallLayout.photoCorner + grow, style: Cosy.Corner.callStyle),
+                                   with: .color(Cosy.Colour.accentPicked.opacity(0.55 * (1 - t))), lineWidth: 1.5)
                 }
             }
         }
@@ -184,148 +172,125 @@ private struct RingPulse: View {
     }
 }
 
-// MARK: - The call window
+// MARK: - The call
 
 private struct CallWindow: View {
     @ObservedObject var call: ManagerCall
-    let notchGap: CGFloat
 
     var body: some View {
-        let tile = CallLayout.tile, chat = CallLayout.chat, controls = CallLayout.controls
+        let tile = CallLayout.tile, pane = CallLayout.pane, controls = CallLayout.controls
         ZStack(alignment: .topLeading) {
-            CallBand(call: call, notchGap: notchGap)
-                .frame(width: CallLayout.callSize.width, height: CallLayout.band)
-
             CallBackdrop(corner: CallLayout.tileCorner)
                 .frame(width: tile.width, height: tile.height)
                 .offset(x: tile.minX, y: tile.minY)
 
-            CallChat(call: call)
-                .frame(width: chat.width, height: chat.height)
-                .offset(x: chat.minX, y: chat.minY)
-
             CallControls(call: call)
                 .frame(width: controls.width, height: controls.height)
                 .offset(x: controls.minX, y: controls.minY)
+
+            CallPane(call: call)
+                .frame(width: pane.width, height: pane.height)
+                .offset(x: pane.minX, y: pane.minY)
         }
         .frame(width: CallLayout.callSize.width, height: CallLayout.callSize.height, alignment: .topLeading)
     }
 }
 
-/// The top band, either side of the notch: his notes on the left, how long the call has run on
-/// the right.
-private struct CallBand: View {
-    @ObservedObject var call: ManagerCall
-    let notchGap: CGFloat
-
-    var body: some View {
-        HStack(spacing: 8) {
-            NotesSign()
-            Spacer(minLength: notchGap)
-            TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                Text(Call.clock(call.call?.length(at: timeline.date) ?? 0))
-                    .monospacedDigit()
-            }
-            .fixedSize()
-        }
-        .font(NotchTheme.meetSmall)
-        .foregroundColor(NotchTheme.meetMuted)
-        .padding(.horizontal, 20)
-        .opacity(call.call?.phase == .over ? 0.45 : 1)
-        .animation(.easeOut(duration: 0.2), value: call.call?.phase)
-    }
-}
-
-/// His notes, always on: a red dot that breathes, as a call shows it is being kept.
-private struct NotesSign: View {
-    @Environment(\.accessibilityReduceMotion) private var calm
-
-    var body: some View {
-        HStack(spacing: 6) {
-            TimelineView(.animation(minimumInterval: 1.0 / 15, paused: calm)) { timeline in
-                let t = timeline.date.timeIntervalSinceReferenceDate
-                Circle()
-                    .fill(NotchTheme.meetRed)
-                    .frame(width: 7, height: 7)
-                    .opacity(calm ? 1 : 0.55 + 0.45 * (0.5 + 0.5 * cos(t * 2 * .pi / 1.6)))
-            }
-            .frame(width: 7, height: 7)
-            Text("Taking notes")
-        }
-        .fixedSize()
-    }
-}
-
-/// The call's row along the bottom: the time and the meeting on the left, your mic, your camera
-/// and the hang-up in the middle, and the chat (open) on the right.
+/// Under his picture: your mic and camera in pale glass, and the hang-up in teal.
 private struct CallControls: View {
     @ObservedObject var call: ManagerCall
 
     var body: some View {
-        let live = call.call?.phase == .live
-        ZStack {
-            HStack(spacing: 0) {
-                TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    HStack(spacing: 10) {
-                        Text(timeline.date, format: .dateTime.hour().minute())
-                            .fixedSize()
-                        Rectangle()
-                            .fill(NotchTheme.meetMuted.opacity(0.6))
-                            .frame(width: 1, height: 14)
-                        Text(call.call?.topic ?? "")
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                }
-                .font(NotchTheme.meetClock)
-                .foregroundColor(NotchTheme.meetInk)
-                .frame(width: 196, alignment: .leading)
-                Spacer(minLength: 0)
-                HStack(spacing: 18) {
-                    Image(systemName: "person.2.fill")
-                        .foregroundColor(NotchTheme.meetInk)
-                    Image(systemName: "message.fill")
-                        .foregroundColor(NotchTheme.meetBlue)
-                }
-                .font(NotchTheme.meetIcon(15))
-                .help("Chat is open")
-            }
-            .padding(.horizontal, 22)
-
-            HStack(spacing: 10) {
-                MeetRoundButton(symbol: "mic.slash.fill", fill: NotchTheme.meetRed, help: "Muted by the host") { call.pressMic() }
-                    .modifier(Shake(presses: CGFloat(call.micPresses)))
-                    .animation(.linear(duration: 0.4), value: call.micPresses)
-                // Your camera stays off: there is no picture of you.
-                Image(systemName: "video.slash.fill")
-                    .font(NotchTheme.meetIcon(NotchTheme.meetButtonSize * 0.4))
-                    .foregroundColor(.white)
-                    .frame(width: NotchTheme.meetButtonSize, height: NotchTheme.meetButtonSize)
-                    .background(Circle().fill(NotchTheme.meetRed))
-                    .help("Camera off")
-                MeetRoundButton(symbol: "phone.down.fill", fill: NotchTheme.meetRed, wide: true, help: "Hang up on him") { call.leave() }
-            }
-            .disabled(!live)
+        HStack(spacing: Cosy.Space.gap) {
+            CosyGlassButton(symbol: "mic.slash.fill", help: "Muted by the host") { call.pressMic() }
+                .modifier(Shake(presses: CGFloat(call.micPresses)))
+                .animation(.linear(duration: 0.4), value: call.micPresses)
+            // Your camera stays off: there is no picture of you.
+            CosyGlassKnob(symbol: "video.slash.fill")
+                .help("Camera off")
+            CosyAccentButton(symbol: "phone.down.fill", help: "Hang up on him") { call.leave() }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .disabled(call.call?.phase != .live)
         .opacity(call.call?.phase == .over ? 0.55 : 1)
         .animation(.easeOut(duration: 0.2), value: call.call?.phase)
     }
 }
 
-/// His picture's ground. The office scene goes here once it is made.
+/// His picture's ground until the office scene from Blender is made: a blue-grey wall and a
+/// warm desk under him, as in Simon's picture.
 private struct CallBackdrop: View {
     let corner: CGFloat
 
     var body: some View {
-        RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .fill(LinearGradient(colors: [NotchTheme.meetTile, NotchTheme.meetTileDeep], startPoint: .top, endPoint: .bottom))
+        GeometryReader { box in
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Cosy.Colour.wallTop, Cosy.Colour.wallBottom], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [Cosy.Colour.floorTop, Cosy.Colour.floorBottom], startPoint: .top, endPoint: .bottom)
+                    .frame(height: box.size.height * 0.24)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: Cosy.Corner.callStyle))
     }
 }
 
-// MARK: - The chat
+// MARK: - The pane
 
-/// The chat beside his picture: plain lines with a name and a time over each run of them, no
-/// bubbles and no pane, and your answers along the bottom.
+/// The tabs on the pane, picked one first.
+private enum PaneTab: Int, CaseIterable {
+    case chat, about
+
+    var title: String { self == .chat ? "Chat" : "Settings" }
+    var symbol: String { self == .chat ? "clock.fill" : "briefcase.fill" }
+}
+
+/// The chat pane on the right: near white, its picked tab growing out of its top, the chat (or
+/// the call's settings) inside it.
+private struct CallPane: View {
+    @ObservedObject var call: ManagerCall
+    @State private var tab: PaneTab = .chat
+
+    var body: some View {
+        let pane = CallLayout.pane, count = PaneTab.allCases.count
+        ZStack(alignment: .topLeading) {
+            CosyTabPaneShape(tabX: CallLayout.tabX(tab.rawValue, of: count))
+                .fill(Cosy.Colour.pane)
+
+            ForEach(PaneTab.allCases, id: \.self) { each in
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { tab = each }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: each.symbol)
+                            .font(Cosy.Words.tabIcon)
+                            .foregroundColor(each == tab ? Cosy.Colour.accentPicked : Cosy.Colour.tab)
+                        Text(each.title)
+                            .font(Cosy.Words.tab)
+                            .foregroundColor(each == tab ? Cosy.Colour.title : Cosy.Colour.tab)
+                    }
+                    .frame(width: Cosy.Size.tabWidth, height: Cosy.Size.tabHeight)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .offset(x: CallLayout.tabX(each.rawValue, of: count))
+            }
+
+            Group {
+                switch tab {
+                case .chat: CallChat(call: call)
+                case .about: CallAbout(call: call)
+                }
+            }
+            .frame(width: pane.width, height: pane.height - Cosy.Size.tabHeight)
+            .clipShape(RoundedRectangle(cornerRadius: Cosy.Corner.pane, style: Cosy.Corner.callStyle))
+            .offset(y: Cosy.Size.tabHeight)
+        }
+        .frame(width: pane.width, height: pane.height, alignment: .topLeading)
+    }
+}
+
+/// The chat: his lines in yellow on the left, yours as plain words on the right, the call's
+/// own in small soft words in the middle, and your answers in a cream card at the bottom right.
 private struct CallChat: View {
     @ObservedObject var call: ManagerCall
     /// The chat shows the last few lines. Older ones slide up and fade out under the top edge.
@@ -333,123 +298,166 @@ private struct CallChat: View {
 
     var body: some View {
         let lines = Array((call.call?.messages ?? []).suffix(Self.shown))
-        VStack(alignment: .leading, spacing: 8) {
-            Text("In-call messages")
-                .font(NotchTheme.meetName)
-                .foregroundColor(NotchTheme.meetMuted)
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(lines.enumerated()), id: \.element.id) { place, line in
-                    // A name and a time only where the talker changes, as a chat groups them.
-                    CallLine(message: line, named: place == 0 || lines[place - 1].who != line.who)
+        VStack(alignment: .trailing, spacing: Cosy.Space.lineGap) {
+            ChatColumn(top: Cosy.Space.paneTop, spacing: Cosy.Space.lineGap) {
+                ForEach(lines) { line in
+                    CallLine(message: line)
                         .transition(.asymmetric(insertion: .offset(y: 10).combined(with: .opacity), removal: .opacity))
                 }
                 if call.typing {
                     TypingDots()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .transition(.opacity)
                 }
             }
-            // minHeight 0 lets the lines run past the top, where they are cut and faded,
-            // instead of making the chat taller than his picture.
-            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottomLeading)
             .clipped()
+            // Lines that run up past the first line's place fade out under the pane's top.
             .mask(
-                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2)],
-                               startPoint: .top, endPoint: .bottom)
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Cosy.Space.paneTop)
+                    Color.black
+                }
             )
             if !call.replies.isEmpty {
-                MeetAnswers(replies: call.replies, choose: { call.choose($0) })
-                    .transition(.opacity)
+                CosyChoices(replies: call.replies, choose: { call.choose($0) })
+                    .transition(.opacity.combined(with: .offset(y: 6)))
             }
         }
-        .frame(width: CallLayout.chat.width, height: CallLayout.chat.height, alignment: .topLeading)
+        .padding(.horizontal, Cosy.Space.paneSide)
+        .padding(.bottom, Cosy.Space.paneSide)
         .animation(.spring(response: 0.35, dampingFraction: 0.82), value: lines.last?.id)
         .animation(.easeOut(duration: 0.2), value: call.typing)
         .animation(.easeOut(duration: 0.2), value: call.replies)
     }
 }
 
-/// One line of the chat, as plain words: his and yours under a name and a time, the call's own
-/// in grey.
+/// The chat's lines from the top down, the first `top` below the pane's edge, as long as they
+/// fit. Once they do not, the newest stay at the bottom and the oldest run up past the top.
+private struct ChatColumn: Layout {
+    let top: CGFloat
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 300
+        return CGSize(width: width, height: proposal.height ?? top + height(subviews, width: width))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let all = height(subviews, width: bounds.width)
+        var y = all + top <= bounds.height ? bounds.minY + top : bounds.maxY - all
+        for view in subviews {
+            let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            view.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: size.height))
+            y += size.height + spacing
+        }
+    }
+
+    private func height(_ subviews: Subviews, width: CGFloat) -> CGFloat {
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1))
+    }
+}
+
+/// One line of the chat: his in a yellow bubble with its corner by him square, yours as plain
+/// words on the right, the call's own small and soft in the middle.
 private struct CallLine: View {
     let message: Call.Message
-    let named: Bool
 
     var body: some View {
         switch message.who {
         case .call:
             Text(message.text)
-                .font(NotchTheme.meetSmall)
-                .foregroundColor(NotchTheme.meetMuted)
+                .font(Cosy.Words.small)
+                .foregroundColor(Cosy.Colour.muted)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+        case .him:
+            Text(message.text)
+                .font(Cosy.Words.line)
+                .lineSpacing(Cosy.Words.lineSpacing)
+                .foregroundColor(Cosy.Colour.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(Cosy.Space.linePad)
+                .background(CosyLineShape().fill(Cosy.Colour.tag))
+                .padding(.trailing, 72)
                 .frame(maxWidth: .infinity, alignment: .leading)
-        case .him, .you:
-            VStack(alignment: .leading, spacing: 2) {
-                if named {
-                    HStack(spacing: 6) {
-                        Text(message.who == .him ? Lines.caller : "You")
-                            .font(NotchTheme.meetName)
-                            .foregroundColor(NotchTheme.meetInk)
-                        Text(message.at, format: .dateTime.hour().minute())
-                            .font(NotchTheme.meetSmall)
-                            .foregroundColor(NotchTheme.meetMuted)
-                    }
-                }
-                Text(message.text)
-                    .font(NotchTheme.meetText)
-                    .foregroundColor(NotchTheme.meetInk)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, named ? 2 : 0)
+        case .you:
+            Text(message.text)
+                .font(Cosy.Words.line)
+                .lineSpacing(Cosy.Words.lineSpacing)
+                .foregroundColor(Cosy.Colour.ink)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 72)
+                .padding(.trailing, Cosy.Space.yourSide - Cosy.Space.paneSide)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 }
 
-/// He is typing: three dots, with nothing behind them.
+/// He is typing: three dots in a small yellow line of his.
 private struct TypingDots: View {
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
                 ForEach(0..<3, id: \.self) { dot in
                     let wave = calm ? 0 : max(0, sin((t * 2 * .pi / 1.1) - Double(dot) * 0.7))
                     Circle()
-                        .fill(NotchTheme.meetMuted)
-                        .frame(width: 5, height: 5)
-                        .opacity(0.4 + 0.5 * wave)
+                        .fill(Cosy.Colour.tagInk)
+                        .frame(width: 6, height: 6)
+                        .opacity(0.35 + 0.5 * wave)
                         .offset(y: -2 * wave)
                 }
             }
+            .padding(.horizontal, 16)
+            .frame(height: 36)
+            .background(CosyLineShape().fill(Cosy.Colour.tag))
         }
-        .frame(height: 16)
+        .fixedSize()
+    }
+}
+
+/// The second tab: what this call is, read only. Nothing here can be changed: he set it all.
+private struct CallAbout: View {
+    @ObservedObject var call: ManagerCall
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            VStack(alignment: .leading, spacing: 9) {
+                fact("Meeting", call.call?.topic ?? Lines.ringing)
+                fact("Length", Call.clock(call.call?.length(at: timeline.date) ?? 0))
+                fact("Answering", "Auto-answer on")
+                fact("Notes", "He is taking them")
+                fact("Your mic", "Muted by the host")
+                fact("Your camera", "Off")
+            }
+            .padding(.horizontal, Cosy.Space.yourSide)
+            .padding(.top, Cosy.Space.paneTop)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private func fact(_ name: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(name)
+                .font(Cosy.Words.small)
+                .foregroundColor(Cosy.Colour.tab)
+                .frame(width: 92, alignment: .leading)
+            Text(value)
+                .font(Cosy.Words.line)
+                .foregroundColor(Cosy.Colour.ink)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
     }
 }
 
 // MARK: - Over his picture
-
-/// He is talking: a blue disc in the corner of his picture with three bars going up and down.
-private struct TalkingSign: View {
-    @Environment(\.accessibilityReduceMotion) private var calm
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 2.5) {
-                ForEach(0..<3, id: \.self) { bar in
-                    let up = calm ? 0.5 : 0.5 + 0.5 * sin(t * 2 * .pi / 0.7 + Double(bar) * 1.3)
-                    Capsule()
-                        .fill(Color.white)
-                        .frame(width: 3, height: 4 + 7 * (bar == 1 ? up : up * 0.7))
-                }
-            }
-            .frame(width: 26, height: 26)
-            .background(Circle().fill(NotchTheme.meetSpeaking))
-        }
-        .frame(width: 26, height: 26)
-    }
-}
 
 private struct CallEndedCurtain: View {
     let length: TimeInterval
@@ -457,19 +465,19 @@ private struct CallEndedCurtain: View {
     var body: some View {
         VStack(spacing: 4) {
             Image(systemName: "phone.down.fill")
-                .font(NotchTheme.meetIcon(15))
-                .foregroundColor(NotchTheme.meetMuted)
+                .font(Cosy.Words.icon(15))
+                .foregroundColor(Cosy.Colour.tab)
             Text(Lines.callEnded)
-                .font(NotchTheme.meetTitle)
-                .foregroundColor(NotchTheme.meetInk)
+                .font(Cosy.Words.title)
+                .foregroundColor(Cosy.Colour.title)
             Text(Call.clock(length))
-                .font(NotchTheme.meetSmall)
-                .foregroundColor(NotchTheme.meetMuted)
+                .font(Cosy.Words.small)
+                .foregroundColor(Cosy.Colour.tab)
                 .monospacedDigit()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Solid: he has left the picture, as people do when a call ends.
-        .background(RoundedRectangle(cornerRadius: CallLayout.tileCorner, style: .continuous).fill(NotchTheme.meetTile))
+        .background(RoundedRectangle(cornerRadius: CallLayout.tileCorner, style: Cosy.Corner.callStyle).fill(Cosy.Colour.bubble))
     }
 }
 
