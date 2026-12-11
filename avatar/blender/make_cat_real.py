@@ -1538,47 +1538,81 @@ def hang_arms(c):
                 frames[f] = cat.world_turn(arm, fwd=fwd + HANG["fwd"], out=HANG["out"])
 
 
-# --- calmer walking (Simon: the walk moved too fast and bounced up and down far too much) --
-# The blockout's walking clips with about a third of the bob and squash, and slower steps:
-# an unhurried waddle (the side to side tip is kept, it is the weight shift). The app
-# no longer adds a hop of its own while he walks, and walks him slower to go with it.
+# --- how he walks: three to choose from ---------------------------------------------------
+# Simon found the first walk too fast and far too bouncy (most of it was the app's own hop,
+# about 11 a second, on top of the clip's bob), then the calm one too slow with no bounce.
+#   original  the blockout's clips as first made
+#   middle    brisk little steps, each with one clear bounce: about 60% of the first bob
+#             and squash, sharp where the foot lands (a hop per step, in time with his feet)
+#   calm      the slow, soft waddle
+# WALK is the one built; try another with `-- cat_real.blend --force --walk calm`. The app's
+# speeds go with it (DeskAvatarCharacter: -deskWalkSpeed, -deskMarchSpeed, -deskHop).
+WALKS = {
+    "middle": {
+        "walk": dict(length=28, stride=0.42, bob=0.021, squash=0.03, swing=0.4, roll=0.075),
+        "carry": dict(length=32, stride=0.3, bob=0.018, squash=0.042, swing=0, roll=0.065, arms=False),
+        "march": dict(length=20, stride=0.5, bob=0.027, squash=0.066, swing=0.65, roll=0.09, shin=0.28,
+                      head_level=0.035),
+        "sharp": True,
+    },
+    "calm": {
+        "walk": dict(length=32, stride=0.45, bob=0.012, squash=0.018, swing=0.35, roll=0.07),
+        "carry": dict(length=36, stride=0.3, bob=0.01, squash=0.025, swing=0, roll=0.06, arms=False),
+        "march": dict(length=24, stride=0.5, bob=0.02, squash=0.06, swing=0.6, roll=0.08, shin=0.25,
+                      head_level=0.03),
+        "sharp": False,
+    },
+}
+WALK = "middle"
 
-def calm_walk():
-    """Across the desk: an unhurried waddle, two steps in 1.33 s."""
-    c = cat.Clip("walk", 32)
-    cat.walk_cycle(c, stride=0.45, bob=0.012, squash=0.018, swing=0.35, roll=0.07)
+
+def walking(name, numbers):
+    """One of the walking clips from the blockout's walk cycle with these numbers."""
+    numbers = dict(numbers)
+    c = cat.Clip(name, numbers.pop("length"))
+    landL, landR = cat.walk_cycle(c, **numbers)
+    if name == "carry":
+        c.pair(1, "paw", fwd=0.35)
+        c.pose(1, "spine", fwd=-0.05)
+    if name == "march":
+        c.mark("tap", landL).mark("tap", landR)
+        c.pose(1, "chest", fwd=0.12)
+        c.pose(1, "neck", fwd=0.06)
     return c
 
 
-def calm_carry():
-    """Walking with a file held in both paws: slower still, a soft heavy bob."""
-    c = cat.Clip("carry", 36)
-    cat.walk_cycle(c, stride=0.3, bob=0.01, squash=0.025, swing=0, roll=0.06, arms=False)
-    c.pair(1, "paw", fwd=0.35)
-    c.pose(1, "spine", fwd=-0.05)
-    return c
-
-
-def calm_march():
-    """Stomping over to your window: still brisker and bigger steps than the walk, with a
-    tap on each footfall, but a smaller bounce so he is not jittery."""
-    c = cat.Clip("march", 24)
-    landL, landR = cat.walk_cycle(c, stride=0.5, bob=0.02, squash=0.06, swing=0.6, roll=0.08, shin=0.25,
-                                  head_level=0.03)
-    c.mark("tap", landL).mark("tap", landR)
-    c.pose(1, "chest", fwd=0.12)
-    c.pose(1, "neck", fwd=0.06)
-    return c
-
-
-CALM = {"walk": calm_walk, "carry": calm_carry, "march": calm_march}
+def sharpen_landings(action):
+    """The bounce turns sharp where each foot lands: he falls into it and goes straight back
+    up, like a ball, instead of easing through the bottom. The landing key's handles point at
+    the keys either side, twice as steep as a straight line (a ball dropped from rest lands at
+    twice its average speed). Both landings are a quarter and three quarters of the way
+    through (walk_cycle); the up-down and the squash both snap there."""
+    length = int(round(action.frame_end - action.frame_start))
+    q = length // 4
+    lands = {1 + q, 1 + 3 * q}
+    for layer in action.layers:
+        for strip in layer.strips:
+            for bag in strip.channelbags:
+                for curve in bag.fcurves:
+                    if curve.data_path not in ('pose.bones["root"].location', 'pose.bones["root"].scale'):
+                        continue
+                    keys = list(curve.keyframe_points)
+                    for i, key in enumerate(keys):
+                        if int(round(key.co[0])) not in lands or i == 0 or i == len(keys) - 1:
+                            continue
+                        f, v = key.co
+                        (fp, vp), (fn, vn) = keys[i - 1].co, keys[i + 1].co
+                        key.handle_left_type = key.handle_right_type = "FREE"
+                        key.handle_left = (f - (f - fp) / 3, v + (vp - v) * 2 / 3)
+                        key.handle_right = (f + (fn - f) / 3, v + (vn - v) * 2 / 3)
+                    curve.update()
 
 
 def clip_close_big():
     """A spare, kept in the file as `_close_b` and not exported: a bigger bonk made to read
-    at the desk's size. Simon looked at it beside the close and kept the close. From the front a raised paw is hidden by his head
-    (his arms are short and his head is wide), so this one is told by his whole body and
-    both paws: a deep crouch, a hop up with both arms raised, a hold at the top, then down
+    at the desk's size (Simon looked at it beside the close and kept the close). From the
+    front a raised paw is hidden by his head (his arms are short and his head is wide), so
+    this one is told by his whole body and both paws: a deep crouch, a hop up with both arms raised, a hold at the top, then down
     hard with both paws slammed in front of him (present's path, which clears his belly)
     and a big squash. One hit, on the frame the paws land."""
     c = cat.Clip("_close_b", 30)
@@ -1690,8 +1724,8 @@ def make_clips(rig):
     smoking = "cigarette" in rig.pose.bones
     for make in cat.CLIPS:
         clip = make()
-        if clip.name in CALM:
-            clip = CALM[clip.name]()
+        if WALK in WALKS and clip.name in WALKS[WALK]:
+            clip = walking(clip.name, WALKS[WALK][clip.name])
         if clip.name in FIXES:
             FIXES[clip.name](clip)
         hang_arms(clip)
@@ -1717,6 +1751,10 @@ def make_clips(rig):
                     if len(value) == 2:
                         frames[frame] = (value[0], 1.0, value[1])
     made = [cat.make_action(rig, clip, BONE_MAP) for clip in clips]
+    if WALKS.get(WALK, {}).get("sharp"):
+        for action in made:
+            if action.name in ("walk", "carry", "march"):
+                sharpen_landings(action)
     for action in made:
         if action.name in ("idle", "wait") and smoking:
             key_tip(rig, action)
@@ -1761,6 +1799,9 @@ def build(out_path, source=SOURCE, force=False, ears=True, flat_face=True):
 
 if __name__ == "__main__":
     arguments = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--walk" in arguments:
+        WALK = arguments[arguments.index("--walk") + 1]
+        arguments.remove(WALK)
     paths = [a for a in arguments if not a.startswith("--")]
     if not paths:
         raise SystemExit("Say where to save it: ... -P make_cat_real.py -- /path/to/cat_real.blend")

@@ -87,13 +87,22 @@ final class DeskAvatarCharacter: CharacterView {
         return asked >= 40 && asked <= 400 ? CGFloat(asked) : 160
     }()
 
-    /// An unhurried waddle: his own size each second (160 points a second at 160), the
-    /// march nearly twice that. No hop on top: the walk clip has its own small bob. His
-    /// legs are short, so to keep his feet still on the ground he would only make about
-    /// 10 points a second, too slow to cross a screen; this pace is the middle way.
-    override var walkSpeed: CGFloat { Self.side }
-    override var marchSpeed: CGFloat { Self.side * 1.8 }
-    override var hopHeight: CGFloat { 0 }
+    /// How fast he walks and marches, in points a second at 160 points, and how high the
+    /// app hops him on top of the clip's own bounce (it grows and shrinks with him). Simon
+    /// found the first pace (520 and 760 with a 7-point hop, about 11 hops a second) too
+    /// fast and bouncy, then 160 and 288 with no hop too slow, so this is between: about 60%
+    /// of the first, and the bounce is in the walk clip, one per step. Try another with
+    /// launch arguments, which are not saved: `-deskWalkSpeed 520 -deskMarchSpeed 760
+    /// -deskHop 7` is the first, `-deskWalkSpeed 160 -deskMarchSpeed 288 -deskHop 0` the calm.
+    override var walkSpeed: CGFloat { Self.tuned("deskWalkSpeed", 320) * Self.side / 160 }
+    override var marchSpeed: CGFloat { Self.tuned("deskMarchSpeed", 460) * Self.side / 160 }
+    override var hopHeight: CGFloat { Self.tuned("deskHop", 0) * Self.side / 160 }
+
+    private static func tuned(_ key: String, _ otherwise: CGFloat) -> CGFloat {
+        guard UserDefaults.standard.object(forKey: key) != nil else { return otherwise }
+        let asked = UserDefaults.standard.double(forKey: key)
+        return asked.isFinite && asked >= 0 && asked <= 4000 ? CGFloat(asked) : otherwise
+    }
 
     /// Where his right paw comes down in the cat's `close`, at its hit, measured from the
     /// model in the app's engine: 0.30 across and 0.35 up his view. He faces you as he bonks.

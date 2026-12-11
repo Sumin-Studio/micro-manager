@@ -113,14 +113,19 @@ he holds while he is the box (the `box` clip plays once on top of that, as he tu
 
 **His size on the desk.** A 160-point view, his body 96 of it (Simon chose 160 over 80 and
 120). Try another without saving it with a launch argument, `-deskSize 120`. The gap he
-leaves under a file and beside a folder grows with him, and so do his speeds: his own size
-each second walking, 1.8 times that marching (`DeskAvatarCharacter.walkSpeed`,
-`marchSpeed`). He goes at one steady pace with 0.2 s to speed up and slow down
-(`Show.along`), and the app adds no hop of its own (the stand-in still scoots at 520 and 760
-points a second with 7-point hops). Simon found the old walk too fast and bouncy: mostly
-that hop, 7 points about 11 times a second on top of the clip's own bob. His legs are short:
-for his feet not to glide at all he would go about 10 points a second, too slow to cross a
-screen, so this pace is the middle way.
+leaves under a file and beside a folder grows with him, and so do his speeds.
+
+**How fast he walks, and the bounce.** 320 points a second walking and 460 marching at 160
+points, with no hop from the app: the bounce is in the walk clips, one per step, landing
+with each foot. Simon found the first pace (520 and 760, and the app hopping him 7 points
+about 11 times a second on top of the clip's own bob) too fast and bouncy, then 160 and 288
+with no hop and a soft bob too slow and flat; this is about 60% of the first. Try others
+with launch arguments, which are not saved: `-deskWalkSpeed`, `-deskMarchSpeed` (points a
+second at 160) and `-deskHop` (points; the app's hop every 48 points). The clips' bounce
+is `WALKS` in `make_cat_real.py` (build another with `--walk original` or `--walk calm`). He
+goes at one steady pace with 0.2 s to speed up and slow down (`Show.along`). His legs are
+short: for his feet not to glide at all he would go about 11 points a second, too slow to
+cross a screen.
 
 **Going to the close button.** When he marches to a window he is cross about, he goes to
 its red close button (Simon: the idea is that he hits it). With Accessibility allowed, the
@@ -598,7 +603,11 @@ every action end to end on one timeline, and the clip list says where each one s
 ends. The app cuts them apart again. Two more things the script does that plain File,
 Export does not: it turns the model so that up is Y (SceneKit does not do that itself),
 and it writes a key on every frame (Blender leaves frames out, and SceneKit then starts
-each bone at a different moment).
+each bone at a different moment). Scales it writes again itself, every bone on every
+frame, from Blender's own numbers (`write_scales`): Blender's export leaves a frame's scale
+out while it has hardly changed, so a slow squash came out in steps, held for up to 11
+frames and then a jump. That made his idle breathing look laggy (Simon). USD keeps scales
+as half floats, good to about 0.001 near 1, a tenth of a point at the desk's size.
 
 ### Not tried yet
 
@@ -850,10 +859,12 @@ as a whole, Animal Crossing style.
   him and shows from the front. The bigger bonk is kept in the file as `_close_b`, not
   exported: a deep crouch, a hop up (0.13 of his height) with both arms raised, then both
   paws slammed down in front with a big squash. 30 frames, `hit` on 16.
-- **`walk`, `carry`, `march`** (`CALM` in the script): Simon found the walk too fast and
-  bouncy. The blockout's cycles with about a third of the bob and squash and slower steps:
-  `walk` 32 frames (was 24), `carry` 36 (was 28), `march` 24 (was 20) with a smaller stomp.
-  `stroll` he had OK'd, so it is as it was.
+- **`walk`, `carry`, `march`** (`WALKS` in the script, three to choose from): Simon found
+  the first walk too fast and bouncy, then a calm one too slow and flat. Built now is the
+  middle: about 60% of the first bob and squash, `walk` 28 frames (first 24, calm 32),
+  `carry` 32 (28, 36), `march` 20, and the bounce sharp where each foot lands
+  (`sharpen_landings`: the landing key's handles twice as steep as a straight line, so he
+  drops into the step and springs out, like a ball). `stroll` he had OK'd, so it is as it was.
 - **`suspicious`**: `watch`'s body (standing straight, paws behind his back) with
   suspicious's face and tilt: eyes narrowed, ears out flat, head tipped. No lean, no paw at
   the chin.
