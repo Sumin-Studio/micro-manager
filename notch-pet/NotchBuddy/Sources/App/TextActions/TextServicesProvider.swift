@@ -110,7 +110,7 @@ final class TextActionCenter {
                 AppState.shared.view = .overview
                 (NSApp.delegate as? AppDelegate)?.islandController?.collapse()
             case .noAccess:
-                AppState.shared.textJob?.status = .failed("Copied. To paste it for you, allow Micro Manager in System Settings → Privacy & Security → Accessibility.")
+                AppState.shared.textJob?.status = .failed("Copied. To paste it for you, allow Meow-ager in System Settings → Privacy & Security → Accessibility.")
             case .noField:
                 AppState.shared.textJob?.status = .failed("Copied: nothing to paste into was focused. Paste with ⌘V.")
             }

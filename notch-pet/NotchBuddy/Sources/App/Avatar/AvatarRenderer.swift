@@ -196,7 +196,8 @@ final class AvatarRegistry: ObservableObject {
 
     private init() {
         let raw = UserDefaults.standard.string(forKey: Self.defaultsKey) ?? ""
-        kind = AvatarKind(rawValue: raw) ?? .placeholder
+        // A new user gets the 3D cat built into the app. A choice made before stays.
+        kind = AvatarKind(rawValue: raw) ?? .scene
         watch = ModelWatch { [weak self] in self?.reload() }
     }
 

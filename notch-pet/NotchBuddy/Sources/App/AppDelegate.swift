@@ -179,7 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.target = self
             menu.addItem(item)
         }
-        add("Open Micro Manager", #selector(openIsland))
+        add("Open Meow-ager", #selector(openIsland))
         add(NSLocalizedString("Settings…", comment: ""), #selector(openSettings))
         return menu
     }
@@ -189,16 +189,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupMenuBarItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         guard let button = statusItem?.button else { return }
-        button.image = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Micro Manager")
+        button.image = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Meow-ager")
         button.image?.size = NSSize(width: 24, height: 18)
-        button.image?.accessibilityDescription = "Micro Manager"
+        button.image?.accessibilityDescription = "Meow-ager"
         button.image?.isTemplate = true
 
         let menu = NSMenu()
-        menu.addItem(withTitle: "Open Micro Manager", action: #selector(openIsland), keyEquivalent: "")
+        menu.addItem(withTitle: "Open Meow-ager", action: #selector(openIsland), keyEquivalent: "")
         menu.addItem(withTitle: "Tidy the Desktop…", action: #selector(tidyDesktop), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Micro Manager Hub…", action: #selector(openHub), keyEquivalent: "")
+        menu.addItem(withTitle: "Meow-ager Hub…", action: #selector(openHub), keyEquivalent: "")
         menu.addItem(withTitle: NSLocalizedString("Settings…", comment: ""), action: #selector(openSettings), keyEquivalent: ",")
         menu.addItem(.separator())
         menu.addItem(withTitle: NSLocalizedString("Quit", comment: ""), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

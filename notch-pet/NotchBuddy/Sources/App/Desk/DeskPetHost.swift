@@ -48,7 +48,7 @@ final class DeskPetHost: ObservableObject {
         applyStyle()
 
         var options = Summon.Options()
-        options.appName = "Micro Manager"
+        options.appName = "Meow-ager"
         // The shortcut lives in the app's own map (Settings → Shortcuts), so it can be
         // changed there and never clashes with the notch's shortcuts.
         options.ownsShortcut = false

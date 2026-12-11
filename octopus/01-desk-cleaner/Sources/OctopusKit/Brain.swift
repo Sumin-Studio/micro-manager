@@ -31,19 +31,62 @@ public struct Brain: Sendable {
 
     public init() {}
 
-    /// Where `claude` usually lives. An app does not get the Terminal's PATH.
-    /// To use a different one, start the app with MICROMANAGER_CLAUDE set to its full path.
+    /// Where `claude` usually lives. An app does not get the Terminal's PATH, so this is
+    /// the one list every part of the app goes by (the desk, the manager, the chat and the
+    /// hub's status line). In order: MICROMANAGER_CLAUDE (a stand-in, for tests), the path
+    /// kept as `claudePath` in the app's settings, the usual install places, Node version
+    /// managers, and last the copy that comes inside the Claude desktop app.
     public static func findClaude() -> String? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let chosen = ProcessInfo.processInfo.environment["MICROMANAGER_CLAUDE"].map { [$0] } ?? []
-        return (chosen + [
+        claudeCandidates().first { usable($0) }
+    }
+
+    /// Every place `findClaude` looks, in order.
+    static func claudeCandidates(
+        home: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        kept: String? = UserDefaults.standard.string(forKey: "claudePath")
+    ) -> [String] {
+        let files = FileManager.default
+        var places: [String] = []
+        if let chosen = environment["MICROMANAGER_CLAUDE"], !chosen.isEmpty { places.append(chosen) }
+        if let kept, !kept.isEmpty { places.append(kept) }
+        places += [
             "\(home)/.claude/local/claude",
             "\(home)/.local/bin/claude",
             "/opt/homebrew/bin/claude",
             "/usr/local/bin/claude",
             "\(home)/.npm-global/bin/claude",
             "\(home)/.bun/bin/claude",
-        ]).first { FileManager.default.isExecutableFile(atPath: $0) }
+            "\(home)/.volta/bin/claude",
+        ]
+        if let nodes = try? files.contentsOfDirectory(atPath: "\(home)/.nvm/versions/node") {
+            places += nodes.sorted(by: newerFirst).map { "\(home)/.nvm/versions/node/\($0)/bin/claude" }
+        }
+        // The Claude desktop app keeps its own copy, newest version first.
+        let desktop = "\(home)/Library/Application Support/Claude/claude-code"
+        if let versions = try? files.contentsOfDirectory(atPath: desktop) {
+            for version in versions.sorted(by: newerFirst) {
+                for build in (try? files.contentsOfDirectory(atPath: "\(desktop)/\(version)")) ?? [] {
+                    places.append("\(desktop)/\(version)/\(build)/claude.app/Contents/MacOS/claude")
+                }
+            }
+        }
+        return places
+    }
+
+    private static func newerFirst(_ a: String, _ b: String) -> Bool {
+        a.compare(b, options: .numeric) == .orderedDescending
+    }
+
+    /// Something this Mac can run: a script (an npm shim, a test stand-in) or a Mac binary.
+    /// The desktop app also ships a Linux build, which is neither.
+    static func usable(_ path: String) -> Bool {
+        guard FileManager.default.isExecutableFile(atPath: path),
+              let file = FileHandle(forReadingAtPath: path) else { return false }
+        defer { try? file.close() }
+        let start = [UInt8]((try? file.read(upToCount: 4)) ?? Data())
+        if start.first == 0x23 { return true }   // "#!"
+        return start == [0xCF, 0xFA, 0xED, 0xFE] || start == [0xCA, 0xFE, 0xBA, 0xBE] || start == [0xFE, 0xED, 0xFA, 0xCF]
     }
 
     static let rules = """

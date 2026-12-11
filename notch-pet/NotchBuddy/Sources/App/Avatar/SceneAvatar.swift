@@ -12,7 +12,7 @@ import SwiftUI
 /// model it shows a lit sphere that still reacts to every state.
 ///
 /// Model lookup order: the file picked on the Avatar page (`avatarModelPath`), then the
-/// model built into the app (`octopus.usdz`, or `avatar.usdz`), then the sphere.
+/// model built into the app (`cat.usdz`, or `avatar.usdz`), then the sphere.
 /// See docs/AVATAR.md.
 @MainActor
 final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
@@ -78,7 +78,12 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
            FileManager.default.fileExists(atPath: path) {
             return URL(fileURLWithPath: path)
         }
-        return Bundle.main.url(forResource: "octopus", withExtension: "usdz")
+        return builtInModelURL()
+    }
+
+    /// The model built into the app: the cat. `avatar.usdz` is the older name for it.
+    static func builtInModelURL() -> URL? {
+        Bundle.main.url(forResource: "cat", withExtension: "usdz")
             ?? Bundle.main.url(forResource: "avatar", withExtension: "usdz")
     }
 

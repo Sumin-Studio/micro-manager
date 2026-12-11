@@ -11,6 +11,7 @@
 		065FCE817315454DE3F85F25 /* IslandViewContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA02B08886939FF6FE0475DD /* IslandViewContent.swift */; };
 		06BF5FD95E03010CAFDBF2D0 /* NotchBuddyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1BD8F3CAA60CF37640759E1 /* NotchBuddyApp.swift */; };
 		072564926BA6FD507F20272D /* AvatarPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB3AB3FA11DB156F50C4A2D3 /* AvatarPage.swift */; };
+		073B2757BF5BC5E46D5D93B9 /* octopus.clips.json in Resources */ = {isa = PBXBuildFile; fileRef = CD45844D49CC1D82344DA2B3 /* octopus.clips.json */; };
 		077ECE0906D8E820BD5FA764 /* DiffEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B32FB972D02162720E566674 /* DiffEngine.swift */; };
 		07EC91820A69E8BF11EC778D /* PillColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37564F5F041B38C976DF3DEF /* PillColors.swift */; };
 		091EC3B2F1060D7EE1317E4E /* IslandWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D710BD7834228045869D0184 /* IslandWindowController.swift */; };
@@ -44,7 +45,6 @@
 		48FA5A0DE13526F6C2A6B836 /* MailController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2F18663F42A246DACCD639 /* MailController.swift */; };
 		4976F8BF814D6F817370F1D8 /* ChatMarkdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE88A53AEAA637F866D479D /* ChatMarkdownView.swift */; };
 		4B6AC00F22EC75E90E0157D5 /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F6D7015D6A77AA59323C0E7 /* AppLog.swift */; };
-		4BB8D992F88BF1A75C5BDF84 /* octopus.clips.json in Resources */ = {isa = PBXBuildFile; fileRef = FF9CE76838B4AC66D8F556E6 /* octopus.clips.json */; };
 		4FA8210363BBFDD132749AB4 /* NotchTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F327F2FCE96439DA64B9E6 /* NotchTheme.swift */; };
 		511076D8BFB9A434D73D3897 /* TextServicesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BDFD88101D980F4AB28215D /* TextServicesProvider.swift */; };
 		57251211943B23F85582E786 /* ClaudeDesktopChatWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95FF987AE2A4E9EFB6A15519 /* ClaudeDesktopChatWatcher.swift */; };
@@ -87,6 +87,7 @@
 		B67314A42194526E7D1D8CCB /* AgentsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76BDC21A9A0A5216A4CC6F7A /* AgentsPage.swift */; };
 		B733A76DD197F6D6D949284C /* HotKeyCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1218B86E249691AF44F819AC /* HotKeyCenter.swift */; };
 		B747D7CE4680EBC8D0AA123E /* TextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C514BC18DCE88FC34A45E29 /* TextAction.swift */; };
+		B7A991D4D6977D59628CF925 /* octopus.usdz in Resources */ = {isa = PBXBuildFile; fileRef = 60908D7B329FF19FD7822662 /* octopus.usdz */; };
 		B8FA5CD3C0FFCBDDEE995A5B /* OctopusKit in Frameworks */ = {isa = PBXBuildFile; productRef = 64626C7BFF9208B49DCACC98 /* OctopusKit */; };
 		B95E6E56FB914891C8B81BD9 /* DeskAvatarCharacter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5C2F4EC9580AD2B3865F5A5 /* DeskAvatarCharacter.swift */; };
 		BA65FC4A40F7227837C26214 /* DesktopMochiLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = C086E1932F86B9C2B559BE03 /* DesktopMochiLogic.swift */; };
@@ -120,7 +121,6 @@
 		EDD55EB38206FD5023C91452 /* ManagerCallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95B17C8D1A80F0CFAAE823F6 /* ManagerCallView.swift */; };
 		EE3AB10544113500486A9684 /* ColorHex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ACB4350729C6513824D1ADF /* ColorHex.swift */; };
 		F06EE0A97CB77096A337AA8B /* sounds in Resources */ = {isa = PBXBuildFile; fileRef = C066E2B991AA4F56B2724263 /* sounds */; };
-		F0F0E94AD80553BE5FD495D9 /* octopus.usdz in Resources */ = {isa = PBXBuildFile; fileRef = 0B8EF012014E4EFDB944FB5D /* octopus.usdz */; };
 		F38A10EF0C2783289D8FCCFA /* IslandRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A045DF4CDF1CCA3A5D44EE98 /* IslandRenderer.swift */; };
 		F62FD6840A949890C4A818EF /* AnimationBench.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1857688EB0AEC77F81D955 /* AnimationBench.swift */; };
 		F8F95EAD88F70E0A147D1662 /* MacDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6544ED02D945CF9F00647AD1 /* MacDictation.swift */; };
@@ -134,7 +134,6 @@
 		0365DDE3C554F5E8570055F4 /* IslandTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandTypes.swift; sourceTree = "<group>"; };
 		0596FD03875A10BD2CCBE332 /* FlowAudioBands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowAudioBands.swift; sourceTree = "<group>"; };
 		0717793613A20E8D09911B8A /* StudioPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioPage.swift; sourceTree = "<group>"; };
-		0B8EF012014E4EFDB944FB5D /* octopus.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = octopus.usdz; sourceTree = "<group>"; };
 		0BE31EADA6712DFC71D735FB /* ManagerPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerPage.swift; sourceTree = "<group>"; };
 		1218B86E249691AF44F819AC /* HotKeyCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeyCenter.swift; sourceTree = "<group>"; };
 		15A1A8206F73376F4CAF2057 /* IslandRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandRootView.swift; sourceTree = "<group>"; };
@@ -168,6 +167,7 @@
 		5A5CB029F97C5F050CCF9A79 /* ClaudeDesktopChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeDesktopChat.swift; sourceTree = "<group>"; };
 		5DEF7CB3F334AAFDFDCC2A55 /* LegacyMochiAvatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyMochiAvatar.swift; sourceTree = "<group>"; };
 		5F547BF2BD3DD0089DF4031E /* TextPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextPage.swift; sourceTree = "<group>"; };
+		60908D7B329FF19FD7822662 /* octopus.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = octopus.usdz; sourceTree = "<group>"; };
 		62CF42AE7611EF212CA0458F /* ShortcutsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsSettingsView.swift; sourceTree = "<group>"; };
 		6544ED02D945CF9F00647AD1 /* MacDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDictation.swift; sourceTree = "<group>"; };
 		6638376A34377E8A901C8CCD /* avatar */ = {isa = PBXFileReference; lastKnownFileType = folder; name = avatar; path = ../../avatar; sourceTree = SOURCE_ROOT; };
@@ -228,6 +228,7 @@
 		C5C2F4EC9580AD2B3865F5A5 /* DeskAvatarCharacter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskAvatarCharacter.swift; sourceTree = "<group>"; };
 		CB3B1A2AFD52508A0BA4E758 /* ManagerBubble.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerBubble.swift; sourceTree = "<group>"; };
 		CBBA0EE2FCD20E7DB3082965 /* DeskPetHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskPetHost.swift; sourceTree = "<group>"; };
+		CD45844D49CC1D82344DA2B3 /* octopus.clips.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = octopus.clips.json; sourceTree = "<group>"; };
 		CD9B4404333674689682E26F /* AngerMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AngerMark.swift; sourceTree = "<group>"; };
 		D0F0D0F67E7C56B9E37E7648 /* ClaudeHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeHost.swift; sourceTree = "<group>"; };
 		D1281BF6B7F7BAF2741C3E1B /* EffectArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectArt.swift; sourceTree = "<group>"; };
@@ -248,7 +249,6 @@
 		F4D4076443F9849FF25CCCFB /* MachineVitals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachineVitals.swift; sourceTree = "<group>"; };
 		FA02B08886939FF6FE0475DD /* IslandViewContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandViewContent.swift; sourceTree = "<group>"; };
 		FA51E5B140C20812641168EA /* ShortcutLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutLogic.swift; sourceTree = "<group>"; };
-		FF9CE76838B4AC66D8F556E6 /* octopus.clips.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = octopus.clips.json; sourceTree = "<group>"; };
 		FFA245FEAC2898443E0DDE78 /* BrowserTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserTabs.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -303,23 +303,6 @@
 				C489FEE01145034829A456F2 /* EffectOverlay.swift */,
 			);
 			path = Effects;
-			sourceTree = "<group>";
-		};
-		1E63546BE952839F27CDED6B /* avatar */ = {
-			isa = PBXGroup;
-			children = (
-				3FB859164FFD7BC74BA2EBAD /* blender */,
-			);
-			path = avatar;
-			sourceTree = "<group>";
-		};
-		2BFD3B04A4B1B6C320CD5B0E /* micro-manager-call */ = {
-			isa = PBXGroup;
-			children = (
-				1E63546BE952839F27CDED6B /* avatar */,
-			);
-			name = "micro-manager-call";
-			path = ../..;
 			sourceTree = "<group>";
 		};
 		2D4550630644796DA0649B81 /* App */ = {
@@ -389,14 +372,6 @@
 			path = App;
 			sourceTree = "<group>";
 		};
-		3FB859164FFD7BC74BA2EBAD /* blender */ = {
-			isa = PBXGroup;
-			children = (
-				6C156BD823E633428A2FBE42 /* export */,
-			);
-			path = blender;
-			sourceTree = "<group>";
-		};
 		59BDB3174D6A12A7350350D2 /* Packages */ = {
 			isa = PBXGroup;
 			children = (
@@ -407,11 +382,11 @@
 			name = Packages;
 			sourceTree = "<group>";
 		};
-		6C156BD823E633428A2FBE42 /* export */ = {
+		5A715C9FA152D6B6D09EDAC3 /* export */ = {
 			isa = PBXGroup;
 			children = (
-				FF9CE76838B4AC66D8F556E6 /* octopus.clips.json */,
-				0B8EF012014E4EFDB944FB5D /* octopus.usdz */,
+				CD45844D49CC1D82344DA2B3 /* octopus.clips.json */,
+				60908D7B329FF19FD7822662 /* octopus.usdz */,
 			);
 			path = export;
 			sourceTree = "<group>";
@@ -458,6 +433,15 @@
 			path = Hub;
 			sourceTree = "<group>";
 		};
+		94AE2794617C97D0456CAC72 /* micro-manager-mvp */ = {
+			isa = PBXGroup;
+			children = (
+				F3CF03861889BB5C65DC7BC4 /* avatar */,
+			);
+			name = "micro-manager-mvp";
+			path = ../..;
+			sourceTree = "<group>";
+		};
 		AEF509CEE2535D1FCBED39F7 /* Avatar */ = {
 			isa = PBXGroup;
 			children = (
@@ -487,12 +471,20 @@
 			isa = PBXGroup;
 			children = (
 				506824380E9C80B9BC6DCE72 /* Assets.xcassets */,
-				2BFD3B04A4B1B6C320CD5B0E /* micro-manager-call */,
+				94AE2794617C97D0456CAC72 /* micro-manager-mvp */,
 				59BDB3174D6A12A7350350D2 /* Packages */,
 				D3593DF62D69E62DA5121807 /* Resources */,
 				B382DF6D17081F63DA1CC08B /* Sources */,
 				6CF11AAA7898712CF6DB364A /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		CF086911DD220052C3FD5896 /* blender */ = {
+			isa = PBXGroup;
+			children = (
+				5A715C9FA152D6B6D09EDAC3 /* export */,
+			);
+			path = blender;
 			sourceTree = "<group>";
 		};
 		D3593DF62D69E62DA5121807 /* Resources */ = {
@@ -527,6 +519,14 @@
 				2F09EFA651DDA6FC531EB35A /* ClaudeCLI.swift */,
 			);
 			path = Brain;
+			sourceTree = "<group>";
+		};
+		F3CF03861889BB5C65DC7BC4 /* avatar */ = {
+			isa = PBXGroup;
+			children = (
+				CF086911DD220052C3FD5896 /* blender */,
+			);
+			path = avatar;
 			sourceTree = "<group>";
 		};
 		F70998159AAE45617BAE86A7 /* CoucouKit */ = {
@@ -619,8 +619,8 @@
 				DCAC390FF9EC65B945A15B24 /* Assets.xcassets in Resources */,
 				CC22EC7BB7065FD31C528DBC /* Fonts in Resources */,
 				7AEED9FBB924F0DD1D07E1A5 /* Localizable.xcstrings in Resources */,
-				4BB8D992F88BF1A75C5BDF84 /* octopus.clips.json in Resources */,
-				F0F0E94AD80553BE5FD495D9 /* octopus.usdz in Resources */,
+				073B2757BF5BC5E46D5D93B9 /* octopus.clips.json in Resources */,
+				B7A991D4D6977D59628CF925 /* octopus.usdz in Resources */,
 				F06EE0A97CB77096A337AA8B /* sounds in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

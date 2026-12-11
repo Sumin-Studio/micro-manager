@@ -224,9 +224,9 @@ final class ClaudeService {
     /// neutral otherwise — same wording as the Windows build.
     private nonisolated static func makeSystemPrompt() -> String {
         let opening = if let firstName = resolveUserFirstName() {
-            "You are Micro Manager, \(firstName)'s personal AI assistant embedded in the notch of their Mac."
+            "You are Meow-ager, \(firstName)'s personal AI assistant embedded in the notch of their Mac."
         } else {
-            "You are Micro Manager, a personal AI assistant embedded in the notch of the user's Mac."
+            "You are Meow-ager, a personal AI assistant embedded in the notch of the user's Mac."
         }
         return """
         \(opening) \
@@ -302,7 +302,7 @@ final class ClaudeService {
         var options = ClaudeCLI.Options()
         options.model = Self.cliModel(from: model)
         options.resume = cliSession
-        options.systemPrompt = "You are Micro Manager, a small assistant living in the notch of the user's Mac. Answer briefly and directly, in the user's language, with light Markdown only when it helps."
+        options.systemPrompt = "You are Meow-ager, a small assistant living in the notch of the user's Mac. Answer briefly and directly, in the user's language, with light Markdown only when it helps."
         // Context goes in once per attachment: a window as text, a file by path (the CLI reads it).
         // Not only on the first turn: a file dropped into an existing chat must reach Claude too.
         if let context, Self.contextKey(context) != cliSentContext {

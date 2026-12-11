@@ -10,7 +10,7 @@ configs:
   Debug: debug
   Release: release
 
-# Micro Manager: the desk pet (the planner, the file mover, the stage he walks on)
+# Meow-ager (the code still says Micro Manager and NotchBuddy): the desk pet (the planner, the file mover, the stage he walks on)
 # is a Swift package next door. The app links it.
 packages:
   Octopus:
@@ -80,17 +80,20 @@ targets:
         type: folder
       - path: Resources/Localizable.xcstrings
         buildPhase: resources
-      # The 3D model built into the app: whatever was last exported from avatar/blender.
-      # Its tuning file goes in too once there is one (see docs/AVATAR.md).
-      - path: ../../avatar/blender/export/octopus.usdz
+      # The 3D model built into the app: the cat, as last exported from avatar/blender, with
+      # its clip list and the numbers set by eye (see docs/AVATAR.md). He is the pet a new
+      # user gets. The stand-in octopus stays in avatar/blender/export for the Studio.
+      - path: ../../avatar/blender/export/cat.usdz
         buildPhase: resources
-      - path: ../../avatar/blender/export/octopus.clips.json
+      - path: ../../avatar/blender/export/cat.clips.json
+        buildPhase: resources
+      - path: ../../avatar/blender/export/cat.tuning.json
         buildPhase: resources
     info:
       path: Resources/Info.plist
       properties:
-        CFBundleName: Micro Manager
-        CFBundleDisplayName: Micro Manager
+        CFBundleName: Meow-ager
+        CFBundleDisplayName: Meow-ager
         CFBundleIdentifier: studio.sumin.micromanager
         CFBundleVersion: "1"
         CFBundleShortVersionString: "0.1.0"
@@ -99,14 +102,14 @@ targets:
         ATSApplicationFontsPath: Fonts
         NSHighResolutionCapable: YES
         NSSupportsAutomaticGraphicsSwitching: YES
-        NSAppleEventsUsageDescription: "Micro Manager asks Finder where your Desktop icons sit, jumps to your terminal, sends mail you approve, and reads the front browser's address."
-        NSMicrophoneUsageDescription: "Micro Manager listens while you tell him what to do."
-        NSSpeechRecognitionUsageDescription: "Micro Manager turns what you say into text."
-        NSAccessibilityUsageDescription: "Micro Manager pastes fixed text back for you, reads the front window's title, and finds the Trash on the Dock."
-        NSDesktopFolderUsageDescription: "Micro Manager tidies the files on your Desktop the way you tell him to."
-        NSDocumentsFolderUsageDescription: "Micro Manager looks for the folders you name and moves files there when you tell him to."
-        NSDownloadsFolderUsageDescription: "Micro Manager looks for the folders you name and moves files there when you tell him to."
-        NSRemovableVolumesUsageDescription: "Micro Manager looks for the folders you name and moves files there when you tell him to."
+        NSAppleEventsUsageDescription: "Meow-ager asks Finder where your Desktop icons sit, jumps to your terminal, sends mail you approve, and reads the front browser's address."
+        NSMicrophoneUsageDescription: "Meow-ager listens while you tell him what to do."
+        NSSpeechRecognitionUsageDescription: "Meow-ager turns what you say into text."
+        NSAccessibilityUsageDescription: "Meow-ager pastes fixed text back for you, reads the front window's title, and finds the Trash on the Dock."
+        NSDesktopFolderUsageDescription: "Meow-ager tidies the files on your Desktop the way you tell him to."
+        NSDocumentsFolderUsageDescription: "Meow-ager looks for the folders you name and moves files there when you tell him to."
+        NSDownloadsFolderUsageDescription: "Meow-ager looks for the folders you name and moves files there when you tell him to."
+        NSRemovableVolumesUsageDescription: "Meow-ager looks for the folders you name and moves files there when you tell him to."
         # Accept any file via Open With / `open -a` (runs the drop sequence).
         CFBundleDocumentTypes:
           - CFBundleTypeName: Any file
@@ -121,51 +124,51 @@ targets:
             CFBundleURLSchemes: [micromanager, notchpet]
         # Right-click on selected text in any app → Services. Handlers in TextServicesProvider.
         NSServices:
-          - NSMenuItem: { default: "Micro Manager: Fix spelling" }
+          - NSMenuItem: { default: "Meow-ager: Fix spelling" }
             NSMessage: fixSpelling
-            NSPortName: Micro Manager
+            NSPortName: Meow-ager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Micro Manager: Improve" }
+          - NSMenuItem: { default: "Meow-ager: Improve" }
             NSMessage: improve
-            NSPortName: Micro Manager
+            NSPortName: Meow-ager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Micro Manager: Make shorter" }
+          - NSMenuItem: { default: "Meow-ager: Make shorter" }
             NSMessage: shorter
-            NSPortName: Micro Manager
+            NSPortName: Meow-ager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Micro Manager: Make friendlier" }
+          - NSMenuItem: { default: "Meow-ager: Make friendlier" }
             NSMessage: friendlier
-            NSPortName: Micro Manager
+            NSPortName: Meow-ager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Micro Manager: Draft a reply" }
+          - NSMenuItem: { default: "Meow-ager: Draft a reply" }
             NSMessage: draftReply
-            NSPortName: Micro Manager
+            NSPortName: Meow-ager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Micro Manager: Explain this error" }
+          - NSMenuItem: { default: "Meow-ager: Explain this error" }
             NSMessage: explainError
-            NSPortName: Micro Manager
+            NSPortName: Meow-ager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Micro Manager: Summarise" }
+          - NSMenuItem: { default: "Meow-ager: Summarise" }
             NSMessage: summarise
-            NSPortName: Micro Manager
+            NSPortName: Meow-ager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"
-          - NSMenuItem: { default: "Micro Manager: Translate" }
+          - NSMenuItem: { default: "Meow-ager: Translate" }
             NSMessage: translate
-            NSPortName: Micro Manager
+            NSPortName: Meow-ager
             NSSendTypes: [NSStringPboardType]
             NSRequiredContext: { NSTextContent: ["Text"] }
             NSTimeout: "30000"

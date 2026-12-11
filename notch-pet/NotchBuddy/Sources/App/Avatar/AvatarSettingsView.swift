@@ -107,7 +107,7 @@ struct AvatarSettingsView: View {
         switch registry.kind {
         case .placeholder: return "The stand-in character. Its motion vocabulary is what the 3D avatar inherits."
         case .scene:       return "SceneKit. Loads a USDZ with animation clips named after the states; a lit sphere stands in until one is picked."
-        case .legacyMochi: return "Upstream Coucou's Mochi, for comparison only. Mochi is © Louis Raillé and is not shipped by Micro Manager."
+        case .legacyMochi: return "Upstream Coucou's Mochi, for comparison only. Mochi is © Louis Raillé and is not shipped by Meow-ager."
         }
     }
 
