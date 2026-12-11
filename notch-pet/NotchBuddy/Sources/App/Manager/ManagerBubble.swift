@@ -65,6 +65,9 @@ struct BubbleView: View {
 struct CosyChoices: View {
     let replies: [BubbleButton]
     let choose: (BubbleButton) -> Void
+    /// On its cream card, as under the notch and on the desk. In the call, where the chat is
+    /// its card already, the pointer and the words alone (the user: "without bg the border").
+    var card = true
     @State private var hovered: String?
 
     private var picked: String? { hovered ?? replies.first?.id }
@@ -86,7 +89,7 @@ struct CosyChoices: View {
                             .lineLimit(1)
                             .fixedSize()
                     }
-                    .padding(Cosy.Space.choicePad)
+                    .padding(card ? Cosy.Space.choicePad : Cosy.Space.choicePadPlain)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
@@ -98,13 +101,15 @@ struct CosyChoices: View {
                 }
             }
         }
-        .padding(Cosy.Space.choicesPad)
+        .padding(card ? Cosy.Space.choicesPad : EdgeInsets())
         .fixedSize()
-        .background(ZStack {
-            let shape = RoundedRectangle(cornerRadius: Cosy.Corner.choices, style: Cosy.Corner.bubbleStyle)
-            CosyDrop(shape: shape, shadow: Cosy.Effect.bubbleDrop)
-            shape.fill(Cosy.Colour.bubble)
-        })
+        .background {
+            if card {
+                let shape = RoundedRectangle(cornerRadius: Cosy.Corner.choices, style: Cosy.Corner.bubbleStyle)
+                CosyDrop(shape: shape, shadow: Cosy.Effect.bubbleDrop)
+                shape.fill(Cosy.Colour.bubble)
+            }
+        }
     }
 }
 

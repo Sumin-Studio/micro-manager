@@ -28,7 +28,7 @@ enum CallLayout {
     static let controls = CGRect(x: 0, y: 235, width: 204, height: 54)
     /// The chat pane, from the top of its tabs to its bottom: the pane's body starts
     /// `Cosy.Size.tabHeight` down.
-    static let pane = CGRect(x: 204, y: 8, width: callSize.width - 204 - Cosy.Space.inset, height: callSize.height - 8 - 9)
+    static let pane = CGRect(x: 204, y: 8, width: callSize.width - 204 - Cosy.Space.inset, height: callSize.height - 8 - Cosy.Space.inset)
     /// Where each tab starts, from the pane's left: right-aligned, 6 apart.
     static func tabX(_ place: Int, of count: Int) -> CGFloat {
         pane.width - Cosy.Space.inset - CGFloat(count - place) * Cosy.Size.tabWidth - CGFloat(count - 1 - place) * 6

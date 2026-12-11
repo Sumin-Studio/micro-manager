@@ -173,6 +173,8 @@ struct IslandContainer: View {
             }
         }
         .onChange(of: state.view) { _, newView in
+            // His call frosts the desktop picture behind the island: read it as the call opens.
+            if newView.isCall { CosyDesk.shared.refresh(for: IslandWindowController.currentScreen) }
             guard state.mode == .expanded else { return }
             // Deactivate engine if user navigates outside the upload flow
             let uploadViews: Set<IslandView> = [.upload, .uploading, .choose]

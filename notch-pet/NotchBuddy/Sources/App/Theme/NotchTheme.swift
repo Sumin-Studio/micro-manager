@@ -180,6 +180,18 @@ enum Cosy {
         static let bubbleDrop = CosyShadow(colour: hex(0x4A3B2B, 0.14), blur: 10, y: 3)
     }
 
+    /// Figma's Glass effect on the island and the glass buttons, by Figma's own numbers. See
+    /// `CosyGlassSpec` for what each does and `CosyGlassLight` for how it is drawn.
+    enum Glass {
+        static let island = CosyGlassSpec(frost: 27, refraction: 0.8, depth: 20, light: 0.8, angle: -45, dispersion: 0.5)    // Island, 17:233
+        static let button = CosyGlassSpec(frost: 4.5, refraction: 0.21, depth: 3, light: 0.32, angle: -90, dispersion: 0)   // Hang up / Glass, 18:323
+        // How Figma's numbers become the light on the edges, set by reading the light on the
+        // island's edges in the user's Figma picture, pixel by pixel, against the app's.
+        static let shine: CGFloat = 0.15   // the light's strength, for each of Figma's
+        static let soft: CGFloat = 0.1     // how far in it fades, for each point of depth
+        static let reach: CGFloat = 0.2    // how far it leans to the side the light is on, the same
+    }
+
     /// Type: SF Pro Rounded for anything said, SF Pro Heavy for the tabs.
     enum Words {
         static let line   = Font.system(size: 15, weight: .semibold, design: .rounded)   // Cosy/Line, 22 tall
@@ -198,11 +210,11 @@ enum Cosy {
     }
 
     enum Space {
-        static let inset: CGFloat = 12          // the pane in from the island's edge (48 − 36)
+        static let inset: CGFloat = 12          // the pane in from the island's edge (48 − 36), right and bottom
         static let gap: CGFloat = 12            // between the call buttons
-        static let paneTop: CGFloat = 24        // the first line down from the pane's top
-        static let paneSide: CGFloat = 14       // his lines in from the pane's side
-        static let yourSide: CGFloat = 33       // your lines in from the other side
+        static let paneTop: CGFloat = 20        // the first line down from the pane's top
+        static let paneSide: CGFloat = 20       // everything in the pane in from its sides and bottom
+        static let yourSide: CGFloat = 20       // your lines in from the other side
         static let linePad: CGFloat = 14        // round the words of one of his lines
         static let lineGap: CGFloat = 10        // between lines
         static let bubbleTop: CGFloat = 26      // round the words of his speech bubble
@@ -211,6 +223,7 @@ enum Cosy {
         static let bubbleBottomMore: CGFloat = 32   // with the arrow
         static let choicesPad = EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 16)
         static let choicePad = EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 12)
+        static let choicePadPlain = EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 0)   // in the call, with no card: the words end where your lines do
         static let choiceGap: CGFloat = 8       // the pointer to its words
         static let tagPad = EdgeInsets(top: 5, leading: 14, bottom: 5, trailing: 14)
         static let tabPad: CGFloat = 9
@@ -261,6 +274,21 @@ struct CosyShadow {
     var radius: CGFloat { blur / 2 }
 }
 
+/// Figma's Glass effect, as its panel has it. Frost is how much what is behind is blurred (the
+/// same scale as a Figma blur, so SwiftUI's radius is half of it). Refraction and depth are how
+/// much what is behind is bent at the edge, and how far in from the edge. Light is how bright
+/// its edges catch the light, and angle where the light comes from, in Figma's degrees (-90 is
+/// straight down from above, -45 down from the top left). Dispersion is how much the colours of
+/// what is behind split at the edge.
+struct CosyGlassSpec {
+    let frost: CGFloat
+    let refraction: CGFloat
+    let depth: CGFloat
+    let light: CGFloat
+    let angle: CGFloat
+    let dispersion: CGFloat
+}
+
 extension ShapeStyle {
     /// This fill with a Figma inner shadow drawn over it, inside the shape.
     func inner(_ s: CosyShadow) -> some ShapeStyle {
@@ -293,13 +321,13 @@ struct CosyGlass<S: Shape>: View {
     var body: some View {
         ZStack {
             CosyDrop(shape: shape, shadow: Cosy.Effect.glassDrop)
-            FrostedBackdrop().clipShape(shape)
+            CosyFrost(glass: Cosy.Glass.island).clipShape(shape)
             CosyGlassTint(shape: shape)
         }
     }
 }
 
-/// The tint, line and glow of `CosyGlass`, without the frost (a picture drawn off screen has none).
+/// The tint, glow, light and line of `CosyGlass`, over its frost.
 struct CosyGlassTint<S: Shape>: View {
     let shape: S
 
@@ -309,7 +337,43 @@ struct CosyGlassTint<S: Shape>: View {
                                          .init(color: Cosy.Colour.glassBottom, location: 0.84)],
                                  startPoint: .top, endPoint: .bottom)
                 .inner(Cosy.Effect.glassGlow))
+            .overlay(CosyGlassLight(shape: shape, glass: Cosy.Glass.island))
             .overlay(shape.stroke(Cosy.Colour.glassEdge, lineWidth: Cosy.Line.island))
+    }
+}
+
+/// The light Figma's Glass effect puts on a glass edge: a soft line of light just inside every
+/// edge, brightest on the edges that face the light and as bright again on the ones that face
+/// away, as glass catches the light where it comes in and where it goes out. `light` says how
+/// bright, `depth` how far in it fades, `angle` which side the light is on.
+struct CosyGlassLight<S: Shape>: View {
+    let shape: S
+    let glass: CosyGlassSpec
+
+    var body: some View {
+        // Towards the light, in the view's own points (down is +y): -90 is straight up.
+        let angle = glass.angle * .pi / 180
+        let lean = glass.depth * Cosy.Glass.reach
+        let x = cos(angle) * lean, y = sin(angle) * lean
+        ZStack {
+            edge(x: -x, y: -y)   // lights the edges facing the light
+            edge(x: x, y: y)     // and the ones facing away
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// Light along the edges on the far side from (x, y): white inside the shape, less of it
+    /// the further in, as a Figma inner shadow is drawn.
+    private func edge(x: CGFloat, y: CGFloat) -> some View {
+        Color.white.opacity(glass.light * Cosy.Glass.shine)
+            .mask {
+                shape.fill(Color.black)
+                    .overlay(shape.fill(Color.black)
+                        .offset(x: x, y: y)
+                        .blur(radius: glass.depth * Cosy.Glass.soft)
+                        .blendMode(.destinationOut))
+                    .compositingGroup()
+            }
     }
 }
 
@@ -329,9 +393,30 @@ struct CosyNameTag: View {
     }
 }
 
-/// A pale glass button ("Hang up / Glass" in Figma): see-through cream from the top down, lit
-/// inside its top edge with a warm edge at its foot, one thin warm line, a tight shadow, and a
-/// brown icon. `ring` draws a line inside its edge that runs out (the decline while it rings).
+/// The pale glass of a button ("Hang up / Glass" in Figma), in any shape: see-through cream from
+/// the top down, lit inside its top edge with a warm edge at its foot, Figma's glass light, one
+/// thin warm line and a tight shadow.
+struct CosyGlassFace<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        ZStack {
+            CosyDrop(shape: shape, shadow: Cosy.Effect.knobDrop)
+            shape
+                .fill(LinearGradient(stops: [.init(color: Cosy.Colour.knobTop, location: 0),
+                                             .init(color: Cosy.Colour.knobMiddle, location: 0.43),
+                                             .init(color: Cosy.Colour.knobBottom, location: 1)],
+                                     startPoint: .top, endPoint: .bottom)
+                    .inner(Cosy.Effect.knobLight)
+                    .inner(Cosy.Effect.knobGlow))
+            CosyGlassLight(shape: shape, glass: Cosy.Glass.button)
+            shape.strokeBorder(Cosy.Colour.muted, lineWidth: Cosy.Line.knob)
+        }
+    }
+}
+
+/// A round glass button's face and icon. `ring` draws a line inside its edge that runs out
+/// (the decline while it rings).
 struct CosyGlassKnob: View {
     let symbol: String
     var ring: Double? = nil
@@ -339,15 +424,7 @@ struct CosyGlassKnob: View {
     var body: some View {
         let size = Cosy.Size.button
         ZStack {
-            CosyDrop(shape: Circle(), shadow: Cosy.Effect.knobDrop)
-            Circle()
-                .fill(LinearGradient(stops: [.init(color: Cosy.Colour.knobTop, location: 0),
-                                             .init(color: Cosy.Colour.knobMiddle, location: 0.43),
-                                             .init(color: Cosy.Colour.knobBottom, location: 1)],
-                                     startPoint: .top, endPoint: .bottom)
-                    .inner(Cosy.Effect.knobLight)
-                    .inner(Cosy.Effect.knobGlow))
-            Circle().strokeBorder(Cosy.Colour.muted, lineWidth: Cosy.Line.knob)
+            CosyGlassFace(shape: Circle())
             if let ring {
                 Circle()
                     .trim(from: 0, to: max(0, min(1, ring)))
@@ -376,24 +453,35 @@ struct CosyGlassButton: View {
     }
 }
 
-/// The one glossy button ("Hang up" in Figma): a teal dome set into the glass. Built as Figma
-/// stacks it, bottom to top: its shadow on the glass, a line of light on the glass just under
-/// it, the teal from light to deep, light along its top inside, dark all round its inside edge
-/// over that, a faint dark line on its edge, and the icon in deep teal with a shadow inside its
-/// top so it looks pressed in. The hang-up, and the pick up while it rings.
+/// The glossy teal ("Hang up" in Figma), in any shape: a teal dome set into the glass. Built as
+/// Figma stacks it, bottom to top: its shadow on the glass, a line of light on the glass just
+/// under it, the teal from light to deep, light along its top inside, dark all round its inside
+/// edge over that, and a faint dark line on its edge.
+struct CosyAccentFace<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        ZStack {
+            CosyDrop(shape: shape, shadow: Cosy.Effect.accentDrop)
+            CosyDrop(shape: shape, shadow: Cosy.Effect.accentLip)
+            shape
+                .fill(LinearGradient(colors: [Cosy.Colour.accentTop, Cosy.Colour.accentBottom], startPoint: .top, endPoint: .bottom)
+                    .inner(Cosy.Effect.accentLight)
+                    .inner(Cosy.Effect.accentRim))
+            shape.strokeBorder(Cosy.Colour.accentEdge, lineWidth: Cosy.Line.accent)
+        }
+    }
+}
+
+/// The one glossy round button: the hang-up, and the pick up while it rings. Its icon is deep
+/// teal with a shadow inside its top, so it looks pressed in.
 struct CosyAccentKnob: View {
     let symbol: String
 
     var body: some View {
         let size = Cosy.Size.button
         ZStack {
-            CosyDrop(shape: Circle(), shadow: Cosy.Effect.accentDrop)
-            CosyDrop(shape: Circle(), shadow: Cosy.Effect.accentLip)
-            Circle()
-                .fill(LinearGradient(colors: [Cosy.Colour.accentTop, Cosy.Colour.accentBottom], startPoint: .top, endPoint: .bottom)
-                    .inner(Cosy.Effect.accentLight)
-                    .inner(Cosy.Effect.accentRim))
-            Circle().strokeBorder(Cosy.Colour.accentEdge, lineWidth: Cosy.Line.accent)
+            CosyAccentFace(shape: Circle())
             Image(systemName: symbol)
                 .font(Cosy.Words.icon(Cosy.Words.callIcon))
                 .foregroundStyle(Cosy.Colour.accentInk.inner(Cosy.Effect.accentPress))
