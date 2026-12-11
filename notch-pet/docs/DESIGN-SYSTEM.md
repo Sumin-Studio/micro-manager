@@ -60,10 +60,10 @@ The teal button, bottom to top: its shadow on the glass (`accentDrop`), a line o
 
 ## Space, corners, lines, sizes
 
-- **Space**: the pane 12 in from the island's edge; 12 between the call buttons; the first chat line 24 down; his lines 14 in, yours 33 in from the other side; 14 round the words of one of his lines and 10 between lines; the bubble 26 top and bottom (32 with the arrow) and 24 at the sides; the answers' card 10/10/10/16 round, each answer 6/8/6/12 with 8 from the pointer; the name tag 5 by 14.
+- **Space**: the pane 12 in from the island's right and bottom edges; 12 between the call buttons; inside the pane 20 at the sides and bottom and the first chat line 20 down; 8 between answer buttons; 14 round the words of one of his lines and 10 between lines; the bubble 26 top and bottom (32 with the arrow) and 24 at the sides; the answers' card 10/10/10/16 round, each answer 6/8/6/12 with 8 from the pointer; the name tag 5 by 14.
 - **Corners**: island 48 (bottom only), pane and picture and his lines 36, bubble 30, answers' card 22, the tab's top 10, and 11 where the tab curves into the pane. The call's corners are plain arcs (Figma smoothing 0, `callStyle`); the bubble's are smoothed (0.6, `bubbleStyle`).
 - **Lines**: island 0.75, picture 1, glass button 0.55, teal button 0.5.
-- **Sizes**: call buttons 46; tabs 94 by 32; pointer 10 by 12; arrow 18 by 13; tail 30 by 22; the name tag leans back 4 degrees.
+- **Sizes**: call buttons 46; answer buttons 40 tall; tabs 94 by 32; pointer 10 by 12; arrow 18 by 13; tail 30 by 22; the name tag leans back 4 degrees.
 
 ## Parts
 
@@ -71,8 +71,10 @@ The teal button, bottom to top: its shadow on the glass (`accentDrop`), a line o
 | --- | --- |
 | `CosyGlass`, `CosyGlassTint` | The island's surface on a call: the desktop frosted behind it, the cream tint, line, glow and shadow. The tint alone is for pictures drawn off screen. |
 | `CosyNameTag` | His name on the yellow tag, leaning back. On his picture's corner and his bubble's. |
-| `CosyGlassKnob`, `CosyGlassButton` | A pale glass button (your mic, your camera, the decline with its ring running out). |
-| `CosyAccentKnob`, `CosyAccentButton` | The glossy teal button (hang up, pick up). |
+| `CosyGlassFace`, `CosyAccentFace` | The pale glass and the glossy teal, in any shape: the round buttons and the answer pills are the same recipe. |
+| `CosyGlassKnob`, `CosyGlassButton` | A round glass button (your mic, your camera, the decline with its ring running out). |
+| `CosyAccentKnob`, `CosyAccentButton` | The round teal button (hang up, pick up). |
+| `CosyAnswerButton` | One of your answers in the call: a pill, teal for the first, glass for the rest, with its icon. |
 | `CosyPressStyle` | Brighter under the mouse, sinks when pressed. |
 | `CosyTabPaneShape` | The chat pane with its picked tab growing out of the top, one shape. The tab glides to the one picked. |
 | `CosyLineShape` | One of his chat lines: round but for the corner nearest him. |
@@ -84,7 +86,7 @@ The teal button, bottom to top: its shadow on the glass (`accentDrop`), a line o
 ## Where each is used
 
 - **Ringing** (`incoming`, 440 by 104, corners 32): not drawn in Figma yet, so it is made from the parts: the glass, his small picture with teal lines going out, his name and the meeting, a glass decline whose ring runs out, and the teal pick up.
-- **The call** (`call`, 640 by 298, corners 48): his picture at (15, 43), 180 by 185, with the name tag on its corner and a teal line round it while he types; the three buttons under it at y 235; the pane at x 204 with Chat and Settings tabs beside the notch. In the chat his lines are yellow, yours are plain words on the right, the call's own are small in the middle, and they start at the top until they fill the pane. Your answers are the cream card at the bottom right. Settings shows what the call is (meeting, length, auto-answer, notes, your mic and camera) and changes nothing. "Call ended" covers his picture in cream.
+- **The call** (`call`, 640 by 298, corners 48): his picture at (15, 43), 180 by 185, with the name tag on its corner and a teal line round it while he types; the three buttons under it at y 235; the pane at x 204 with Chat and Settings tabs beside the notch. In the chat his lines are yellow, yours are plain words on the right, the call's own are small in the middle. They start at the top, and once the pane is full only the newest lines that fit whole are shown: nothing is cut or faded at the top. Your answers are a row of 40 pt buttons along the bottom of the chat, the full width of it: the first in teal, the rest in glass, the first on its own row when they do not fit in one (the user found the cream card there awkward and too small). Settings shows what the call is (meeting, length, auto-answer, notes, your mic and camera) and changes nothing. "Call ended" covers his picture in cream.
 - **Under the notch**: `CosySpeechBubble`, 340 wide, with the answers' card hanging off its bottom right (23 out, 8 up), as in 13:135.
 - **On the desk**: the desk box is the same bubble (`DeskPetHost.applyStyle`): cream, corner 30, no line, the warm shadow, his words in `line`, and the answers inside it under his words with the coral pointer (`DeskStyle.chipPointer`).
 

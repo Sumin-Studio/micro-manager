@@ -198,11 +198,12 @@ enum Cosy {
     }
 
     enum Space {
-        static let inset: CGFloat = 12          // the pane in from the island's edge (48 − 36)
+        static let inset: CGFloat = 12          // the pane in from the island's edge (48 − 36), right and bottom
         static let gap: CGFloat = 12            // between the call buttons
-        static let paneTop: CGFloat = 24        // the first line down from the pane's top
-        static let paneSide: CGFloat = 14       // his lines in from the pane's side
-        static let yourSide: CGFloat = 33       // your lines in from the other side
+        static let paneTop: CGFloat = 20        // the first line down from the pane's top
+        static let paneSide: CGFloat = 20       // everything in the pane in from its sides and bottom
+        static let yourSide: CGFloat = 20       // your lines in from the other side
+        static let answerGap: CGFloat = 8       // between two answer buttons
         static let linePad: CGFloat = 14        // round the words of one of his lines
         static let lineGap: CGFloat = 10        // between lines
         static let bubbleTop: CGFloat = 26      // round the words of his speech bubble
@@ -238,6 +239,7 @@ enum Cosy {
 
     enum Size {
         static let button: CGFloat = 46
+        static let answer: CGFloat = 40         // an answer button's height in the call
         static let tabWidth: CGFloat = 94
         static let tabHeight: CGFloat = 32
         static let pointer = CGSize(width: 10, height: 12)
@@ -329,9 +331,29 @@ struct CosyNameTag: View {
     }
 }
 
-/// A pale glass button ("Hang up / Glass" in Figma): see-through cream from the top down, lit
-/// inside its top edge with a warm edge at its foot, one thin warm line, a tight shadow, and a
-/// brown icon. `ring` draws a line inside its edge that runs out (the decline while it rings).
+/// The pale glass of a button ("Hang up / Glass" in Figma), in any shape: see-through cream from
+/// the top down, lit inside its top edge with a warm edge at its foot, one thin warm line and a
+/// tight shadow. A round button and an answer pill are the same recipe.
+struct CosyGlassFace<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        ZStack {
+            CosyDrop(shape: shape, shadow: Cosy.Effect.knobDrop)
+            shape
+                .fill(LinearGradient(stops: [.init(color: Cosy.Colour.knobTop, location: 0),
+                                             .init(color: Cosy.Colour.knobMiddle, location: 0.43),
+                                             .init(color: Cosy.Colour.knobBottom, location: 1)],
+                                     startPoint: .top, endPoint: .bottom)
+                    .inner(Cosy.Effect.knobLight)
+                    .inner(Cosy.Effect.knobGlow))
+            shape.strokeBorder(Cosy.Colour.muted, lineWidth: Cosy.Line.knob)
+        }
+    }
+}
+
+/// A round glass button's face and icon. `ring` draws a line inside its edge that runs out
+/// (the decline while it rings).
 struct CosyGlassKnob: View {
     let symbol: String
     var ring: Double? = nil
@@ -339,15 +361,7 @@ struct CosyGlassKnob: View {
     var body: some View {
         let size = Cosy.Size.button
         ZStack {
-            CosyDrop(shape: Circle(), shadow: Cosy.Effect.knobDrop)
-            Circle()
-                .fill(LinearGradient(stops: [.init(color: Cosy.Colour.knobTop, location: 0),
-                                             .init(color: Cosy.Colour.knobMiddle, location: 0.43),
-                                             .init(color: Cosy.Colour.knobBottom, location: 1)],
-                                     startPoint: .top, endPoint: .bottom)
-                    .inner(Cosy.Effect.knobLight)
-                    .inner(Cosy.Effect.knobGlow))
-            Circle().strokeBorder(Cosy.Colour.muted, lineWidth: Cosy.Line.knob)
+            CosyGlassFace(shape: Circle())
             if let ring {
                 Circle()
                     .trim(from: 0, to: max(0, min(1, ring)))
@@ -376,24 +390,35 @@ struct CosyGlassButton: View {
     }
 }
 
-/// The one glossy button ("Hang up" in Figma): a teal dome set into the glass. Built as Figma
-/// stacks it, bottom to top: its shadow on the glass, a line of light on the glass just under
-/// it, the teal from light to deep, light along its top inside, dark all round its inside edge
-/// over that, a faint dark line on its edge, and the icon in deep teal with a shadow inside its
-/// top so it looks pressed in. The hang-up, and the pick up while it rings.
+/// The glossy teal ("Hang up" in Figma), in any shape: a teal dome set into the glass. Built as
+/// Figma stacks it, bottom to top: its shadow on the glass, a line of light on the glass just
+/// under it, the teal from light to deep, light along its top inside, dark all round its inside
+/// edge over that, and a faint dark line on its edge.
+struct CosyAccentFace<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        ZStack {
+            CosyDrop(shape: shape, shadow: Cosy.Effect.accentDrop)
+            CosyDrop(shape: shape, shadow: Cosy.Effect.accentLip)
+            shape
+                .fill(LinearGradient(colors: [Cosy.Colour.accentTop, Cosy.Colour.accentBottom], startPoint: .top, endPoint: .bottom)
+                    .inner(Cosy.Effect.accentLight)
+                    .inner(Cosy.Effect.accentRim))
+            shape.strokeBorder(Cosy.Colour.accentEdge, lineWidth: Cosy.Line.accent)
+        }
+    }
+}
+
+/// The one glossy round button: the hang-up, and the pick up while it rings. Its icon is deep
+/// teal with a shadow inside its top, so it looks pressed in.
 struct CosyAccentKnob: View {
     let symbol: String
 
     var body: some View {
         let size = Cosy.Size.button
         ZStack {
-            CosyDrop(shape: Circle(), shadow: Cosy.Effect.accentDrop)
-            CosyDrop(shape: Circle(), shadow: Cosy.Effect.accentLip)
-            Circle()
-                .fill(LinearGradient(colors: [Cosy.Colour.accentTop, Cosy.Colour.accentBottom], startPoint: .top, endPoint: .bottom)
-                    .inner(Cosy.Effect.accentLight)
-                    .inner(Cosy.Effect.accentRim))
-            Circle().strokeBorder(Cosy.Colour.accentEdge, lineWidth: Cosy.Line.accent)
+            CosyAccentFace(shape: Circle())
             Image(systemName: symbol)
                 .font(Cosy.Words.icon(Cosy.Words.callIcon))
                 .foregroundStyle(Cosy.Colour.accentInk.inner(Cosy.Effect.accentPress))
@@ -412,6 +437,38 @@ struct CosyAccentButton: View {
         Button(action: action) { CosyAccentKnob(symbol: symbol) }
             .buttonStyle(CosyPressStyle())
             .help(help)
+    }
+}
+
+/// One of your answers in the call: a pill of the same glass as the call's buttons, or of the
+/// teal for the one he hopes you pick (the first), with its icon and words. The teal's words are
+/// pressed in, as its icon is.
+struct CosyAnswerButton: View {
+    let title: String
+    let symbol: String
+    var accent = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: symbol)
+                    .font(Cosy.Words.icon(13))
+                    .foregroundStyle(accent ? AnyShapeStyle(Cosy.Colour.accentInk.inner(Cosy.Effect.accentPress)) : AnyShapeStyle(Cosy.Colour.tab))
+                Text(title)
+                    .font(Cosy.Words.line)
+                    .foregroundStyle(accent ? AnyShapeStyle(Cosy.Colour.accentInk.inner(Cosy.Effect.accentPress)) : AnyShapeStyle(Cosy.Colour.title))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity)
+            .frame(height: Cosy.Size.answer)
+            .background {
+                if accent { CosyAccentFace(shape: Capsule()) } else { CosyGlassFace(shape: Capsule()) }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(CosyPressStyle())
     }
 }
 

@@ -425,9 +425,11 @@ The user: "UI style ive re design study in detail, make into a system and apply"
 - **The call** follows the Island frame: frosted cream glass, 640 by 298 with 48 pt bottom corners, his picture at (15, 43) 180 by 185 with the name tag on its corner, the three 46 pt buttons under it, the pane at x 204 with Chat and Settings tabs by the notch, his lines yellow with the corner by him square, yours plain on the right. He is a bigger close-up in his picture.
 - **His words** under the notch are the Speech bubble, 340 wide, with the answers' card hanging off its bottom right as in 13:135. On the desk the box is the same cream bubble with the answers inside it under his words.
 
-Mine, not the user's: the ringing pill (not drawn in Figma: made from the same parts), what the Settings tab shows (what the call is, read only), the answers in the call as the same card as under the notch, the teal line round his picture while he types, "Call ended" in cream, the chat starting from the top until it is full, and the two-colour office ground until the Blender scene.
+Mine, not the user's: the ringing pill (not drawn in Figma: made from the same parts), what the Settings tab shows (what the call is, read only), the answers in the call as buttons, the teal line round his picture while he types, "Call ended" in cream, the chat starting from the top until it is full, and the two-colour office ground until the Blender scene.
 
 Not done: the desk bubble's tail (the box sits beside him, so it has nowhere to point yet), and the desk answers in their own card.
+
+Then the user: still "lacking a lot of refinement": buttons too small, padding round the edges, "that top blur of the chat being awful", and the answers card in the call "such an awkward input box format". So in the call: your answers are a row of 40 pt pill buttons along the bottom of the chat, full width (teal for the first, glass for the rest, the same recipe as the round buttons, `CosyGlassFace` and `CosyAccentFace`); the pane has 20 inside at the sides and bottom and sits 12 in from the island's right and bottom; and the chat shows only the newest lines that fit whole, with no fade. The card and pointer stay under the notch and on the desk, where the user's own Figma frame has them.
 
 **Checked** with pictures drawn off screen by the small program that builds the real view files, next to the user's Figma and the video call look before, and nothing on the user's screen. The app builds.
 

@@ -290,15 +290,15 @@ private struct CallPane: View {
 }
 
 /// The chat: his lines in yellow on the left, yours as plain words on the right, the call's
-/// own in small soft words in the middle, and your answers in a cream card at the bottom right.
+/// own in small soft words in the middle, and your answers as a row of buttons along the bottom.
 private struct CallChat: View {
     @ObservedObject var call: ManagerCall
-    /// The chat shows the last few lines. Older ones slide up and fade out under the top edge.
-    private static let shown = 6
+    /// The chat keeps the last few lines, and shows as many of the newest as fit whole.
+    private static let kept = 6
 
     var body: some View {
-        let lines = Array((call.call?.messages ?? []).suffix(Self.shown))
-        VStack(alignment: .trailing, spacing: Cosy.Space.lineGap) {
+        let lines = Array((call.call?.messages ?? []).suffix(Self.kept))
+        VStack(spacing: 14) {
             ChatColumn(top: Cosy.Space.paneTop, spacing: Cosy.Space.lineGap) {
                 ForEach(lines) { line in
                     CallLine(message: line)
@@ -311,16 +311,8 @@ private struct CallChat: View {
                 }
             }
             .clipped()
-            // Lines that run up past the first line's place fade out under the pane's top.
-            .mask(
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                        .frame(height: Cosy.Space.paneTop)
-                    Color.black
-                }
-            )
             if !call.replies.isEmpty {
-                CosyChoices(replies: call.replies, choose: { call.choose($0) })
+                CallAnswers(replies: call.replies, choose: { call.choose($0) })
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
         }
@@ -332,30 +324,73 @@ private struct CallChat: View {
     }
 }
 
+/// Your answers along the bottom of the chat, the full width of it: the first in teal, the rest
+/// in glass, all in one row of equal buttons when their words fit and the first on a row of its
+/// own when they do not.
+private struct CallAnswers: View {
+    let replies: [BubbleButton]
+    let choose: (BubbleButton) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Cosy.Space.answerGap) {
+                ForEach(replies) { answer($0) }
+            }
+            VStack(spacing: Cosy.Space.answerGap) {
+                if let first = replies.first { answer(first) }
+                HStack(spacing: Cosy.Space.answerGap) {
+                    ForEach(replies.dropFirst()) { answer($0) }
+                }
+            }
+        }
+    }
+
+    private func answer(_ reply: BubbleButton) -> some View {
+        CosyAnswerButton(title: reply.title, symbol: reply.answer.symbol, accent: reply.id == replies.first?.id) {
+            choose(reply)
+        }
+    }
+}
+
 /// The chat's lines from the top down, the first `top` below the pane's edge, as long as they
-/// fit. Once they do not, the newest stay at the bottom and the oldest run up past the top.
+/// fit. Once they do not, the newest stay at the bottom and only the lines that fit whole are
+/// shown: no line is ever cut or faded at the top.
 private struct ChatColumn: Layout {
     let top: CGFloat
     let spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 300
-        return CGSize(width: width, height: proposal.height ?? top + height(subviews, width: width))
+        let heights = self.heights(subviews, width: width)
+        return CGSize(width: width, height: proposal.height ?? top + heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1)))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let all = height(subviews, width: bounds.width)
-        var y = all + top <= bounds.height ? bounds.minY + top : bounds.maxY - all
-        for view in subviews {
-            let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-            view.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: size.height))
-            y += size.height + spacing
+        let heights = self.heights(subviews, width: bounds.width)
+        // From the newest back, as many as fit whole under the top.
+        var shown = 0, used: CGFloat = 0
+        for height in heights.reversed() {
+            let more = used + height + (shown > 0 ? spacing : 0)
+            if more > bounds.height - top { break }
+            used = more
+            shown += 1
+        }
+        if shown == 0, !heights.isEmpty { shown = 1; used = heights.last! }
+        let first = heights.count - shown
+        var y = bounds.minY + top
+        for (place, view) in subviews.enumerated() {
+            guard place >= first else {
+                // Older lines wait out of sight, above the pane.
+                view.place(at: CGPoint(x: bounds.minX, y: bounds.minY - 2000), proposal: ProposedViewSize(width: bounds.width, height: heights[place]))
+                continue
+            }
+            view.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: heights[place]))
+            y += heights[place] + spacing
         }
     }
 
-    private func height(_ subviews: Subviews, width: CGFloat) -> CGFloat {
-        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
-        return heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1))
+    private func heights(_ subviews: Subviews, width: CGFloat) -> [CGFloat] {
+        subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
     }
 }
 
