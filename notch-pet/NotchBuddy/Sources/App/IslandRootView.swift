@@ -51,18 +51,18 @@ struct IslandContainer: View {
             && (state.view == .upload || state.view == .uploading || state.view == .choose)
 
         let greetingActive = state.mode == .expanded && state.view == .greeting
-        // His call: the notch grows into his call, in the chrome look, and he sits in its picture.
+        // His call: the notch grows into a dark video call, and he sits in its picture.
         let callActive = state.mode == .expanded && state.view.isCall
 
         return ZStack(alignment: .topLeading) {
             // The island surface: a black notch at rest, Receipt Day's frosted panel when expanded,
-            // and the pearly chrome of his call while he is on one.
+            // and the dark ground of his call while he is on one.
             let shape = IslandShape(width: islandWidth, height: islandHeight,
                                     cornerRadius: cornerRadius, topRadius: islandTopRadius)
             shape.fill(Color.black)
                 .opacity(state.mode == .expanded ? 0 : 1)
             FrostedPanel(shape: shape).opacity(state.mode == .expanded && !callActive ? 1 : 0)
-            ChromeSurface(shape: shape, lift: 3).opacity(callActive ? 1 : 0)
+            shape.fill(NotchTheme.meetSurface).opacity(callActive ? 1 : 0)
 
             // Content
             if state.mode == .expanded {

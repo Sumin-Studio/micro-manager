@@ -33,28 +33,106 @@ final class BubbleModel: ObservableObject {
     var onAnswer: (ManagerAnswer) -> Void = { _ in }
 }
 
-/// His words under the notch, in the chrome look of his call (Simon's pick): a crisp pane with
-/// your answers as the tab bar along its bottom. The desk box is drawn to match. All of it from
-/// NotchTheme.
+/// His words under the notch, on their own with no box behind them (Simon: "when it's speaking
+/// no BG u just text on bg"), and your answers as round-ended buttons under them, as his call's
+/// chat has them. A soft dark shadow keeps the words readable on whatever is behind. All of it
+/// from NotchTheme.
 struct BubbleView: View {
     @ObservedObject var model: BubbleModel
 
     var body: some View {
-        ChromeTabbedPane(replies: model.buttons, choose: { model.onAnswer($0.answer) }) {
+        VStack(spacing: 10) {
             Text(model.line)
-                .font(NotchTheme.chromeSay)
-                .foregroundColor(NotchTheme.chromeText)
+                .font(NotchTheme.meetSay)
+                .foregroundColor(NotchTheme.meetInk)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.top, 13)
-                .padding(.bottom, model.buttons.isEmpty ? 13 : 11)
+                .meetLegible()
+            if !model.buttons.isEmpty {
+                MeetAnswers(replies: model.buttons, centred: true, choose: { model.onAnswer($0.answer) })
+            }
         }
         .frame(width: ManagerBubble.width)
-        // Room for its faint shadow inside the panel, which has none of its own.
-        .padding(4)
+        // Room for the shadows inside the panel, which has none of its own.
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
     }
 }
+
+/// Your answers, as a video call's buttons: round-ended, the first in blue and the rest grey,
+/// words only, as the desk box draws them. They go onto a second row if they will not fit in one.
+struct MeetAnswers: View {
+    let replies: [BubbleButton]
+    var centred = false
+    let choose: (BubbleButton) -> Void
+
+    var body: some View {
+        MeetWrap(spacing: 6, centred: centred) {
+            ForEach(Array(replies.enumerated()), id: \.element.id) { place, reply in
+                let first = place == 0
+                Button { choose(reply) } label: {
+                    Text(reply.title)
+                    .font(NotchTheme.meetButton)
+                    .foregroundColor(first ? NotchTheme.meetBlueInk : NotchTheme.meetInk)
+                    .lineLimit(1)
+                    .padding(.horizontal, 13)
+                    .frame(height: NotchTheme.meetAnswerHeight)
+                    .background(Capsule(style: .continuous).fill(first ? NotchTheme.meetBlue : NotchTheme.meetTile))
+                    .shadow(color: NotchTheme.meetShadeSoft, radius: 3, y: 1)
+                    .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(MeetPressStyle())
+            }
+        }
+    }
+}
+
+/// Lays things out in rows, as many to a row as fit, from the left or centred.
+struct MeetWrap: Layout {
+    var spacing: CGFloat = 6
+    var centred = false
+
+    private func rows(_ subviews: Subviews, width: CGFloat) -> [[(index: Int, size: CGSize)]] {
+        var rows: [[(index: Int, size: CGSize)]] = [[]]
+        var x: CGFloat = 0
+        for (index, view) in subviews.enumerated() {
+            var size = view.sizeThatFits(.unspecified)
+            size.width = min(size.width, width)
+            if !rows[rows.count - 1].isEmpty, x + size.width > width {
+                rows.append([])
+                x = 0
+            }
+            rows[rows.count - 1].append((index, size))
+            x += size.width + spacing
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let rows = rows(subviews, width: width)
+        let widest = rows.map { row in row.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(0, row.count - 1)) }.max() ?? 0
+        let height = rows.map { $0.map(\.size.height).max() ?? 0 }.reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: proposal.width ?? widest, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(subviews, width: bounds.width) {
+            let used = row.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(0, row.count - 1))
+            var x = centred ? bounds.minX + (bounds.width - used) / 2 : bounds.minX
+            let tall = row.map(\.size.height).max() ?? 0
+            for item in row {
+                subviews[item.index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item.size))
+                x += item.size.width + spacing
+            }
+            y += tall + spacing
+        }
+    }
+}
+
+// The chrome parts below (the pane with its tab bar) are not used while the call and his words
+// take the video call look. They stay for when the designed look comes back.
 
 /// A pane with words (or the chat) on top and your answers as its tab bar along the bottom.
 struct ChromeTabbedPane<Content: View>: View {
@@ -233,7 +311,7 @@ final class ManagerBubble {
         let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        // Crisp, as the post: a thin line round it and the faintest shadow, drawn in the view.
+        // No box: his words and the answers carry their own soft shadows, drawn in the view.
         panel.hasShadow = false
         // Above the island (the main menu's level + 3), so an open island never hides what he says.
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 5)

@@ -31,6 +31,12 @@ public struct DeskStyle {
     public var boxShadow = NSColor.clear
     public var boxShadowRadius: CGFloat = 0
     public var boxShadowY: CGFloat = 0
+    /// While he speaks, his words stand alone with no box behind them (the box comes back for
+    /// you to type in). The manager app sets this: "when it's speaking no BG u just text on bg".
+    public var speechBare = false
+    /// A soft shadow under his words, so they read with no box on any picture. Clear: none.
+    public var textShadow = NSColor.clear
+    public var textShadowRadius: CGFloat = 0
 
     // Words.
     public var text = NSColor(white: 1, alpha: 0.92)
@@ -55,6 +61,8 @@ public struct DeskStyle {
     public var chipFillBottom: NSColor? = nil
     /// The first answer's words, as a picked tab. nil: `chipText`, like the rest.
     public var chipFirstText: NSColor? = nil
+    /// The first answer's fill, to make it stand out. nil: `chipFill`, like the rest.
+    public var chipFirstFill: NSColor? = nil
     /// The soft shadow under each chip.
     public var chipShadow = NSColor.clear
 

@@ -105,6 +105,46 @@ enum NotchTheme {
     static var chromeTabSmallNS: NSFont { .systemFont(ofSize: 11.5, weight: .heavy) }
 
     static let cornerBubble: CGFloat = 18
+
+    // MARK: The video call look: his call and his words
+    //
+    // Simon, 11 Dec 2026: "replicate google meets calling UI for now and when it's speaking no
+    // BG u just text on bg". So the call is a dark video call laid out as the usual meeting app
+    // has it (his picture, the round mic and camera buttons with the red hang-up in a row along
+    // the bottom, the chat at the side with no bubbles), and whatever he says, under the notch,
+    // on the desk or in the chat, is words alone with no box behind them. Words that can land
+    // on anything (the notch, the desk) carry a soft dark shadow so they read on any picture.
+    // Plain greys and the usual call colours, nothing taken from another app's art or font.
+    // The chrome tokens above stay for when the designed look comes back.
+    static let meetSurface  = Color(red: 0.125, green: 0.129, blue: 0.141)          // #202124 the call's ground
+    static let meetTile     = Color(red: 0.235, green: 0.251, blue: 0.263)          // #3C4043 his picture's ground, a button
+    static let meetTileDeep = Color(red: 0.176, green: 0.184, blue: 0.192)          // #2D2F31 the bottom of his picture
+    static let meetHover    = Color(red: 0.290, green: 0.306, blue: 0.318)          // #4A4E51 a button under the mouse
+    static let meetInk      = Color(red: 0.910, green: 0.918, blue: 0.929)          // #E8EAED words
+    static let meetMuted    = Color(red: 0.604, green: 0.627, blue: 0.651)          // #9AA0A6 times, the call's own lines
+    static let meetRed      = Color(red: 0.918, green: 0.263, blue: 0.208)          // #EA4335 hang up, mic and camera off, decline
+    static let meetGreen    = Color(red: 0.118, green: 0.557, blue: 0.243)          // #1E8E3E pick up
+    static let meetBlue     = Color(red: 0.541, green: 0.706, blue: 0.973)          // #8AB4F8 the first answer, the open chat, the ring
+    static let meetBlueInk  = meetSurface                                            // words on the blue
+    static let meetSpeaking = Color(red: 0.102, green: 0.451, blue: 0.910)          // #1A73E8 round him while he talks
+    static let meetShade    = Color.black.opacity(0.75)                              // round words that can land on anything
+    static let meetShadeSoft = Color.black.opacity(0.35)
+
+    static let meetTitle  = Font.system(size: 15, weight: .semibold)                // his name while it rings
+    static let meetName   = Font.system(size: 12.5, weight: .semibold)              // a name in the chat, on his picture
+    static let meetText   = Font.system(size: 12.5, weight: .regular)               // a chat line
+    static let meetSay    = Font.system(size: 14.5, weight: .semibold)              // his words on their own, under the notch
+    static let meetSmall  = Font.system(size: 11.5, weight: .medium)                // times, the call's own lines, the band
+    static let meetButton = Font.system(size: 12.5, weight: .semibold)              // an answer
+    static let meetClock  = Font.system(size: 13, weight: .medium).monospacedDigit() // the time, bottom left
+    static func meetIcon(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold) }
+    /// The same for the desk box, which is AppKit.
+    static var meetSayNS: NSFont { .systemFont(ofSize: 14.5, weight: .semibold) }
+    static var meetSmallNS: NSFont { .systemFont(ofSize: 11.5, weight: .medium) }
+    static var meetButtonNS: NSFont { .systemFont(ofSize: 12.5, weight: .semibold) }
+    /// How tall an answer is, and a round button.
+    static let meetAnswerHeight: CGFloat = 30
+    static let meetButtonSize: CGFloat = 40
 }
 
 extension NSFont {
@@ -373,5 +413,63 @@ private struct ChromePressed: View {
             .onHover { hovering = $0 }
             .animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
             .animation(.spring(response: 0.25, dampingFraction: 0.75), value: hovering)
+    }
+}
+
+// MARK: - Video call parts (the call and his words)
+
+extension View {
+    /// Words with no box behind them, readable on any picture, light ones too: a thin dark edge
+    /// close round the letters (two tight shadows) and a soft one wider out, as captions have.
+    func meetLegible() -> some View {
+        shadow(color: NotchTheme.meetShade, radius: 1)
+            .shadow(color: NotchTheme.meetShade, radius: 1.2)
+            .shadow(color: NotchTheme.meetShadeSoft, radius: 6)
+    }
+}
+
+/// A round call button: a grey disc (red when it is off) with a white icon. `wide` makes it the
+/// hang-up's pill.
+struct MeetRoundButton: View {
+    let symbol: String
+    var fill: Color = NotchTheme.meetTile
+    var wide = false
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        let size = NotchTheme.meetButtonSize
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(NotchTheme.meetIcon(size * 0.4))
+                .foregroundColor(.white)
+                .frame(width: wide ? size * 1.4 : size, height: size)
+                .background(Capsule(style: .continuous).fill(fill))
+                .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(MeetPressStyle())
+        .help(help)
+    }
+}
+
+/// Buttons go a touch lighter under the mouse and sink when pressed.
+struct MeetPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        MeetPressed(configuration: configuration)
+    }
+}
+
+private struct MeetPressed: View {
+    let configuration: ButtonStyle.Configuration
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        configuration.label
+            .brightness(hovering && enabled && !configuration.isPressed ? 0.06 : 0)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .onHover { hovering = $0 }
+            .animation(.spring(response: 0.2, dampingFraction: 0.75), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.15), value: hovering)
     }
 }

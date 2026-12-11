@@ -169,44 +169,45 @@ final class DeskPetHost: ObservableObject {
             NSFont(name: name, size: size) ?? .monospacedSystemFont(ofSize: size, weight: weight)
         }
         var style = DeskStyle()
-        // His box is his speech bubble on the desk, drawn to match the one under the notch:
-        // the crisp chrome look of his call (Simon's pick). A near-white pane, one thin grey
-        // line, the faintest shadow.
-        style.boxFill = NSColor(NotchTheme.chromePanel)
+        // His words on the desk match his words under the notch: on their own with no box
+        // behind them while he speaks, white with a soft dark shadow, and your answers as a video
+        // call's round-ended buttons, the first in blue (Simon: "replicate google meets calling
+        // UI for now and when it's speaking no BG u just text on bg"). The dark box comes back
+        // only for you to type in.
+        style.speechBare = true
+        style.textShadow = NSColor(NotchTheme.meetShade)
+        style.textShadowRadius = 2.5
+        style.boxFill = NSColor(NotchTheme.meetSurface).withAlphaComponent(0.94)
         style.boxGradient = []
-        style.boxBorder = NSColor(NotchTheme.chromeEdge)
-        style.boxBorderWidth = NotchTheme.chromeLine
+        style.boxBorder = NSColor(NotchTheme.meetTile)
+        style.boxBorderWidth = 1
         style.boxRim = nil
-        style.boxShadow = NSColor(NotchTheme.chromeShadow)
-        style.boxShadowRadius = 2
-        style.boxShadowY = 1
+        style.boxShadow = .clear
         style.boxCorner = NotchTheme.cornerBubble
-        style.boxPadX = 16
-        style.boxPadY = 12
-        style.boxIsDark = false
-        style.text = NSColor(NotchTheme.chromeText)
-        style.textHint = NSColor(NotchTheme.chromeMuted)
-        style.textQuestion = NSColor(NotchTheme.chromeMuted)
-        style.font = NotchTheme.chromeSayNS
-        style.questionFont = NotchTheme.chromeSmallNS
+        style.boxPadX = 14
+        style.boxPadY = 10
+        style.boxIsDark = true
+        style.text = NSColor(NotchTheme.meetInk)
+        style.textHint = NSColor(NotchTheme.meetMuted)
+        style.textQuestion = NSColor(NotchTheme.meetMuted)
+        style.font = NotchTheme.meetSayNS
+        style.questionFont = NotchTheme.meetSmallNS
         style.tagFont = plex("IBMPlexMono-Medium", 10, .medium)
         style.tagText = NSColor(NotchTheme.ink)
         style.tagFill = NSColor(NotchTheme.paper).withAlphaComponent(0.97)
         style.tagCorner = NotchTheme.cornerPill
-        // The answers under his words are the tab bar of his call and of his bubble under the
-        // notch: a sunk tray, the picked one a tongue of the box in the teal accent, icons from the answer.
-        style.chipFont = NotchTheme.chromeTabNS
-        style.chipSmallFont = NotchTheme.chromeTabSmallNS
-        style.chipText = NSColor(NotchTheme.chromeTabInk)
-        style.chipFirstText = NSColor(NotchTheme.chromeAccent)
-        style.trayFill = NSColor(NotchTheme.chromeTray)
-        style.trayShade = NSColor(NotchTheme.chromeSunk)
-        style.tabDivider = NSColor(NotchTheme.chromeDivider)
-        style.tabRow = ChromeTabs.row
-        style.tabRise = ChromeTabs.rise
-        style.tabBelow = ChromeTabs.below
-        style.tabSide = ChromeTabs.side
-        style.tongueFlare = ChromeTongue.flare
+        style.chipFont = NotchTheme.meetButtonNS
+        style.chipText = NSColor(NotchTheme.meetInk)
+        style.chipFill = NSColor(NotchTheme.meetTile)
+        style.chipFirstFill = NSColor(NotchTheme.meetBlue)
+        style.chipFirstText = NSColor(NotchTheme.meetBlueInk)
+        style.chipBorder = .clear
+        style.chipHeight = NotchTheme.meetAnswerHeight
+        style.chipCorner = NotchTheme.meetAnswerHeight / 2
+        style.chipPadX = 13
+        style.chipShadow = NSColor(NotchTheme.meetShadeSoft)
+        // nil: the answers are buttons, not the chrome look's tab bar.
+        style.trayFill = nil
         style.chipSymbol = { ManagerHost.shared.deskSymbol(for: $0) }
         DeskStyle.current = style
     }

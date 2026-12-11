@@ -402,6 +402,20 @@ Mine, not the user's: the "1:1" tag where the post has its "E", the first answer
 
 **Checked** with pictures drawn off screen by a small program that builds the real view files (the call ringing, live with two and with three answers, ended; the notch bubble; the desk box with the cat), and nothing on the user's screen. The app builds, the manager's 57 tests and the desk tests pass. **Not checked:** any of it live in the app, so not the animations, the desk box's shadow (a layer drawn off screen leaves it out; the picture adds the same one), or a Mac with a notch.
 
+## The call as a video call, and his words with no box (11 Dec 2026)
+
+The user: "replicate google meets calling UI for now and when it's speaking no BG u just text on bg". The designed look is going to Figma, so this stands in until then.
+
+- **The island** is dark grey (`meetSurface`) while he is on a call.
+- **Ringing** is a dark pill: his round picture with blue rings going out, his name and the meeting, a red decline whose white ring runs out as it rings, and a green pick up.
+- **On the call**, as the usual meeting app has it: his picture on the left (348 by 196, 12 pt corners, a grey ground until the office scene) with his name in white at its bottom left, and a blue line round it with a moving sign in its corner while he types. The chat is beside it with no pane and no bubbles: a name and a time over each run of lines, the call's own lines in grey. Your answers are round-ended buttons under the chat, the first blue. A row along the bottom has the time and the meeting on the left, your mic and camera (both off, red) and the red hang-up pill in the middle, and the people and chat icons on the right. The band by the notch has "Taking notes" with a red dot, and how long the call has run.
+- **His words under the notch and on the desk** have no box: white words with a dark edge close round the letters, so they read on a light screen too, and the same buttons under them. The desk box comes back, dark, only for you to type in.
+- Every colour and font is a `meet…` token in `NotchTheme`. The chrome parts stay in the code, unused.
+
+Mine, not the user's: the bottom row across the whole width (the meeting app's own layout, which the chrome look had kept under his picture only), the time of day bottom left with the call's length up by the notch, "In-call messages" over the chat, the blue first answer, the green pick up, and no icons on the answers (the desk box draws none).
+
+**Checked** with pictures drawn off screen by the small program that builds the real view files (ringing, live with two and three answers, ended, the words under the notch on a dark and a light screen, the desk words by the cat), and nothing on the user's screen. The app builds.
+
 ## Left over
 
 - **The scroll check is rough.** It knows a wheel moved in the last few seconds while a web page was in front, nothing more. It cannot tell a feed from a long document except by the pauses.

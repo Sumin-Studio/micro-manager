@@ -76,6 +76,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
             attributes: [.font: font, .foregroundColor: style.textHint]
         )
         field.stringValue = ""
+        back.isHidden = false
         field.isEditable = true
         field.isSelectable = true
         caption.stringValue = question ?? ""
@@ -98,6 +99,19 @@ final class TextBox: NSView, NSTextFieldDelegate {
         field.drawsBackground = false
         field.backgroundColor = .clear
         field.stringValue = message
+        if style.textShadow.alphaComponent > 0 {
+            let shadow = NSShadow()
+            shadow.shadowColor = style.textShadow
+            shadow.shadowBlurRadius = style.textShadowRadius
+            shadow.shadowOffset = .zero
+            let wrap = NSMutableParagraphStyle()
+            wrap.lineBreakMode = .byWordWrapping
+            field.attributedStringValue = NSAttributedString(string: message, attributes: [
+                .font: font, .foregroundColor: style.text, .shadow: shadow, .paragraphStyle: wrap,
+            ])
+        }
+        // His words alone, with nothing behind them, when the style says so.
+        back.isHidden = style.speechBare
         caption.isHidden = true
         setChoices(choices)
         resize()
@@ -421,6 +435,7 @@ private final class Chip: NSButton {
     private let words: String
     private let symbol: String?
     private let tabbed: Bool
+    private let first: Bool
     /// The picked tab: the tongue is under it and its words take the picked colour.
     var picked = false { didSet { if picked != oldValue { needsDisplay = true } } }
     var fit = Fit.full { didSet { if fit != oldValue { needsDisplay = true; toolTip = fit == .icon ? words : nil } } }
@@ -433,6 +448,7 @@ private final class Chip: NSButton {
         self.words = title
         self.symbol = tabbed ? style.chipSymbol?(title) : nil
         self.tabbed = tabbed
+        self.first = first
         super.init(frame: .zero)
         isBordered = false
         bezelStyle = .regularSquare
@@ -496,7 +512,7 @@ private final class Chip: NSButton {
         if let bottom = style.chipFillBottom, let fill = NSGradient(colors: [style.chipFill, bottom]) {
             fill.draw(in: pill, angle: -90)
         } else {
-            style.chipFill.setFill()
+            (first ? style.chipFirstFill ?? style.chipFill : style.chipFill).setFill()
             pill.fill()
         }
         style.chipBorder.setStroke()
