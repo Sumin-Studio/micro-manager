@@ -1402,12 +1402,14 @@ def fix_point(c):
 
 
 def fix_close(c):
-    # Wound up high beside his head, not into it, then the bonk lands in front of him.
+    # Wound up high beside his head, not into it, then the bonk lands in front of him, out
+    # to his right side, not across his tummy: on the desk it comes down on the window's
+    # red close button beside him, and from the front a paw across his tummy hardly shows.
     for f in (8, 11):
         c.pose(f, "upper_arm.R", fwd=-0.5, out=1.9)
     c.pose(11, "paw.R", fwd=0.4)
     for f in (13, 17):
-        c.pose(f, "upper_arm.R", fwd=1.0, out=-1.2).pose(f, "paw.R", fwd=0.4)
+        c.pose(f, "upper_arm.R", fwd=1.0, out=0.1).pose(f, "paw.R", fwd=0.4)
 
 
 def fix_carry(c):
@@ -1536,15 +1538,50 @@ def hang_arms(c):
                 frames[f] = cat.world_turn(arm, fwd=fwd + HANG["fwd"], out=HANG["out"])
 
 
+# --- calmer walking (Simon: the walk moved too fast and bounced up and down far too much) --
+# The blockout's walking clips with about a third of the bob and squash, and slower steps:
+# an unhurried waddle (the side to side tip is kept, it is the weight shift). The app
+# no longer adds a hop of its own while he walks, and walks him slower to go with it.
+
+def calm_walk():
+    """Across the desk: an unhurried waddle, two steps in 1.33 s."""
+    c = cat.Clip("walk", 32)
+    cat.walk_cycle(c, stride=0.45, bob=0.012, squash=0.018, swing=0.35, roll=0.07)
+    return c
+
+
+def calm_carry():
+    """Walking with a file held in both paws: slower still, a soft heavy bob."""
+    c = cat.Clip("carry", 36)
+    cat.walk_cycle(c, stride=0.3, bob=0.01, squash=0.025, swing=0, roll=0.06, arms=False)
+    c.pair(1, "paw", fwd=0.35)
+    c.pose(1, "spine", fwd=-0.05)
+    return c
+
+
+def calm_march():
+    """Stomping over to your window: still brisker and bigger steps than the walk, with a
+    tap on each footfall, but a smaller bounce so he is not jittery."""
+    c = cat.Clip("march", 24)
+    landL, landR = cat.walk_cycle(c, stride=0.5, bob=0.02, squash=0.06, swing=0.6, roll=0.08, shin=0.25,
+                                  head_level=0.03)
+    c.mark("tap", landL).mark("tap", landR)
+    c.pose(1, "chest", fwd=0.12)
+    c.pose(1, "neck", fwd=0.06)
+    return c
+
+
+CALM = {"walk": calm_walk, "carry": calm_carry, "march": calm_march}
+
+
 def clip_close_big():
-    """An option beside the approved close, not in its place (Simon to choose): a bigger
-    bonk that reads at the desk's size. From the front a raised paw is hidden by his head
+    """A spare, kept in the file as `_close_b` and not exported: a bigger bonk made to read
+    at the desk's size. Simon looked at it beside the close and kept the close. From the front a raised paw is hidden by his head
     (his arms are short and his head is wide), so this one is told by his whole body and
     both paws: a deep crouch, a hop up with both arms raised, a hold at the top, then down
     hard with both paws slammed in front of him (present's path, which clears his belly)
-    and a big squash. One hit, on the frame the paws land. The app plays "close"; this one
-    only plays where it is asked for by name."""
-    c = cat.Clip("close_big", 30)
+    and a big squash. One hit, on the frame the paws land."""
+    c = cat.Clip("_close_b", 30)
     hit = 16
     # Body: crouch, hop up and lean back, held, then down hard and over.
     c.move(1).size(1, "root")
@@ -1653,6 +1690,8 @@ def make_clips(rig):
     smoking = "cigarette" in rig.pose.bones
     for make in cat.CLIPS:
         clip = make()
+        if clip.name in CALM:
+            clip = CALM[clip.name]()
         if clip.name in FIXES:
             FIXES[clip.name](clip)
         hang_arms(clip)

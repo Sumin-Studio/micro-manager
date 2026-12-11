@@ -53,6 +53,34 @@ enum ActivityWatcher {
         return title as? String
     }
 
+    /// The middle of the red close button on the app's front window (AppKit coordinates).
+    /// nil until Accessibility is allowed, or for a window without one.
+    static func closeButton(ofAppWith bundleID: String) -> NSPoint? {
+        guard AXIsProcessTrusted(),
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first,
+              let mainHeight = NSScreen.screens.first?.frame.height else { return nil }
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(element, 0.3)
+        var window: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXFocusedWindowAttribute as CFString, &window) == .success,
+              let window, CFGetTypeID(window) == AXUIElementGetTypeID() else { return nil }
+        var button: CFTypeRef?
+        // swiftlint:disable:next force_cast
+        guard AXUIElementCopyAttributeValue(window as! AXUIElement, kAXCloseButtonAttribute as CFString, &button) == .success,
+              let button, CFGetTypeID(button) == AXUIElementGetTypeID() else { return nil }
+        var place: CFTypeRef?, size: CFTypeRef?
+        // swiftlint:disable force_cast
+        guard AXUIElementCopyAttributeValue(button as! AXUIElement, kAXPositionAttribute as CFString, &place) == .success,
+              AXUIElementCopyAttributeValue(button as! AXUIElement, kAXSizeAttribute as CFString, &size) == .success,
+              let place, let size, CFGetTypeID(place) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+        var origin = CGPoint.zero, extent = CGSize.zero
+        guard AXValueGetValue(place as! AXValue, .cgPoint, &origin), AXValueGetValue(size as! AXValue, .cgSize, &extent),
+              extent.width > 0 else { return nil }
+        // swiftlint:enable force_cast
+        // Accessibility measures from the top left, AppKit from the bottom left.
+        return NSPoint(x: origin.x + extent.width / 2, y: mainHeight - (origin.y + extent.height / 2))
+    }
+
     /// Where the app's front window is on screen (AppKit coordinates). Needs no permission:
     /// macOS gives every window's outline, just not what is in it.
     static func frontWindowFrame(ofAppWith bundleID: String) -> NSRect? {

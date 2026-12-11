@@ -464,12 +464,19 @@ final class ManagerHost: ObservableObject {
 
     // MARK: On the desk
 
-    /// Where he walks to: the middle of the window he is cross about.
+    /// Where he walks to: the red close button of the window he is cross about, since
+    /// that is what he bonks (Simon). For a tab it is still the window's button: the
+    /// gesture lands on a close button and the tab is what goes. Without Accessibility,
+    /// where macOS puts that button: about 20 points in and 16 down from the top left.
+    /// A practice run has no window, so he goes to the middle of the screen.
     private func marchTarget(for offence: Offence) -> NSPoint {
         let screen = NSScreen.screens.first?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let window = practice ? nil : ActivityWatcher.frontWindowFrame(ofAppWith: offence.bundleID)
-        let frame = window ?? screen.insetBy(dx: screen.width * 0.2, dy: screen.height * 0.2)
-        return NSPoint(x: frame.midX, y: frame.minY + frame.height * 0.55)
+        guard !practice else { return NSPoint(x: screen.midX, y: screen.midY) }
+        if let button = ActivityWatcher.closeButton(ofAppWith: offence.bundleID) { return button }
+        guard let window = ActivityWatcher.frontWindowFrame(ofAppWith: offence.bundleID) else {
+            return NSPoint(x: screen.midX, y: screen.midY)
+        }
+        return NSPoint(x: window.minX + 20, y: window.maxY - 16)
     }
 
     private func sendHome() {

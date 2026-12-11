@@ -111,9 +111,26 @@ the clip plays. So `celebrate` in the model replaces the hop, it is not added to
 things the app always does itself: the squash when he is poked, and the wider, flatter shape
 he holds while he is the box (the `box` clip plays once on top of that, as he turns into it).
 
-**His size on the desk.** An 80-point view, his body 48 of it. Try another without saving it
-with a launch argument, `-deskSize 120`. The gap he leaves under a file and beside a folder
-grows with him; his speeds (520 and 760 points a second) and his 7-point hops do not.
+**His size on the desk.** A 160-point view, his body 96 of it (Simon chose 160 over 80 and
+120). Try another without saving it with a launch argument, `-deskSize 120`. The gap he
+leaves under a file and beside a folder grows with him, and so do his speeds: his own size
+each second walking, 1.8 times that marching (`DeskAvatarCharacter.walkSpeed`,
+`marchSpeed`). He goes at one steady pace with 0.2 s to speed up and slow down
+(`Show.along`), and the app adds no hop of its own (the stand-in still scoots at 520 and 760
+points a second with 7-point hops). Simon found the old walk too fast and bouncy: mostly
+that hop, 7 points about 11 times a second on top of the clip's own bob. His legs are short:
+for his feet not to glide at all he would go about 10 points a second, too slow to cross a
+screen, so this pace is the middle way.
+
+**Going to the close button.** When he marches to a window he is cross about, he goes to
+its red close button (Simon: the idea is that he hits it). With Accessibility allowed, the
+manager asks for the front window's close button (`ActivityWatcher.closeButton`); without,
+it guesses 20 points in and 16 down from the window's top left. For a browser tab he still
+bonks the window's button, and the tab is what goes. He stands so that his right paw, where
+it comes down at `close`'s `hit`, lands on the button (`DeskAvatarCharacter.slamSpot`: 0.30
+across and 0.35 up his view, measured from the model; `Show.march`). A window at the very
+top or off the side of the screen: he keeps his body on screen and stands as near as he
+can. A practice run has no window, so he goes to the middle of the screen.
 
 **Facing left and right.** In `walk`, `carry` and `march` the app turns the whole model about
 50 degrees toward where he is going, and back to face you when he stops. How far is "Turn
@@ -828,11 +845,15 @@ as a whole, Animal Crossing style.
   walk, his near paw is at the paper's edge. He takes it down from where it was on the
   desktop into his paws in 0.3 s, and drops it into the folder from there. A model without
   those bones carries it on his head, as before.
-- **`close_big`**: an option beside `close`, not in its place, for Simon to choose. At the
-  desk's size `close` is hard to read: his raised paw is hidden behind his head. This one
-  is told by his whole body: a deep crouch, a hop up (0.13 of his height) with both arms
-  raised as high as `close`'s, then both paws slammed down in front (present's path, which
-  clears his belly) with a big squash. 30 frames, `hit` on 16. The app plays `close`.
+- **`close`**: Simon kept it over a bigger bonk. The paw now comes down out to his right
+  side, not across his tummy, so on the desk it lands on the window's close button beside
+  him and shows from the front. The bigger bonk is kept in the file as `_close_b`, not
+  exported: a deep crouch, a hop up (0.13 of his height) with both arms raised, then both
+  paws slammed down in front with a big squash. 30 frames, `hit` on 16.
+- **`walk`, `carry`, `march`** (`CALM` in the script): Simon found the walk too fast and
+  bouncy. The blockout's cycles with about a third of the bob and squash and slower steps:
+  `walk` 32 frames (was 24), `carry` 36 (was 28), `march` 24 (was 20) with a smaller stomp.
+  `stroll` he had OK'd, so it is as it was.
 - **`suspicious`**: `watch`'s body (standing straight, paws behind his back) with
   suspicious's face and tilt: eyes narrowed, ears out flat, head tipped. No lean, no paw at
   the chin.

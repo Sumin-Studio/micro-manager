@@ -30,6 +30,18 @@ open class CharacterView: NSView {
     /// you. nil: he has no paws to hold it with, so it rides on his head.
     open var hold: NSRect? { nil }
 
+    /// How fast he walks and marches, in points a second, and how high he hops every 48
+    /// points of a walk. The stand-in scoots and hops; a character with legs can go at a
+    /// pace that suits his steps, with no hop on top of his own walk.
+    open var walkSpeed: CGFloat { 520 }
+    open var marchSpeed: CGFloat { 760 }
+    open var hopHeight: CGFloat { 7 }
+
+    /// Where his paw comes down when he bonks something, in this view's own points. The
+    /// manager sends him to a window's close button: he stands so his paw lands on it.
+    /// nil: his middle goes there.
+    open var slamSpot: NSPoint? { nil }
+
     /// True if the point (in this view's own coordinates) is on the character.
     /// Clicks anywhere else go through to whatever is underneath.
     open func covers(_ point: NSPoint) -> Bool {

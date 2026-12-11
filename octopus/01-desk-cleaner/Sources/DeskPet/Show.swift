@@ -13,8 +13,6 @@ final class Show {
     /// Stand-in folder icons by the Dock, for folders that are not on the Desktop.
     private var dropOffs: [String: NSView] = [:]
 
-    /// Walking speed in points per second. Slow on purpose.
-    private let speed: CGFloat = 520
     /// How far above his middle a carried icon rides, and where he stands under a file:
     /// 50 for a body 48 tall, more for a bigger one.
     private var headGap: CGFloat { stage.sprite.bodyRect.height / 2 + 26 }
@@ -205,13 +203,14 @@ final class Show {
         let distance = hypot(target.x - start.x, target.y - start.y)
         guard distance > 1 else { return }
         stage.sprite.facesLeft = target.x < start.x
-        let duration = max(0.25, Double(distance / (speed ?? self.speed)))
+        let duration = max(0.25, Double(distance / (speed ?? stage.sprite.walkSpeed)))
         let hops = max(1, (distance / 48).rounded())
+        let height = stage.sprite.hopHeight
         let began = CACurrentMediaTime()
         while true {
             let t = min(1, (CACurrentMediaTime() - began) / duration)
-            let eased = t * t * (3 - 2 * t)
-            let hop = abs(sin(eased * hops * .pi)) * 7
+            let eased = Self.along(t, duration: duration)
+            let hop = height > 0 ? abs(sin(eased * hops * .pi)) * height : 0
             spot = NSPoint(
                 x: start.x + (target.x - start.x) * eased,
                 y: start.y + (target.y - start.y) * eased + hop
@@ -223,14 +222,46 @@ final class Show {
         spot = target
     }
 
+    /// How far along a walk he is at `t` (0 to 1) of its time: he speeds up and slows
+    /// down over 0.2 s at each end and goes at one steady pace between, so his steps
+    /// keep time with how fast he goes. (An ease over the whole walk ran half as fast
+    /// again in the middle.)
+    static func along(_ t: Double, duration: Double) -> Double {
+        let ramp = min(0.2 / max(duration, 0.01), 1.0 / 3)
+        let top = 1 / (1 - ramp)
+        if t <= ramp { return top * t * t / (2 * ramp) }
+        if t >= 1 - ramp { return 1 - top * (1 - t) * (1 - t) / (2 * ramp) }
+        return top * (t - ramp / 2)
+    }
+
     // MARK: The manager's walk
 
-    /// He marches out to a point and stays there.
+    /// He marches out to a point and stays there. With paws, he stands so that the paw he
+    /// bonks with comes down on the point (the close button); all of him stays on screen.
     func march(to target: NSPoint) async {
         stage.isAway = true
         stage.box.isHidden = true
         stage.sprite.pose = .march
-        await walk(to: clamp(target), speed: 760)
+        await walk(to: keepOnScreen(middle(forPawAt: target)), speed: stage.sprite.marchSpeed)
+    }
+
+    /// Where his middle goes so the paw he bonks with lands on a point.
+    private func middle(forPawAt point: NSPoint) -> NSPoint {
+        guard let paw = stage.sprite.slamSpot else { return clamp(point) }
+        let size = stage.sprite.frame.size
+        return NSPoint(x: point.x - (paw.x - size.width / 2), y: point.y - (paw.y - size.height / 2))
+    }
+
+    /// All of his body on the screen (the empty edge of his view may hang off it): for a
+    /// window at the very top, or off the side, or full screen, he stands as near its
+    /// button as he can get.
+    private func keepOnScreen(_ point: NSPoint) -> NSPoint {
+        let size = stage.sprite.frame.size
+        let body = stage.sprite.bodyRect
+        let screen = NSRect(origin: .zero, size: stage.window.frame.size)
+        let low = NSPoint(x: screen.minX + size.width / 2 - body.minX, y: screen.minY + size.height / 2 - body.minY)
+        let high = NSPoint(x: screen.maxX - (body.maxX - size.width / 2), y: screen.maxY - (body.maxY - size.height / 2))
+        return NSPoint(x: min(max(point.x, low.x), high.x), y: min(max(point.y, low.y), high.y))
     }
 
     /// He walks back to his spot on the Dock.

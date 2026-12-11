@@ -80,12 +80,24 @@ final class DeskAvatarCharacter: CharacterView {
     private let model = DeskAvatarModel()
 
     /// The avatar draws its body at 0.3 of the view's width around the middle, so a
-    /// view of 80 points gives a body of 48, the size the walk was tuned for. Try another
-    /// with a launch argument, which is not saved: `-deskSize 120`.
+    /// view of 160 points gives a body of 96 (Simon chose 160 over 80 and 120). Try
+    /// another with a launch argument, which is not saved: `-deskSize 120`.
     static let side: CGFloat = {
         let asked = UserDefaults.standard.double(forKey: "deskSize")
-        return asked >= 40 && asked <= 400 ? CGFloat(asked) : 80
+        return asked >= 40 && asked <= 400 ? CGFloat(asked) : 160
     }()
+
+    /// An unhurried waddle: his own size each second (160 points a second at 160), the
+    /// march nearly twice that. No hop on top: the walk clip has its own small bob. His
+    /// legs are short, so to keep his feet still on the ground he would only make about
+    /// 10 points a second, too slow to cross a screen; this pace is the middle way.
+    override var walkSpeed: CGFloat { Self.side }
+    override var marchSpeed: CGFloat { Self.side * 1.8 }
+    override var hopHeight: CGFloat { 0 }
+
+    /// Where his right paw comes down in the cat's `close`, at its hit, measured from the
+    /// model in the app's engine: 0.30 across and 0.35 up his view. He faces you as he bonks.
+    override var slamSpot: NSPoint? { NSPoint(x: Self.side * 0.30, y: Self.side * 0.35) }
 
     override var size: CGSize { CGSize(width: Self.side, height: Self.side) }
 
