@@ -21,6 +21,10 @@ AVATAR.md and plays the cat's clips:
     regions of a short palette measured off the picture, two or three tones a colour
     (see `flat_texture`), and he is drawn with no light from any side (the lights in
     export/cat.tuning.json), so only the texture shows, never the lumpy surface.
+  - For a light that does fall on him (the app's two-tone light, `toon` in the tuning),
+    which way each point faces is taken from simple shapes, not from Tripo's lumpy
+    surface: a rounded box for his head, body, paws and feet, a tube for each arm and
+    leg (see `clean_normals`). The light then falls in big clean shapes.
   - The modelled glasses, eyes, nose and mouth are smoothed away and drawn back on as
     flat ink shapes with bones of their own, so clips can move them: eyes that follow
     the pointer, glasses, the ω mouth (always there) and an open mouth that hangs under
@@ -418,6 +422,12 @@ EDGE_SMOOTHING = 5      # texels round each one that vote on its colour, smoothi
 SPECK = 2500            # regions of fewer texels than this are taken in by the ones round them
 SMALL_ON_PURPOSE = ("ink", "tie", "tie_shade", "shirt", "shirt_shade", "peach")   # never taken in
 NORMAL_ROUNDS = 30      # how smooth the surface is taken to be, for which way it faces
+FUR_SMOOTHING = 9       # the fur's tones are smoothed more: Tripo's shading there is ragged
+FUR_SPECK = 6000        # and its smaller patches of shade go
+FUR_TONES = ("fur", "fur_shade", "fur_deep")
+CUFF_REACH = 0.1        # how far from the middle of his forearm a texel can be and count as on it
+CUFF_BAND = 0.04        # how close to the cut a texel must be to be put on its side
+SUIT_TONES = ("suit_light", "suit", "suit_dark", "suit_deep")
 
 
 def srgb(code):
@@ -439,10 +449,11 @@ def lab(rgb):
 
 
 def flat_material(name, code):
-    """One flat colour: no shine, not metal, rough all over, no textures. Marked "unlit":
-    the app draws him with no light on him, and the previews do the same for these."""
+    """One flat colour: no shine, not metal, rough all over, no textures. Marked
+    "flat_look": the app draws these with its own flat light, not a lit surface, and the
+    previews do the same (make_look_check.toon)."""
     mat = cat.material(name, linear(code), rough=1.0)
-    mat["unlit"] = True
+    mat["flat_look"] = True
     for node in mat.node_tree.nodes:
         if node.type == "BSDF_PRINCIPLED":
             node.inputs["Metallic"].default_value = 0.0
@@ -564,6 +575,59 @@ def smoothed_normals(me, rounds=None):
     return normals / (np.linalg.norm(normals, axis=1, keepdims=True) + 1e-12)
 
 
+def straight_ends(body, where, corners, weights, flat):
+    """His cuffs are straight in Simon's picture; Tripo's wobble. Along each forearm
+    (elbow to wrist) the place is found where the sleeve gives way to the paw, as the
+    texture has it mostly, and the texels close to it are put on their side of a straight
+    cut there: fur before it takes the sleeve's tone, suit past it the paw's. (The hems of
+    his shorts were tried too: Tripo painted the backs of his legs navy further down than
+    the front, and the cut came out too low.) Changes `flat` in place."""
+    rig = body.find_armature()
+    groups = [g.name for g in body.vertex_groups]
+    me = body.data
+    part = np.empty(len(me.vertices), object)
+    for v in me.vertices:
+        best = max(v.groups, key=lambda g: g.weight, default=None)
+        part[v.index] = part_of(groups[best.group]) if best else "body"
+    texel_part = part[corners[np.arange(len(corners)), weights.argmax(1)]]
+    fur = np.isin(flat, [NAMES.index(n) for n in FUR_TONES])
+    suit = np.isin(flat, [NAMES.index(n) for n in SUIT_TONES])
+    report = []
+    for side in ("Left", "Right"):
+        for limb, end, start, stop in (("arm", "paw", "ForeArm", "Hand"),):
+            a = np.array(rig.data.bones[side + start].head_local)
+            b = np.array(rig.data.bones[side + stop].head_local)
+            length = np.linalg.norm(b - a)
+            along = (b - a) / length
+            t = (where - a) @ along
+            off = np.linalg.norm((where - a) - np.outer(t, along), axis=1)
+            # The forearm and paw only: not his shoulder, not his body or head beside it.
+            here = (np.isin(texel_part, [side + " " + limb, side + " " + end]) & (fur | suit)
+                    & (t > 0.3 * length) & (t < 1.8 * length) & (off < CUFF_REACH))
+            if not here.any():
+                continue
+            # The cut with fewest texels on the wrong side of it.
+            order = np.argsort(t[here])
+            ts, is_fur = t[here][order], fur[here][order]
+            # wrong[k]: cut before the k-th texel, so fur among the first k, suit among the rest.
+            wrong = np.concatenate([[0], np.cumsum(is_fur)]) + np.concatenate([[(~is_fur).sum()], (~is_fur).sum() - np.cumsum(~is_fur)])
+            k = int(wrong.argmin())
+            cut = ts[min(k, len(ts) - 1)]
+            near = here & (np.abs(t - cut) < 0.03)
+            def most(of, otherwise):
+                found = np.bincount(flat[of], minlength=len(NAMES))
+                return found.argmax() if found.any() else NAMES.index(otherwise)
+            sleeve = most(near & suit & (t < cut), "suit_dark")
+            skin = most(near & fur & (t >= cut), "fur")
+            band = here & (np.abs(t - cut) < CUFF_BAND)
+            to_suit = band & fur & (t < cut)
+            to_fur = band & suit & (t >= cut)
+            flat[to_suit] = sleeve
+            flat[to_fur] = skin
+            report.append("%s %s %d" % (side.lower(), limb, to_suit.sum() + to_fur.sum()))
+    say("cuffs cut straight (texels moved):", ", ".join(report))
+
+
 def flat_texture(body, paint_out_face=True):
     """Makes Tripo's soft texture flat, as a new texture (TEXTURE_FILE, packed in the file
     too) on one material for all of him:
@@ -637,6 +701,7 @@ def flat_texture(body, paint_out_face=True):
         suit = np.isin(flat, [NAMES.index(n) for n in ("suit_light", "suit", "suit_dark")])
         back = suit & (facing[:, 1] > SUIT_BACK)
         flat[back] = NAMES.index("suit_deep")
+        straight_ends(body, where, verts[tri[inside]], bary[inside], flat)
         labels[inside] = flat
         say("old face painted out of the texture: %d texels; %d more made plain on the front of his face, "
             "%d on the back of his suit" % (painted.sum(), front.sum(), back.sum()))
@@ -645,6 +710,12 @@ def flat_texture(body, paint_out_face=True):
         labels = ft.majority(labels, len(NAMES), EDGE_SMOOTHING, inside)
     labels, specks = ft.drop_specks(labels, inside, SPECK, keep=[NAMES.index(n) for n in SMALL_ON_PURPOSE])
     labels = ft.majority(labels, len(NAMES), EDGE_SMOOTHING, inside)
+    # The fur's tones once more, more widely: only fur votes, so the edges of the ink, the
+    # ears' insides and the suit stay where they are.
+    on_fur = inside & np.isin(labels, [NAMES.index(n) for n in FUR_TONES])
+    labels = ft.majority(labels, len(NAMES), FUR_SMOOTHING, on_fur)
+    labels, fur_specks = ft.drop_specks(labels, on_fur, FUR_SPECK)
+    specks += fur_specks
     shares = np.bincount(labels[inside], minlength=len(NAMES)) / inside.sum()
     labels, _ = ft.grow(labels, inside)
 
@@ -1013,6 +1084,103 @@ def add_face(rig, body):
            math.degrees(math.asin(EYE_ROOM[1] / reach))))
 
 
+# --- clean normals, for the light -------------------------------------------------------------
+# The app can light him in two tones (`toon` in cat.tuning.json): lit where he faces the
+# light, a shadow tone where he turns away. Which way a point faces is its normal, and
+# Tripo's surface is lumpy: its own normals would put a speck of shadow on every bump.
+# So each point's normal is taken from a simple shape for its part of him, blended across
+# the joins by his skin weights. The surface itself is not changed.
+ROUNDNESS = 3        # the rounded boxes: 2 is an egg, higher is boxier with rounder corners
+EAR_ROUNDS = 10      # the ears keep their own crisp planes, only lightly smoothed
+
+
+def part_of(bone):
+    """Which simple shape a bone's points take their facing from."""
+    if bone in ("Head", "Neck", "HeadTop_End", "glasses", "mouth", "mouth.open") or bone.startswith(("eye", "pupil")):
+        return "head"
+    if bone.startswith("ear."):
+        return "ears"
+    if bone == "card":
+        return "card"
+    for side in ("Left", "Right"):
+        if bone.startswith(side):
+            rest = bone[len(side):]
+            if rest in ("Shoulder", "Arm", "ForeArm"):
+                return side + " arm"
+            if rest.startswith("Hand"):
+                return side + " paw"
+            if rest in ("UpLeg", "Leg"):
+                return side + " leg"
+            if rest in ("Foot", "ToeBase", "Toe_End"):
+                return side + " foot"
+    return "body"
+
+
+def clean_normals(rig, body):
+    """Sets every point's normal from its part's simple shape (see the note above): a
+    rounded box fitted round the head, the body, each paw and each foot, a tube down each
+    arm (shoulder to wrist) and leg (hip to ankle). The ears keep their own facing, lightly
+    smoothed; the card keeps its flat front. Ink on his face faces as his head does there."""
+    me = body.data
+    n = len(me.vertices)
+    points = np.empty(n * 3)
+    me.vertices.foreach_get("co", points)
+    points = points.reshape(-1, 3)
+    groups = [g.name for g in body.vertex_groups]
+    kinds = sorted(set(part_of(g) for g in groups))
+    share = np.zeros((n, len(kinds)))
+    for v in me.vertices:
+        for g in v.groups:
+            share[v.index, kinds.index(part_of(groups[g.group]))] += g.weight
+    main = share.argmax(1)
+    skin = np.zeros(n, bool)
+    for poly in me.polygons:
+        if poly.material_index == 0:
+            skin[list(poly.vertices)] = True
+    own = smoothed_normals(me, EAR_ROUNDS)
+
+    def rounded_box(where):
+        lo, hi = points[where].min(0), points[where].max(0)
+        middle, half = (lo + hi) / 2, (hi - lo) / 2
+        d = (points - middle) / half
+        return np.sign(d) * np.abs(d) ** (ROUNDNESS - 1) / half
+
+    def tube(start, end):
+        start, end = np.array(start), np.array(end)
+        along = (end - start) / np.linalg.norm(end - start)
+        d = points - start
+        return d - np.outer(d @ along, along)
+
+    def joint(name):
+        return rig.data.bones[name].head_local
+
+    normals = np.zeros((n, 3))
+    for k, kind in enumerate(kinds):
+        side = kind.split()[0]
+        if kind.endswith(" arm"):
+            facing = tube(joint(side + "Arm"), joint(side + "Hand"))
+        elif kind.endswith(" leg"):
+            facing = tube(joint(side + "UpLeg"), joint(side + "Foot"))
+        elif kind in ("ears", "card"):
+            facing = own
+        else:
+            facing = rounded_box((main == k) & skin)
+        facing = facing / (np.linalg.norm(facing, axis=1, keepdims=True) + 1e-12)
+        normals += share[:, k:k + 1] * facing
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True) + 1e-12
+
+    corner_point = np.empty(len(me.loops), np.int64)
+    me.loops.foreach_get("vertex_index", corner_point)
+    corners = normals[corner_point]
+    card = {i for i, m in enumerate(me.materials) if m and m.name.startswith("card")}
+    for poly in me.polygons:
+        poly.use_smooth = True
+        if poly.material_index in card:
+            corners[poly.loop_start:poly.loop_start + poly.loop_total] = poly.normal
+    me.normals_split_custom_set([tuple(c) for c in corners])
+    say("normals for the light taken from simple shapes:", ", ".join(kinds))
+
+
 # --- the report card ---------------------------------------------------------------------
 # As on the blockout: built at a tenth of its size round the card bone's head, inside his
 # chest, and shown by scaling the bone up ten. Here it sits further out, in front of his
@@ -1232,6 +1400,7 @@ def build(out_path, source=SOURCE, force=False, ears=True, flat_face=True):
     if flat_face:
         add_face(rig, body)
     add_card(rig, body)
+    clean_normals(rig, body)
     rig.data.display_type = "STICK"
     rig.show_in_front = True
     make_clips(rig)

@@ -192,10 +192,13 @@ def main():
     build_office()
     camera = build_stage()
     rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
-    # The real cat is drawn with no light on him in the app: here too, so the previews match.
-    for mat in bpy.data.materials:
-        if mat.get("unlit"):
-            look.unlit(mat)
+    # The real cat is drawn as the app draws him, not by the office's lights: his flat
+    # colours, with the two-tone light from the top left of the screen (here, of the office
+    # camera) when cat.tuning.json turns it on.
+    flat = [mat for mat in bpy.data.materials if mat.get("flat_look")]
+    for mat in flat:
+        look.toon(mat)
+    look.light(flat, camera, look.read_tuning())
     rig.hide_render = True
     rig.hide_viewport = False
     bpy.ops.wm.save_as_mainfile(filepath=out_path, copy=True)

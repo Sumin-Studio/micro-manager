@@ -47,7 +47,7 @@
   </div>
   <aside>
     <h1>Real cat in 3D</h1>
-    <p>The exported model with every clip, in his flat look: flat colours from the texture, no light on him, as the app shows him. His face is drawn on, and his ω mouth is always there: watch blink, notice (a gasp opens under it), scold (narrowed eyes, the mouth opens on each tap) and present. Drag to turn him, scroll to zoom. The small one in the corner is the desk size.</p>
+    <p>The exported model with every clip, in his flat look: flat colours from the texture, and the app's two-tone light from the top left of the screen (it stays there as you turn him). His face is drawn on, and his ω mouth is always there: watch blink, notice (a gasp opens under it), scold (narrowed eyes, the mouth opens on each tap) and present. Drag to turn him, scroll to zoom. The small one in the corner is the desk size.</p>
     <div class="clips" id="clips"></div>
     <div class="row" id="speeds"></div>
     <label><input type="checkbox" id="repeat" checked> Repeat clips that play once</label>
@@ -78,8 +78,35 @@ renderer.setScissorTest(true);
 stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-// No lights: the app draws him with no light on him (cat.tuning.json: light 0, softLight
-// 1000), so only his texture's flat colours show. Here every material is drawn unlit too.
+// The app's two-tone light, as cat.tuning.json sets it (keep these the same as there):
+// where he faces the light his colours are as they are, where he turns away they are
+// multiplied by the shadow colour, with a smooth step between. The light comes from the
+// top left of the screen and stays there as you turn him: it is fixed to the camera.
+const TOON = { lightAcross: -50, lightDown: 45, toonShadow: "#DCCCC0", toonEdge: 0.0, toonSoft: 0.04 };
+const shadow = new THREE.Color(TOON.toonShadow);   // kept linear inside three.js, as the app's shader has it
+const steps = new Uint8Array(256 * 4);
+for (let i = 0; i < 256; i++) {
+  // three.js looks this up at (dot of facing and light) / 2 + 1/2.
+  const d = i / 255 * 2 - 1, e0 = TOON.toonEdge - TOON.toonSoft, e1 = TOON.toonEdge + TOON.toonSoft;
+  const t = Math.min(Math.max((d - e0) / (e1 - e0), 0), 1);
+  steps.fill(Math.round(255 * t * t * (3 - 2 * t)), i * 4, i * 4 + 4);
+}
+const gradient = new THREE.DataTexture(steps, 256, 1, THREE.RGBAFormat);
+gradient.minFilter = gradient.magFilter = THREE.LinearFilter;
+gradient.needsUpdate = true;
+// Shadow tone from the even light, the rest from the main light: lit = shadow + (1 - shadow).
+scene.add(new THREE.AmbientLight(shadow, Math.PI));
+const lightRig = new THREE.Object3D();
+const sun = new THREE.DirectionalLight(new THREE.Color(1 - shadow.r, 1 - shadow.g, 1 - shadow.b), Math.PI);
+const across = TOON.lightAcross * Math.PI / 180, down = TOON.lightDown * Math.PI / 180;
+sun.position.set(Math.sin(across), Math.cos(across) * Math.sin(down), Math.cos(across) * Math.cos(down));
+lightRig.add(sun, sun.target);
+scene.add(lightRig);
+function lightFrom(view) {
+  lightRig.position.copy(view.position);
+  lightRig.quaternion.copy(view.quaternion);
+  lightRig.updateMatrixWorld(true);
+}
 const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 48), new THREE.MeshBasicMaterial({ color: 0x34373c }));
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
@@ -156,7 +183,7 @@ new GLTFLoader().load("cat.glb", gltf => {
   model.traverse(o => {
     if (o.isMesh) {
       const was = o.material;
-      o.material = new THREE.MeshBasicMaterial({ map: was.map, color: was.color, side: was.side });
+      o.material = new THREE.MeshToonMaterial({ map: was.map, color: was.color, side: was.side, gradientMap: gradient });
     }
     restPose.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
   });
@@ -180,6 +207,7 @@ renderer.setAnimationLoop(() => {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setViewport(0, 0, w, h);
   renderer.setScissor(0, 0, w, h);
+  lightFrom(camera);
   renderer.render(scene, camera);
   if (showSmall.checked) {
     // 80 px tall for the cat: the camera frames about 1.15 units, so the box is a little taller.
@@ -188,6 +216,7 @@ renderer.setAnimationLoop(() => {
     renderer.setScissor(w - sw - 14, 14, sw, sh);
     small.aspect = 1;
     small.updateProjectionMatrix();
+    lightFrom(small);
     renderer.render(scene, small);
   }
 });

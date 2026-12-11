@@ -1,7 +1,13 @@
 {
   "light" : 0,
+  "lightAcross" : -50,
+  "lightDown" : 45,
   "lookAcross" : 5.8,
   "lookUp" : 5.0,
   "softLight" : 1000,
+  "toon" : true,
+  "toonEdge" : 0.0,
+  "toonShadow" : "DCCCC0",
+  "toonSoft" : 0.04,
   "version" : 1
 }

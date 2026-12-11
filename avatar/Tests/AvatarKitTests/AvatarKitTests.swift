@@ -424,6 +424,31 @@ private func turned(_ a: SCNQuaternion, from b: SCNQuaternion) -> Bool {
     #expect(wild.headAcross == 45 && wild.blinkEvery == 1 && wild.rig.faces == 180 && wild.rig.head == nil)
 }
 
+@Test func theTwoToneLightComesBackFromTheFileAndIsHeldInside() throws {
+    let text = ##"{"toon":true,"toonShadow":"#dcccc0","toonEdge":0.2,"toonSoft":0.05,"lightAcross":-50}"##
+    let read = try JSONDecoder().decode(Tuning.self, from: Data(text.utf8))
+    #expect(read.toon && read.toonShadow == "DCCCC0" && read.toonEdge == 0.2 && read.toonSoft == 0.05)
+    #expect(read.lightAcross == -50)
+    // Left out: off, with the plain numbers. Nonsense by hand: held.
+    let plain = try JSONDecoder().decode(Tuning.self, from: Data("{}".utf8))
+    #expect(!plain.toon && plain.toonShadow == Tuning().toonShadow)
+    let wild = try JSONDecoder().decode(Tuning.self, from: Data(#"{"toonShadow":"grey","toonEdge":5,"toonSoft":0}"#.utf8))
+    #expect(wild.toonShadow == Tuning().toonShadow && wild.toonEdge == 1 && wild.toonSoft == 0.005)
+}
+
+@MainActor @Test func theTwoToneLightGoesOnEveryMaterialAndComesOffAgain() throws {
+    var tuning = Tuning()
+    tuning.toon = true
+    let shown = try Shown(tuning: tuning)
+    var materials: [SCNMaterial] = []
+    shown.model.node.enumerateHierarchy { node, _ in materials += node.geometry?.materials ?? [] }
+    #expect(!materials.isEmpty)
+    #expect(materials.allSatisfy { $0.shaderModifiers?[.fragment] != nil })
+    tuning.toon = false
+    shown.model.apply(tuning)
+    #expect(materials.allSatisfy { $0.shaderModifiers == nil })
+}
+
 @MainActor @Test func hisHeadFollowsOnTopOfTheLoopOnlyWhenAskedTo() throws {
     // Not asked to: the head is exactly where the clip has it, whatever it is told.
     let plain = try Shown()

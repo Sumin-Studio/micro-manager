@@ -133,6 +133,7 @@ public final class AvatarModel {
         cutClips(exact: exact)
         findEyes()
         findHead()
+        Toon.apply(tuning, under: holder)
     }
 
     // MARK: Size
@@ -444,6 +445,7 @@ public final class AvatarModel {
             }
         }
         followWithHead()
+        Toon.apply(tuning, under: holder)
     }
 
     /// How long a clip is as it was animated, in seconds. Nil when the model has no such clip.

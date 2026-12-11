@@ -418,11 +418,26 @@ Every number there is, with its plain value:
   "sweep": 0.5,
   "sweepTime": 7,
   "tapShare": 0.3,
+  "toon": false,
+  "toonEdge": 0,
+  "toonShadow": "DCCCC0",
+  "toonSoft": 0.04,
   "turn": 52,
   "turnQuick": 0.2,
   "version": 1
 }
 ```
+
+`toon` turns on the two-tone light, the way a drawing is shaded: where he faces the main
+light his colours are as they are, where he turns away each colour is multiplied by
+`toonShadow` (six hex digits: the colour white takes on in the shadow), with a clean line
+between. The light comes from `lightAcross` and `lightDown` as seen from the front of the
+screen, so it stays put as he turns. `toonEdge` is where the shadow starts, from -1 (only
+what faces straight away) through 0 (what is side on) to 1 (all but what faces the light
+head on); `toonSoft` is how soft the line is. It is a few lines of shader on each of his
+materials (`avatar/Sources/AvatarKit/Toon.swift`); the app's two lights still apply under
+it. It needs a model whose normals are smooth, simple shapes: on a lumpy model every bump
+gets a speck of shadow. There is no slider for it in the Studio yet: edit the file.
 
 A speed set here is for trying a timing out. Once it is right, the cleaner fix is the
 clip's own length in Blender, with the speed back at 1.
@@ -686,15 +701,38 @@ What the script does to the model, every time it runs:
   up) one dark navy. Then each texel takes the colour most texels round it have (smooth
   edges), regions under 2,500 texels are taken in by the ones round them (buttons, tie,
   shirt and inner ears are kept), and the gaps between UV islands are filled from the
-  islands so a small copy has no dark edges. One material, rough 1, metal 0, specular 0.
-  He is drawn with **no light on him**: `cat.tuning.json` has `light` 0 and `softLight` 1000,
-  only the even all-round light, which shows each texel's colour exactly. So the shading is
-  the texture's, and the lumpy surface Tripo made never shows, only its outline. (The first
-  try coloured each facet and lit him: every one of Tripo's small facets showed. Smoothing
-  the surface was tried too, and dropped: it melted the ears, paws and cheek tufts, which
-  are crisp in the picture.) The glTF seams (101 pieces) are welded back into one. The
-  materials are marked `unlit`, and `make_office_scene.py` draws those unlit in the previews
-  too; `viewer.html` draws everything unlit.
+  islands so a small copy has no dark edges. A light clean-up after that: the fur's tones
+  are smoothed again more widely, only fur voting (`FUR_SMOOTHING`), and its patches under
+  6,000 texels go (`FUR_SPECK`), which takes the specks and ragged bits of shade off his
+  cheek tufts; and each cuff is cut straight across the forearm where the sleeve mostly
+  gives way to the paw (`straight_ends`). (The hems of his shorts were tried the same way
+  and left: Tripo painted the backs of his legs navy further down than the fronts, and the
+  cut came out too low.) One material, rough 1, metal 0, specular 0. The app's own lights
+  are even all round: `cat.tuning.json` has `light` 0 and `softLight` 1000, which shows each
+  texel's colour exactly. So the painted shading is the texture's, and the lumpy surface
+  Tripo made never shows, only its outline. (The first try coloured each facet and lit him:
+  every one of Tripo's small facets showed. Smoothing the surface was tried too, and
+  dropped: it melted the ears, paws and cheek tufts, which are crisp in the picture.) The
+  glTF seams (101 pieces) are welded back into one. The materials are marked `flat_look`.
+- **The light.** Simon wanted a real light on him too, so he looks less static: from the top
+  left of the screen, staying there as he turns. The tuning turns on the app's two-tone
+  light (`toon` true, `lightAcross` -50, `lightDown` 45, `toonShadow` `DCCCC0`, `toonEdge`
+  0, `toonSoft` 0.04; see the tuning file above). The shadow colour is his own lit fur
+  against its shade in the texture, so a shadow falls one shade down his palette, warm,
+  not grey. For it to fall in big clean shapes, which way each point faces (its normal) is
+  not taken from Tripo's lumpy surface but from simple shapes (`clean_normals`): a rounded
+  box fitted round his head, his body, each paw and each foot (`ROUNDNESS` 3: flat sides,
+  round corners), a tube down each arm and each leg, blended across the joins by his skin
+  weights. The ears keep their own crisp planes, lightly smoothed; the card keeps its flat
+  front; the ink on his face faces as his head does there. The surface itself is not
+  changed. With these numbers his face stays one plain cream when he faces you; the
+  shadow takes the far side of his head and body, and his face when he turns away from
+  the light. `make_look_check.py` and `make_office_scene.py` draw the same light (nodes
+  that do what the shader does, aimed from their camera), and `viewer.html` does it with
+  three.js's toon material and a light fixed to the camera (its numbers are copied at the
+  top of its script: keep them the same as the tuning). `preview/real/index.html` has a
+  lighting check at the top: poses with no light and with it, and a GIF of him walking
+  and turning under it. To go back to no light, set `toon` to false.
 - **The flat face.** Simon wants the glasses, eyes, nose and mouth flat, like a drawing, to
   animate them the way drawings are (a blink is a dot squashed to a line). Tripo modelled
   them as bumps. The bumps are smoothed back into his head (each point slides along the line
@@ -758,9 +796,13 @@ next to the model, for the lights and how far the eyes turn, as the app does.
 **Still rough, and needs the model itself changed:**
 
 - **His outline is Tripo's.** Small notches round the cheeks and the top of his head, where
-  Simon's picture has long straight edges. With no light on him only the outline shows the
-  surface, but it does show there. Smoothing softened the ears and paws, so the fix is a
-  cleaner surface: re-modelled, or a new Tripo export with fewer faces.
+  Simon's picture has long straight edges. The light does not show the surface's lumps
+  (its normals come from simple shapes), but the outline does. Smoothing softened the
+  ears and paws, so the fix is a cleaner surface: re-modelled, or a new Tripo export with
+  fewer faces.
+- **One cuff still has a notch** (his left, on the right of the screen): the sleeve's
+  opening is cut at a slant in the model there, so a straight cut in the texture cannot
+  hide it.
 - **The flat regions follow Tripo's painting.** Mostly clean; a few edges are ragged (the
   sides of the cheeks, the cuffs), and the back and sides are what Tripo made up. The
   script makes the texture afresh each time it runs, so a fix goes in its rules.

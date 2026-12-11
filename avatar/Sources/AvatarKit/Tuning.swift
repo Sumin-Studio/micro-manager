@@ -82,6 +82,20 @@ public struct Tuning: Codable, Equatable, Sendable {
     public var softLight = 350.0
     public var lightAcross = 28.65
     public var lightDown = 34.38
+    /// Light in two tones, the way a drawing is shaded: where he faces the main light (from
+    /// lightAcross and lightDown, as seen from the front of the screen, so it stays put as
+    /// he turns) his colours are as they are, and where he turns away they take on
+    /// `toonShadow`, with a clean line between. The app's two lights still apply under it.
+    public var toon = false
+    /// The colour white takes on in the shadow, as six hex digits ("DCCCC0"). Each of his
+    /// colours is multiplied by it there.
+    public var toonShadow = "DCCCC0"
+    /// Where the shadow starts: how far he has turned from the light, from -1 (only what
+    /// faces straight away is in shadow) through 0 (what is side on) to 1 (all but what
+    /// faces it straight on).
+    public var toonEdge = 0.0
+    /// How soft the line between the two is. 0.04 is crisp without jagged steps.
+    public var toonSoft = 0.04
     /// When something lands in a clip (a "hit" mark): how long he freezes, in seconds,
     /// how hard he shakes and how white he flashes, 0 to 1. A light one (a "tap" mark)
     /// gets this share of all three.
@@ -100,7 +114,8 @@ public struct Tuning: Codable, Equatable, Sendable {
     private enum Key: String, CodingKey {
         case version, speeds, fade, turn, turnQuick, size, lift, lookAcross, lookUp
         case headAcross, headUp, leanAcross, leanUp, blinks, blinkEvery, sweep, sweepTime
-        case light, softLight, lightAcross, lightDown, hitStop, hitShake, hitFlash, tapShare, frames, rig
+        case light, softLight, lightAcross, lightDown, toon, toonShadow, toonEdge, toonSoft
+        case hitStop, hitShake, hitFlash, tapShare, frames, rig
     }
 
     public init(from decoder: Decoder) throws {
@@ -130,6 +145,10 @@ public struct Tuning: Codable, Equatable, Sendable {
         softLight = try number(.softLight, plain.softLight)
         lightAcross = try number(.lightAcross, plain.lightAcross)
         lightDown = try number(.lightDown, plain.lightDown)
+        toon = try box.decodeIfPresent(Bool.self, forKey: .toon) ?? plain.toon
+        toonShadow = try box.decodeIfPresent(String.self, forKey: .toonShadow) ?? plain.toonShadow
+        toonEdge = try number(.toonEdge, plain.toonEdge)
+        toonSoft = try number(.toonSoft, plain.toonSoft)
         hitStop = try number(.hitStop, plain.hitStop)
         hitShake = try number(.hitShake, plain.hitShake)
         hitFlash = try number(.hitFlash, plain.hitFlash)
@@ -156,6 +175,8 @@ public struct Tuning: Codable, Equatable, Sendable {
     public static let softLightRange = 0.0...1500.0
     public static let lightAcrossRange = -90.0...90.0
     public static let lightDownRange = 0.0...90.0
+    public static let toonEdgeRange = -1.0...1.0
+    public static let toonSoftRange = 0.005...0.5
     public static let hitStopRange = 0.0...0.4
     public static let shareRange = 0.0...1.0
     /// The choices for how often he is drawn. 0 is as smooth as the screen.
@@ -183,6 +204,9 @@ public struct Tuning: Codable, Equatable, Sendable {
         held.softLight = Self.hold(softLight, in: Self.softLightRange)
         held.lightAcross = Self.hold(lightAcross, in: Self.lightAcrossRange)
         held.lightDown = Self.hold(lightDown, in: Self.lightDownRange)
+        held.toonShadow = Self.colour(toonShadow) ?? Tuning().toonShadow
+        held.toonEdge = Self.hold(toonEdge, in: Self.toonEdgeRange)
+        held.toonSoft = Self.hold(toonSoft, in: Self.toonSoftRange)
         held.hitStop = Self.hold(hitStop, in: Self.hitStopRange)
         held.hitShake = Self.hold(hitShake, in: Self.shareRange)
         held.hitFlash = Self.hold(hitFlash, in: Self.shareRange)
@@ -190,6 +214,13 @@ public struct Tuning: Codable, Equatable, Sendable {
         held.frames = frames.isFinite && frames >= 4 ? min(frames.rounded(), 60) : 0
         held.rig = rig.safe
         return held
+    }
+
+    /// Six hex digits, upper case, with or without a "#" in front. Nil for anything else.
+    static func colour(_ text: String) -> String? {
+        let digits = text.hasPrefix("#") ? String(text.dropFirst()) : text
+        guard digits.count == 6, digits.allSatisfy(\.isHexDigit) else { return nil }
+        return digits.uppercased()
     }
 
     private static func hold(_ value: Double, in range: ClosedRange<Double>) -> Double {
