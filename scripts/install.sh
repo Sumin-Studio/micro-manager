@@ -155,7 +155,8 @@ install_app() {
     for _ in 1 2 3 4 5 6; do pgrep -f "^$target/Contents/MacOS/" >/dev/null || break; sleep 0.5; done
   fi
   say "Installing in $target..."
-  rm -rf "$target"
+  # macOS can stop Terminal from replacing an app (Privacy & Security > App Management).
+  rm -rf "$target" 2>/dev/null || die "macOS would not let Terminal replace $target. Drag the old $APP_NAME from Applications to the Trash, then run this again."
   ditto "$from" "$target"
   xattr -dr com.apple.quarantine "$target" 2>/dev/null || true
   open "$target"

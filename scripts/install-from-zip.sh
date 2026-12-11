@@ -14,7 +14,9 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 APP_NAME="Meow-ager"
 BUNDLE_ID="studio.sumin.micromanager"
 FROM="$HERE/$APP_NAME.app"
-TARGET="/Applications/$APP_NAME.app"
+# MEOWAGER_APPS and MEOWAGER_NO_OPEN are for trying this script out without touching
+# /Applications or opening anything.
+TARGET="${MEOWAGER_APPS:-/Applications}/$APP_NAME.app"
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
@@ -36,14 +38,20 @@ if [ -n "$pids" ]; then
 fi
 
 echo "Installing in $TARGET..."
-rm -rf "$TARGET"
+# macOS can stop Terminal from replacing an app (Privacy & Security > App Management).
+rm -rf "$TARGET" 2>/dev/null || die "macOS would not let Terminal replace $TARGET. Drag the old $APP_NAME from Applications to the Trash, then run this line again."
 ditto "$FROM" "$TARGET"
 xattr -dr com.apple.quarantine "$TARGET" 2>/dev/null || true
-codesign --verify --strict "$TARGET" || die "the copy in /Applications did not come through whole. Unzip again and retry."
+codesign --verify --strict "$TARGET" || die "the copy in $TARGET did not come through whole. Unzip again and retry."
 
-open "$TARGET"
-echo "$APP_NAME is running from $TARGET."
-echo "First time here: the window opens on Start here. Allow Accessibility and your browser there."
-if codesign -dv "$TARGET" 2>&1 | grep -q "Signature=adhoc"; then
-  echo "This build is signed ad hoc, so macOS asks for those again after each update."
+if [ -n "${MEOWAGER_NO_OPEN:-}" ]; then
+  echo "$APP_NAME is in $TARGET (not opened)."
+else
+  open "$TARGET"
+  echo "$APP_NAME is running from $TARGET."
 fi
+echo "First time here: the window opens on Start here. Allow Accessibility and your browser there."
+signed="$(codesign -dv "$TARGET" 2>&1 || true)"
+case "$signed" in
+  *Signature=adhoc*) echo "This build is signed ad hoc, so macOS asks for those again after each update." ;;
+esac
