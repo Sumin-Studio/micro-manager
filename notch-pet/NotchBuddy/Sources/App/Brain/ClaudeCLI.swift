@@ -37,7 +37,7 @@ final class ClaudeCLI {
         case notInstalled, failed(String)
         var errorDescription: String? {
             switch self {
-            case .notInstalled: return "No `claude` command on this Mac. Install Claude Code (npm i -g @anthropic-ai/claude-code) and run `claude /login` once."
+            case .notInstalled: return "No `claude` command on this Mac. Install Claude Code (brew install --cask claude-code) and run `claude /login` once."
             case .failed(let s): return s
             }
         }

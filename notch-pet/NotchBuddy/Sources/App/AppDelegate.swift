@@ -189,13 +189,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupMenuBarItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         guard let button = statusItem?.button else { return }
-        button.image = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Meow-ager")
-        button.image?.size = NSSize(width: 24, height: 18)
+        // The fork's menu bar drawing went with its artwork. Until there is one of ours, the
+        // system's cat, at the size macOS gives a menu bar symbol.
+        if let drawn = NSImage(named: "MenuBarIcon") {
+            drawn.size = NSSize(width: 24, height: 18)
+            button.image = drawn
+        } else {
+            button.image = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: "Meow-ager")
+                ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Meow-ager")
+        }
         button.image?.accessibilityDescription = "Meow-ager"
         button.image?.isTemplate = true
 
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Meow-ager", action: #selector(openIsland), keyEquivalent: "")
+        menu.addItem(withTitle: "Focus session…", action: #selector(openManager), keyEquivalent: "")
         menu.addItem(withTitle: "Tidy the Desktop…", action: #selector(tidyDesktop), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Meow-ager Hub…", action: #selector(openHub), keyEquivalent: "")
@@ -207,6 +215,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: - Actions
+
+    /// The Manager page, where a focus session is started and ended.
+    @objc private func openManager() {
+        HubController.shared.show(.manager)
+    }
 
     @objc private func openIsland() {
         islandController?.fsm.openedExternally()

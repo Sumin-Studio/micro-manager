@@ -163,6 +163,13 @@ install_app() {
   say "First time here: the window opens on Start here. Allow Accessibility and your browser there."
 }
 
+# A build left on disk is still an app to macOS: it can answer the app's links
+# and show up in Spotlight next to the installed one. Take it off that list.
+forget() {
+  local lsr=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  [ -x "$lsr" ] && "$lsr" -u "$1" >/dev/null 2>&1 || true
+}
+
 case "$MODE" in
   cert)
     make_cert
@@ -171,6 +178,7 @@ case "$MODE" in
     build
     sign "$BUILT"
     install_app "$BUILT"
+    forget "$BUILT"
     ;;
   package)
     build
@@ -181,6 +189,9 @@ case "$MODE" in
     cp "$ROOT/scripts/install-from-zip.sh" "$DIST/$APP_NAME/install.sh"
     chmod +x "$DIST/$APP_NAME/install.sh"
     ( cd "$DIST" && rm -f "$APP_NAME.zip" && ditto -c -k --keepParent "$APP_NAME" "$APP_NAME.zip" )
+    forget "$DIST/$APP_NAME/$APP_NAME.app"
+    rm -rf "$DIST/$APP_NAME"
+    forget "$BUILT"
     say "Wrote $DIST/$APP_NAME.zip"
     say "On the other Mac, in Terminal:"
     say "  cd ~/Downloads && unzip -oq $APP_NAME.zip && bash $APP_NAME/install.sh"

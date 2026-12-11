@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Micro Manager</string>
+	<string>Meow-ager</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -47,7 +47,7 @@
 		<string>zh-Hant</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>Micro Manager</string>
+	<string>Meow-ager</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -69,38 +69,38 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAccessibilityUsageDescription</key>
-	<string>Micro Manager pastes fixed text back for you, reads the front window's title, and finds the Trash on the Dock.</string>
+	<string>Meow-ager pastes fixed text back for you, reads the front window's title, and finds the Trash on the Dock.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Micro Manager asks Finder where your Desktop icons sit, jumps to your terminal, sends mail you approve, and reads the front browser's address.</string>
+	<string>Meow-ager asks Finder where your Desktop icons sit, jumps to your terminal, sends mail you approve, and reads the front browser's address.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Micro Manager tidies the files on your Desktop the way you tell him to.</string>
+	<string>Meow-ager tidies the files on your Desktop the way you tell him to.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Micro Manager looks for the folders you name and moves files there when you tell him to.</string>
+	<string>Meow-ager looks for the folders you name and moves files there when you tell him to.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Micro Manager looks for the folders you name and moves files there when you tell him to.</string>
+	<string>Meow-ager looks for the folders you name and moves files there when you tell him to.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Micro Manager listens while you tell him what to do.</string>
+	<string>Meow-ager listens while you tell him what to do.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>Micro Manager looks for the folders you name and moves files there when you tell him to.</string>
+	<string>Meow-ager looks for the folders you name and moves files there when you tell him to.</string>
 	<key>NSServices</key>
 	<array>
 		<dict>
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Micro Manager: Fix spelling</string>
+				<string>Meow-ager: Fix spelling</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>fixSpelling</string>
 			<key>NSPortName</key>
-			<string>Micro Manager</string>
+			<string>Meow-ager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -119,12 +119,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Micro Manager: Improve</string>
+				<string>Meow-ager: Improve</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>improve</string>
 			<key>NSPortName</key>
-			<string>Micro Manager</string>
+			<string>Meow-ager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -143,12 +143,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Micro Manager: Make shorter</string>
+				<string>Meow-ager: Make shorter</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>shorter</string>
 			<key>NSPortName</key>
-			<string>Micro Manager</string>
+			<string>Meow-ager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -167,12 +167,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Micro Manager: Make friendlier</string>
+				<string>Meow-ager: Make friendlier</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>friendlier</string>
 			<key>NSPortName</key>
-			<string>Micro Manager</string>
+			<string>Meow-ager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -191,12 +191,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Micro Manager: Draft a reply</string>
+				<string>Meow-ager: Draft a reply</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>draftReply</string>
 			<key>NSPortName</key>
-			<string>Micro Manager</string>
+			<string>Meow-ager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -215,12 +215,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Micro Manager: Explain this error</string>
+				<string>Meow-ager: Explain this error</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>explainError</string>
 			<key>NSPortName</key>
-			<string>Micro Manager</string>
+			<string>Meow-ager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -239,12 +239,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Micro Manager: Summarise</string>
+				<string>Meow-ager: Summarise</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>summarise</string>
 			<key>NSPortName</key>
-			<string>Micro Manager</string>
+			<string>Meow-ager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -263,12 +263,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Micro Manager: Translate</string>
+				<string>Meow-ager: Translate</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>translate</string>
 			<key>NSPortName</key>
-			<string>Micro Manager</string>
+			<string>Meow-ager</string>
 			<key>NSRequiredContext</key>
 			<dict>
 				<key>NSTextContent</key>
@@ -285,7 +285,7 @@
 		</dict>
 	</array>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Micro Manager turns what you say into text.</string>
+	<string>Meow-ager turns what you say into text.</string>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
 	<true/>
 </dict>

@@ -37,7 +37,7 @@ struct AvatarSettingsView: View {
                 GroupBox("3D model") {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text(modelPath.isEmpty ? "No model picked: using the fallback sphere" : modelPath)
+                            Text(modelPath.isEmpty ? "No model picked: using the cat built into the app" : modelPath)
                                 .font(.system(size: 11, design: .monospaced))
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -106,7 +106,7 @@ struct AvatarSettingsView: View {
     private var hint: String {
         switch registry.kind {
         case .placeholder: return "The stand-in character. Its motion vocabulary is what the 3D avatar inherits."
-        case .scene:       return "SceneKit. Loads a USDZ with animation clips named after the states; a lit sphere stands in until one is picked."
+        case .scene:       return "The cat built into the app, or a USDZ you pick below, with animation clips named after the states."
         case .legacyMochi: return "Upstream Coucou's Mochi, for comparison only. Mochi is © Louis Raillé and is not shipped by Meow-ager."
         }
     }

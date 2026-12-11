@@ -1,10 +1,12 @@
-# Micro Manager
+# Meow-ager
+
+The app people see is called Meow-ager. The repository, the code and the bundle id still say Micro Manager.
 
 A Mac pet that lives in the notch and on the desk. One native Swift app, one character.
 
 He also manages you. Start a focus session and he watches the app and the tab in front, tells you off when you drift to a blocked site, and in the end closes the tab. If you let him, he asks Claude about the things his block list does not cover, and he grades your day. See [PLAN.md](PLAN.md).
 
-Everything you see is a placeholder. The character is a stand-in until the 3D octopus is ready, and the UI is stand-in styling until the design is done.
+The character is a 3D cat in a suit, built into the app. His call and his speech bubbles follow the cosy design system in [notch-pet/docs/DESIGN-SYSTEM.md](notch-pet/docs/DESIGN-SYSTEM.md). The hub window is still stand-in styling.
 
 ## What works today
 
@@ -41,10 +43,10 @@ Everything you see is a placeholder. The character is a stand-in until the 3D oc
 
 **The character**
 
-- He is going to be a 3D octopus, made in Blender. Until that model is ready there are two stand-ins: one drawn in code, and a rough 3D octopus with the full rig and every animation, made by a script.
+- He is a 3D cat (`avatar/blender/export/cat.usdz`, built into the app, 16 animations of his own). A new user gets him without picking anything. Before the cat the plan was a 3D octopus, made in Blender, and its two stand-ins are still here: one drawn in code, and a rough 3D octopus with the full rig and every animation, made by a script.
 - The way in from Blender is built and tried. Run `avatar/blender/export_avatar.py` in Blender, pick the `.usdz` it writes on the Avatar page once, and from then on every new export shows up by itself in the notch and on the desk. The Avatar page lists which of his 24 animations the model has and what plays for the rest. `notch-pet/docs/AVATAR.md` has the rules for the model and an order to work in.
 
-**The hub window** (menu bar, Open Micro Manager) has a page for each of these, plus Desk, Manager, Avatar, Studio, Permissions and Settings. Studio is the workbench: the 3D model on a small platform, one animation at a time, with play, pause and frame steps, and a slider for everything that is set by eye: each animation's own numbers (how long, how far, how fast), how fast it plays, his size, how his head and body follow the pointer, the light on him, what he does when something lands, and every part of each effect. It is also where a model that was not made on the octopus's rig is told which bones are its eyes and head and which of its clips is which. Its first page, Start here, groups what macOS has to allow by what he does, and opens by itself the first time.
+**The hub window** (menu bar, Open Meow-ager) has a page for each of these, plus Desk, Manager, Avatar, Studio, Permissions and Settings. Studio is the workbench: the 3D model on a small platform, one animation at a time, with play, pause and frame steps, and a slider for everything that is set by eye: each animation's own numbers (how long, how far, how fast), how fast it plays, his size, how his head and body follow the pointer, the light on him, what he does when something lands, and every part of each effect. It is also where a model that was not made on the octopus's rig is told which bones are its eyes and head and which of its clips is which. Its first page, Start here, groups what macOS has to allow by what he does, and opens by itself the first time.
 
 ## Layout
 
@@ -61,6 +63,38 @@ Everything you see is a placeholder. The character is a stand-in until the 3D oc
 | `notch-pet/docs/SOUNDS.md` | Every sound the app asks for and when. There are no sound files yet. |
 | `PLAN.md` | What is done and what comes next. |
 | `CLAUDE.md` | Rules for coding agents working here. |
+
+## Install it for everyday use
+
+One script builds a Release app, signs it the same way every time and puts it in `/Applications` as Meow-ager. Signed the same way, macOS keeps what you allowed (Accessibility, your browser) from one build to the next. An unsigned Debug build is asked again after every build.
+
+On a Mac with Xcode and XcodeGen (`brew install xcodegen`):
+
+```bash
+./scripts/install.sh
+```
+
+For a Mac with no Xcode, package on a Mac that has it:
+
+```bash
+./scripts/install.sh --package
+```
+
+That writes `dist/Meow-ager.zip`. Move it to the other Mac's Downloads folder and run this in Terminal there:
+
+```bash
+cd ~/Downloads && unzip -oq Meow-ager.zip && bash Meow-ager/install.sh
+```
+
+The signature: the script uses the certificate named in `MEOWAGER_SIGN` if you set it, then a local one called "Meow-ager Local", then an Apple Development certificate if Xcode has one, and signs ad hoc if there is none of those. Ad hoc works, but macOS forgets the permissions at each new build. To make the local certificate, once:
+
+```bash
+./scripts/install.sh --make-cert
+```
+
+It is self-signed and kept in a keychain file of its own in `~/Library/Application Support/Meow-ager`. Your login keychain is not touched. A zip packaged on that Mac carries the signature, so the other Mac keeps its permissions across updates too.
+
+First run: the window opens on Start here. Allow Accessibility there (he reads window titles and finds the close button he walks to) and the browser you use (he reads the address of the tab in front and closes it). Then start a focus session on the Manager page, or from the cat in the menu bar. He uses the Claude Code login on the Mac for the chat, tidying and "Ask Claude". Focus sessions and the block list work without it.
 
 ## Build and run
 

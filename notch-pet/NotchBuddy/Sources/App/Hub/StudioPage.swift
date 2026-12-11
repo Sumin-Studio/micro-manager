@@ -93,7 +93,7 @@ struct StudioPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("No 3D model yet")
                     .font(.plex(size: 12.5, weight: .medium))
-                Text("Pick one on the Avatar page. The stand-in octopus is avatar/blender/export/octopus.usdz in the project folder.")
+                Text("Pick one on the Avatar page. The cat is avatar/blender/export/cat.usdz in the project folder.")
                     .font(.plex(size: 11)).foregroundColor(NotchTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Open Avatar") { router.page = .avatar }

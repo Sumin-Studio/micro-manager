@@ -12,7 +12,7 @@ final class TextActionRunner {
         case noClaude, cli(String), api(String)
         var errorDescription: String? {
             switch self {
-            case .noClaude: return "No `claude` command and no API key. Install Claude Code (npm i -g @anthropic-ai/claude-code) or add an Anthropic key in Settings → Chat."
+            case .noClaude: return "No `claude` command and no API key. Install Claude Code (brew install --cask claude-code) or add an Anthropic key in Settings → Chat."
             case .cli(let s): return "claude: \(s)"
             case .api(let s): return "API: \(s)"
             }

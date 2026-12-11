@@ -60,7 +60,7 @@ struct AnimationBench: Equatable, Sendable {
         var errorDescription: String? {
             switch self {
             case .builtIn:
-                return "This is the model built into the app, which has no Blender file with it. To change the numbers, pick avatar/blender/export/octopus.usdz from the project folder on the Avatar page."
+                return "This is the model built into the app, which has no Blender file with it. To change the numbers, pick avatar/blender/export/cat.usdz from the project folder on the Avatar page."
             case .notAnExport(let file):
                 return "\(file) is not in a folder called export next to its Blender file, so the Blender file cannot be found."
             case .missing(let file):
