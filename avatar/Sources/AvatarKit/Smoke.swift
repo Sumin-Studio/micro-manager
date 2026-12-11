@@ -12,6 +12,9 @@ import SceneKit
 /// smoke on and the model has the bone. It rises only while one of `smokeClips` plays;
 /// when another clip starts, what is already in the air thins away by itself.
 ///
+/// With `smokeRate` at 0 there is no stream at all, only the breath out at each "puff"
+/// (the cat's tuning: Simon wants smoke only when he breathes out).
+///
 /// All the numbers are in his own size (his longest side is 1), so the smoke is the same
 /// on the desk and in the notch.
 @MainActor
@@ -112,15 +115,15 @@ final class Smoke {
     /// True while one of `smokeClips` plays, even when the stream is held for a drag.
     private var smoking: Bool { clip.map { tuning.smokeClips.contains($0) } ?? false }
 
-    /// A breath out: a thin stream from the corner of his mouth, out to his left (the
-    /// viewer's right) and up, slowing as it spreads. It shows only once it is clear of
-    /// his face: smoke over his light fur reads as a smudge. Each is a copy of `blown`
+    /// A breath out: smoke from the corner of his mouth, out to his left (the viewer's
+    /// right), slowing, billowing up and fading. It shows only once it is clear of his
+    /// face: smoke over his light fur reads as a smudge. Each is a copy of `blown`
     /// that runs once; the one before, long gone by then, is taken off first.
     private func puff() {
         guard hasMouth, tuning.smokePuff > 0, smoking, let once = blown.copy() as? SCNParticleSystem else { return }
         once.loops = false
-        once.emissionDuration = 0.7
-        once.birthRate = 150 * CGFloat(tuning.smokePuff)
+        once.emissionDuration = 1
+        once.birthRate = 380 * CGFloat(tuning.smokePuff)
         breath.removeAllParticleSystems()
         breath.addParticleSystem(once)
     }
@@ -161,21 +164,24 @@ final class Smoke {
         ]
 
         blown.particleColor = colour
-        blown.particleLifeSpan = CGFloat(tuning.smokeLife) * 0.55
+        blown.particleLifeSpan = CGFloat(tuning.smokeLife) * 0.75
         blown.particleLifeSpanVariation = CGFloat(tuning.smokeLife) * 0.15
-        // Out to his left (the viewer's right), nearly level and a little toward the viewer.
-        blown.emittingDirection = SCNVector3(1, 0.1, 0.3)
-        blown.spreadingAngle = 6
-        blown.particleVelocity = rise * 3
-        blown.particleVelocityVariation = rise * 0.8
-        blown.dampingFactor = 0.7
-        blown.acceleration = SCNVector3(CGFloat(tuning.smokeDrift) * unit, rise * 0.4, 0)
-        blown.particleSize = size * 1.5
+        // Out to his left (the viewer's right), a little down and toward the viewer, fast at
+        // first; it slows, billows and rises. Many small faint puffs, so it has soft swirls
+        // in it rather than one round cloud.
+        blown.emittingDirection = SCNVector3(1, -0.15, 0.4)
+        blown.spreadingAngle = 9
+        blown.particleVelocity = rise * 4.5
+        blown.particleVelocityVariation = rise * 1.4
+        blown.dampingFactor = 1
+        blown.acceleration = SCNVector3(CGFloat(tuning.smokeDrift) * unit, rise * 0.7, 0)
+        blown.particleSize = size * 2
         blown.particleSizeVariation = size * 0.5
         blown.propertyControllers = [
-            .size: Self.over([1, 3, 5], at: [0, 0.35, 1]),
-            // Unseen for its first third, while it is still over his face.
-            .opacity: Self.over([0, 0, 0.4, 0.2, 0].map { $0 * tuning.smokeOpacity }, at: [0, 0.3, 0.4, 0.6, 1]),
+            .size: Self.over([1, 3, 6], at: [0, 0.35, 1]),
+            // Unseen at first, while it is still over his face.
+            // Thinning early, so it is gone before it can settle into one round cloud.
+            .opacity: Self.over([0, 0, 0.16, 0.06, 0].map { $0 * tuning.smokeOpacity }, at: [0, 0.12, 0.24, 0.5, 1]),
         ]
     }
 

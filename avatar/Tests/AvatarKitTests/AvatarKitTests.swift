@@ -762,3 +762,14 @@ private func smoking() -> Tuning {
     #expect(!lost.smokes)
     #expect(lost.notes.filter { $0.contains("“Tip”") }.count == 1)
 }
+
+@MainActor @Test func withNoStreamOnlyTheBreathIsLeft() throws {
+    var tuning = smoking()
+    tuning.smokeRate = 0
+    let model = try AvatarModel(contentsOf: fixture("blob.usdz"), tuning: tuning)
+    model.play("idle")
+    #expect(model.hasSmoke && !model.smokes)
+    model.smokeMark("drag")
+    model.smokeMark("puff")
+    #expect(!model.smokes)
+}

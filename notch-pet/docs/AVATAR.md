@@ -821,30 +821,34 @@ as a whole, Animal Crossing style.
   wherever he idles (the notch, the desk, the Studio).
 
   The smoke is not in the model. It was at first (flat ribbons on bones), and Simon said it
-  looked awful. Now the app makes it, with SceneKit's particles (`Smoke.swift` in AvatarKit):
-  a thin stream of small soft puffs that leaves the lit end slowly, speeds up as it rises,
-  curls (a soft noise field), widens about six times and fades; and a breath out of his
-  mouth. The clip only says where and when: the bones `cig_tip` and `smoke_mouth`, and two
-  marks. At `drag` (frame 10, as the arm starts up) the stream stops, so no smoke goes over
-  his face; what is in the air drifts off. At `puff` (frame 46, the arm back down) he
-  breathes out a thin wisp to his left (your right), level and fading, unseen for its first
-  third while it is still over his face, and the stream starts again. The stream rises only
+  looked awful. Now the app makes it, with SceneKit's particles (`Smoke.swift` in AvatarKit).
+  Two kinds: a breath out of his mouth at each `puff`, and a thin stream from the lit end.
+  Simon wants smoke only when he breathes out, so the cat's tuning turns the stream off
+  (`smokeRate` 0). At `puff` (frame 46, the arm back down) many small faint puffs go out to
+  his left (your right) from the corner of his mouth, fast, a little down and toward you;
+  they slow, billow up with soft swirls (a noise field) and fade within about two seconds,
+  before they can settle into one round cloud. They are unseen at first, while still over
+  his face. The stream, when it is on, leaves the lit end slowly, speeds up as it rises,
+  curls, widens about six times and fades; at `drag` (frame 10, as the arm starts up) it
+  stops so no smoke goes over his face, and at `puff` it starts again. The clip only says
+  where and when: the bones `cig_tip` and `smoke_mouth`, and the two marks. Smoke shows only
   while one of `smokeClips` plays; when another clip starts, what is in the air thins away.
   It is the same size, in his own units, on the desk and in the notch.
 
-  It is on only when the tuning file says so (`"smoke": true`; the cat's does). The numbers,
-  all optional, in the same tuning file:
+  It is on only when the tuning file says so (`"smoke": true`; the cat's does, with
+  `smokeRate` 0 and `smokeCurl` 0.45). The numbers, all optional, in the same tuning file:
 
-  - `smokeRate` (90): puffs a second in the stream, 0 to 120.
+  - `smokeRate` (90): puffs a second in the stream from the lit end, 0 to 120. 0: no stream.
   - `smokeRise` (0.14): how fast it rises, in his size a second.
   - `smokeSize` (0.008): each puff as it leaves, in his size.
   - `smokeOpacity` (0.18): how thick it looks at its thickest, 0 to 1.
   - `smokeLife` (3): seconds each puff lasts.
   - `smokeDrift` (-0.03): a draught, to your right each second; below 0, to your left.
-  - `smokeCurl` (0.3): how much it curls and breaks up, 0 to 1.
+  - `smokeCurl` (0.3): how much it curls and breaks up, 0 to 1. Both kinds.
   - `smokeColour` (`D8D5D1`): six hex digits. A warm light grey.
   - `smokeClips` (`["idle", "wait"]`): the clips it rises in.
-  - `smokePuff` (0.6): how much he breathes out at `puff`, 0 for none.
+  - `smokePuff` (0.6): how much he breathes out at `puff`, 0 for none. The breath's own
+    shape (how far it goes, how it billows) is fixed in `Smoke.swift`.
   - Under `rig`: `smokeFrom` and `breathFrom`, other bones for the lit end and the mouth,
     for a model made elsewhere. A named bone the model does not have is said in its notes.
 

@@ -40,8 +40,14 @@ func run() -> Int32 {
     print(model.hasEyes ? "Eyes: found, they will follow the pointer." : "Eyes: not found.")
     if tuning.smoke {
         let tip = tuning.rig.smokeFrom ?? "cig_tip"
-        print(model.hasSmoke ? "Smoke: on, from \(tip), rising in \(tuning.smokeClips.joined(separator: ", "))."
-                             : "Smoke: on in the tuning, but the model has no bone called \(tip), so none will show.")
+        let clips = tuning.smokeClips.joined(separator: ", ")
+        if !model.hasSmoke {
+            print("Smoke: on in the tuning, but the model has no bone called \(tip), so none will show.")
+        } else if tuning.smokeRate > 0 {
+            print("Smoke: on, from \(tip), rising in \(clips)\(tuning.smokePuff > 0 ? ", and his breath out at each puff" : "").")
+        } else {
+            print(tuning.smokePuff > 0 ? "Smoke: only his breath out at each puff, in \(clips)." : "Smoke: on, but smokeRate and smokePuff are both 0, so none will show.")
+        }
     }
     for note in model.notes { print("Note: \(note)") }
 
