@@ -47,6 +47,7 @@
 		4B6AC00F22EC75E90E0157D5 /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F6D7015D6A77AA59323C0E7 /* AppLog.swift */; };
 		4FA8210363BBFDD132749AB4 /* NotchTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F327F2FCE96439DA64B9E6 /* NotchTheme.swift */; };
 		511076D8BFB9A434D73D3897 /* TextServicesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BDFD88101D980F4AB28215D /* TextServicesProvider.swift */; };
+		54B05C63B8B33F901863BBE8 /* Features.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89D45F143D5085E3175826F9 /* Features.swift */; };
 		57251211943B23F85582E786 /* ClaudeDesktopChatWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95FF987AE2A4E9EFB6A15519 /* ClaudeDesktopChatWatcher.swift */; };
 		5B9252B212B4D76209C0E7ED /* GreyAreas.swift in Sources */ = {isa = PBXBuildFile; fileRef = A78BFCDA4766B63D65E0EFBB /* GreyAreas.swift */; };
 		5B9A00AFB0837731FA678E4E /* IslandStateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8212018F09EA1E96FBD63CD /* IslandStateMachine.swift */; };
@@ -192,6 +193,7 @@
 		8433C2D89734084F54C96322 /* DeskPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskPage.swift; sourceTree = "<group>"; };
 		84BC1EA83C7557190FBFBD07 /* ScreenPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenPage.swift; sourceTree = "<group>"; };
 		87AF6F7A027AB1D46309DD49 /* TerminalTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalTarget.swift; sourceTree = "<group>"; };
+		89D45F143D5085E3175826F9 /* Features.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features.swift; sourceTree = "<group>"; };
 		8A4B2ED3E0D915B1A3C45E23 /* FileConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileConverter.swift; sourceTree = "<group>"; };
 		8ACB4350729C6513824D1ADF /* ColorHex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorHex.swift; sourceTree = "<group>"; };
 		8BF22817EC70748F2D1FB2E7 /* ClaudePlanGauge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudePlanGauge.swift; sourceTree = "<group>"; };
@@ -335,6 +337,7 @@
 				B1DDC96E7967032F5D0BD585 /* DesktopMochi.swift */,
 				C086E1932F86B9C2B559BE03 /* DesktopMochiLogic.swift */,
 				56A2317343D062ACCAF4E5BD /* DictationTranscript.swift */,
+				89D45F143D5085E3175826F9 /* Features.swift */,
 				3232F258523DD8D09B670363 /* FileDropView.swift */,
 				0596FD03875A10BD2CCBE332 /* FlowAudioBands.swift */,
 				7C317567D3C75334F8CC9694 /* FlowPaste.swift */,
@@ -706,6 +709,7 @@
 				2E61B63B67F96D522F524489 /* Effect.swift in Sources */,
 				28CCDBF721DB4DA6A3332B10 /* EffectArt.swift in Sources */,
 				D4154DA79A1281FAC9718712 /* EffectOverlay.swift in Sources */,
+				54B05C63B8B33F901863BBE8 /* Features.swift in Sources */,
 				E37DE6A4994B504272468787 /* FileConverter.swift in Sources */,
 				E776C7D1DE5C62EA8D4BA3E3 /* FileDropView.swift in Sources */,
 				C59BB8677F7DDAFC0056F9A1 /* FilesPage.swift in Sources */,

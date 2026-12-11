@@ -8,7 +8,8 @@ struct IslandViewContent: View {
 
     var body: some View {
         switch view {
-        case .overview:  OverviewView(state: state)
+        case .overview:
+            if Features.agents { OverviewView(state: state) } else { ManagerHomeView(state: state) }
         case .empty:     EmptyStateView(state: state)
         case .approval:  ApprovalView(state: state)
         case .question:  QuestionView(state: state)
@@ -219,6 +220,55 @@ struct OverviewView: View {
         default:
             // Non-integration real tasks
             TerminalTarget.activate(sessionBundleId: task.sessionBundleId)
+        }
+    }
+}
+
+// MARK: - Home without agents
+
+/// The island's home while agent watching is off (`Features.agents`): whether a focus
+/// session is running, and the way to start one. Placeholder look, like the rest.
+struct ManagerHomeView: View {
+    @ObservedObject var state: AppState
+    @ObservedObject private var manager = ManagerHost.shared
+
+    private var title: String {
+        guard let session = manager.session else { return "No focus session running." }
+        return session.task.isEmpty ? "Focus session running." : "On task: \(session.task)"
+    }
+
+    private var detail: String {
+        guard let session = manager.session else { return "Start one and he keeps you on task." }
+        return "Until \(session.ends.formatted(date: .omitted, time: .shortened)). He is watching."
+    }
+
+    var body: some View {
+        ZStack {
+            CardBackground(wash: nil)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(verbatim: title)
+                        .font(.plex(size: 15, weight: .semibold))
+                        .foregroundColor(NotchTheme.ink)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Text(verbatim: detail)
+                        .font(.plex(size: 13))
+                        .foregroundColor(NotchTheme.muted)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                Spacer(minLength: 8)
+                SecondaryButton("Ask Claude") { state.view = .prompt }
+                    .fixedSize()
+                PrimaryButton(manager.session == nil ? "Focus session" : "Open") {
+                    HubController.shared.show(.manager)
+                    NotificationCenter.default.post(name: .islandCollapse, object: nil)
+                }
+                .fixedSize()
+            }
+            .padding(.leading, 118)
+            .padding(.trailing, 18)
         }
     }
 }
@@ -2636,7 +2686,7 @@ struct SettingsIslandView: View {
 
                 // Connection status
                 HStack(spacing: 14) {
-                    StatusBadge(label: "Claude Code", ok: claudeConnected)
+                    if Features.agents { StatusBadge(label: "Claude Code", ok: claudeConnected) }
                     StatusBadge(label: "API", ok: apiConnected)
                     Spacer()
                     Button("Settings…") {

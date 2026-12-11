@@ -9,6 +9,9 @@ enum HubPage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The pages the sidebar lists: all of them, less the office while agent watching is off.
+    static var shown: [HubPage] { allCases.filter { $0 != .agents || Features.agents } }
+
     var title: String {
         switch self {
         case .start:    return "Start here"
@@ -50,7 +53,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         switch section {
         case "avatar": return .avatar
         case "studio": return .studio
-        case "agents": return .agents
+        case "agents": return Features.agents ? .agents : .start
         case "desk":   return .desk
         case "manager": return .manager
         case "permissions": return .permissions
