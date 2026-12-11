@@ -4,6 +4,7 @@
   "lightDown" : 45,
   "lookAcross" : 5.8,
   "lookUp" : 5.0,
+  "smoke" : true,
   "softLight" : 1000,
   "toon" : true,
   "toonEdge" : 0.0,

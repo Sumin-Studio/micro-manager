@@ -47,7 +47,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Euler, Matrix, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
@@ -100,6 +100,9 @@ for side, long in (("L", "Left"), ("R", "Right")):
         "shin." + side: [],
         "foot." + side: [(long + "Foot", 1.0)],
     })
+# The smoke break's props have bones of their own, under the same names.
+for prop in ("cigarette",):
+    BONE_MAP[prop] = [(prop, 1.0)]
 
 
 def say(*words):
@@ -1100,7 +1103,7 @@ def part_of(bone):
         return "head"
     if bone.startswith("ear."):
         return "ears"
-    if bone == "card":
+    if bone in ("card", "cigarette"):
         return "card"
     for side in ("Left", "Right"):
         if bone.startswith(side):
@@ -1120,7 +1123,7 @@ def clean_normals(rig, body):
     """Sets every point's normal from its part's simple shape (see the note above): a
     rounded box fitted round the head, the body, each paw and each foot, a tube down each
     arm (shoulder to wrist) and leg (hip to ankle). The ears keep their own facing, lightly
-    smoothed; the card keeps its flat front. Ink on his face faces as his head does there."""
+    smoothed; the card and the cigarette keep their flat faces. Ink on his face faces as his head does there."""
     me = body.data
     n = len(me.vertices)
     points = np.empty(n * 3)
@@ -1172,7 +1175,7 @@ def clean_normals(rig, body):
     corner_point = np.empty(len(me.loops), np.int64)
     me.loops.foreach_get("vertex_index", corner_point)
     corners = normals[corner_point]
-    card = {i for i, m in enumerate(me.materials) if m and m.name.startswith("card")}
+    card = {i for i, m in enumerate(me.materials) if m and m.name.startswith(("card", "prop"))}
     for poly in me.polygons:
         poly.use_smooth = True
         if poly.material_index in card:
@@ -1222,6 +1225,150 @@ def add_card(rig, body):
     say("card built in his chest")
 
 
+# --- the smoke break ---------------------------------------------------------------------
+# Simon: "what if he smokes", then: his idle is a smoke break, and wait is that with the
+# restless foot. A cigarette in his right paw. His arm stays stiff, one piece from the
+# shoulder, as he wants every arm (no elbow bend): it swings up to his face and his head
+# dips to meet it, so the paw comes to his mouth. Simon's drawing: the cigarette hangs from
+# the paw at the corner of his mouth, down and out over his shoulder, away from his face,
+# the lit end lowest. Down by his side it points forward and down. The cigarette turns in
+# his paw between the two (its own bone turns; the arm does not bend). It is built tucked
+# away (HIDDEN) and shown by scaling its bone, so no other clip shows it.
+#
+# The smoke is not in the model. Simon found drawn smoke (puffs, then ribbons) awful, so the
+# app makes real smoke with SceneKit's particles (AvatarKit's Smoke.swift). The model only
+# says where and when: `cig_tip`, a bone keyed on every frame to the cigarette's lit end,
+# `smoke_mouth` at his mouth for the breath out, and two marks in the clip, `drag` (the
+# cigarette is at his mouth) and `puff` (he breathes out).
+
+# The right arm up at his face, and his head's dip to meet it: a search over the turns for
+# the paw nearest his mouth, in front of his face, then looked at.
+SMOKE_DRAG = dict(fwd=1.8, out=0.2, turn=-1.1)
+SMOKE_DIP = 0.25
+SMOKE_LIFT = dict(fwd=1.0, out=0.35, turn=-0.5)
+# Down by his side, held a little forward so the cigarette is clear of his leg.
+SMOKE_DOWN = dict(fwd=0.3, out=0.1)
+# Which way the cigarette points out of his paw, in each arm pose (x to his left, y away
+# from you, z up). At the drag: 60 degrees below level, out to his right and a little
+# toward you, so the lit end is the lowest, outermost point, clear of his face.
+CIG_DRAG = Vector((-0.41, -0.287, -0.866)).normalized()
+CIG_LIFT = Vector((-0.55, -0.6, -0.58)).normalized()
+CIG_DOWN = Vector((-0.3, -0.8, -0.52)).normalized()
+CIG_RADIUS = 0.011
+CIG_LENGTH = 0.085
+# White all along, a grey ring of ash and an orange lit end.
+CIG_COLOURS = {"paper": "EFEDEB", "filter": "E6E1D8", "ash": "9A9692", "ember": "EE7A2E"}
+# Where the app's smoke is told what he is doing: from DRAG_AT his arm swings up for a
+# drag and the stream from the lit end stops (swung fast it breaks into dots, and at his
+# mouth it would only cloud his face); on PUFF_AT his arm is back down and he breathes
+# out (his mouth opens on 44), and it starts again.
+DRAG_AT = 10
+PUFF_AT = 46
+SMOKING_LENGTH = 192          # 8 s: a drag and the smoke out, then standing, breathing
+
+
+def pose_now(rig, turns):
+    """Puts turns of the blockout's bones on the rig as make_action keys them, to measure."""
+    for name, value in turns.items():
+        for target, share in BONE_MAP[name]:
+            bone = rig.pose.bones[target]
+            bone.rotation_mode = "QUATERNION"
+            m, _ = cat.local_axes(bone)
+            turn = Quaternion().slerp(Euler(value, "XYZ").to_quaternion(), share)
+            bone.rotation_quaternion = (m.inverted() @ turn.to_matrix() @ m).to_quaternion()
+    bpy.context.view_layer.update()
+
+
+def mouth_front(rig):
+    bone = rig.pose.bones["mouth"]
+    return bone.head + (bone.tail - bone.head).normalized() * TUCK
+
+
+def hand_turn(rig, arm):
+    """How the right paw is turned from rest with the arm in `arm` (armature axes)."""
+    cat.rest(rig)
+    pose_now(rig, {"upper_arm.R": cat.world_turn("upper_arm.R", **arm)})
+    hand = rig.pose.bones["RightHand"]
+    turned = hand.matrix.to_3x3().normalized() @ hand.bone.matrix_local.to_3x3().inverted()
+    cat.rest(rig)
+    bpy.context.view_layer.update()
+    return turned
+
+
+def cigarette_turn(rig, arm, pointing):
+    """The cigarette bone's turn (armature axes, about the end in his paw) that points it
+    along `pointing` with the arm in `arm`."""
+    along = (Vector(rig["cig_end"]) - Vector(rig["cig_start"])).normalized()
+    want = hand_turn(rig, arm).inverted() @ pointing
+    return tuple(along.rotation_difference(want).to_euler("XYZ"))
+
+
+def add_smoke(rig, body):
+    # Where the cigarette lies with his arm up at his face, carried back to the rest pose.
+    cat.rest(rig)
+    bpy.context.view_layer.update()
+    mouth_at_rest = mouth_front(rig)
+    pose_now(rig, {"upper_arm.R": cat.world_turn("upper_arm.R", **SMOKE_DRAG),
+                   "head": cat.world_turn("head", fwd=SMOKE_DIP)})
+    hand = rig.pose.bones["RightHand"]
+    wrist = hand.head.copy()
+    tip = wrist + (wrist - rig.pose.bones["RightForeArm"].head).normalized() * 0.04
+    start = tip + Vector((0.0, -0.012, 0.0))
+    back = hand.bone.matrix_local @ hand.matrix.inverted()
+    start, end = back @ start, back @ (start + CIG_DRAG * CIG_LENGTH)
+    cat.rest(rig)
+    bpy.context.view_layer.update()
+    rig["cig_start"], rig["cig_end"] = list(start), list(end)
+
+    # Where the smoke comes from: the lit end (moved there on every frame by key_tip) and,
+    # for the breath out, just in front of his mouth. Neither moves the mesh.
+    breath_at = mouth_at_rest + Vector((0.0, -0.025, -0.005))
+    add_bones(rig, {"cigarette": (start, start + (end - start).normalized() * 0.03, "RightHand", True),
+                    "cig_tip": (end, end + Vector((0, 0, 0.03)), "root", False),
+                    "smoke_mouth": (breath_at, breath_at + Vector((0, -0.03, 0)), "Head", False)})
+
+    bm = bmesh.new()
+    slots = dict(CIG_COLOURS)
+    names = list(slots)
+    owner = {}
+    length = (end - start).length
+    turn_to = Vector((0, 0, 1)).rotation_difference((end - start).normalized()).to_matrix()
+
+    def piece(colour, bone, verts, pivot):
+        for v in verts:
+            v.co = pivot + (v.co - pivot) * HIDDEN
+            owner[v] = bone
+        for f in {f for v in verts for f in v.link_faces}:
+            f.material_index = names.index(colour)
+            f.smooth = False
+
+    # Filter in his paw, the paper, a ring of ash and the lit end.
+    for colour, a, b in (("filter", 0.0, 0.022), ("paper", 0.022, length - 0.012),
+                         ("ash", length - 0.012, length - 0.005), ("ember", length - 0.005, length)):
+        made = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=CIG_RADIUS, radius2=CIG_RADIUS, depth=b - a)
+        for v in made["verts"]:
+            v.co = start + turn_to @ (v.co + Vector((0, 0, (a + b) / 2)))
+        piece(colour, "cigarette", made["verts"], start)
+
+    mesh = bpy.data.meshes.new("Smoke")
+    bm.verts.index_update()
+    order = {v.index: owner[v] for v in bm.verts}
+    bm.to_mesh(mesh)
+    bm.free()
+    for name in names:
+        mesh.materials.append(flat_material("prop_" + name, slots[name]))
+    props = bpy.data.objects.new("Smoke", mesh)
+    bpy.context.scene.collection.objects.link(props)
+    for bone in sorted(set(order.values())):
+        group = props.vertex_groups.new(name=bone)
+        group.add([i for i, b in order.items() if b == bone], 1.0, "REPLACE")
+    for obj in bpy.context.view_layer.objects:
+        obj.select_set(obj in (props, body))
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    say("cigarette (%.3f long) in his right paw; cig_tip at its lit end, smoke_mouth at his mouth" % length)
+
+
 # --- the clips ---------------------------------------------------------------------------
 # The blockout's clips, as they are, except where his shape gets in the way: a head twice
 # as wide as the blockout's and arms that are short for it, so a paw cannot reach his chin
@@ -1231,8 +1378,11 @@ def add_card(rig, body):
 # arm that is already forward in toward his middle, which the blockout never needed.
 
 def fix_suspicious(c):
-    # The paw at his chin: as near as it reaches, in front of his chest under his chin.
-    c.pose(1, "upper_arm.R", fwd=1.6, out=-0.4, turn=-1.2).pose(1, "paw.R", fwd=0.6)
+    # Simon: the body is watch's (standing straight, paws behind his back); only the face
+    # (eyes narrowed, ears out flat) and the head tilt are suspicious's.
+    face_and_tilt = {k: v for k, v in c.keys.items() if k[0] in ("head", "eyeL", "eyeR", "ear.L", "ear.R")}
+    c.keys = {k: v for k, v in cat.clip_watch().keys.items() if k[0] not in ("ear.L", "ear.R")}
+    c.keys.update(face_and_tilt)
 
 
 def fix_point(c):
@@ -1253,11 +1403,18 @@ def fix_close(c):
 
 
 def fix_carry(c):
-    # The file held in front of his chest in both paws, not out to the sides.
+    # Simon: the arms were narrow and squeezed his body. They are stiff (no elbow bend) and
+    # out wide in front of him, paws about 0.54 apart. Then: the thing he held clipped into
+    # his face, because his paws were nearly up at his chin. So they are as low and as far
+    # out in front as his short arms go (paws 0.33 to 0.40 up, his chin is at 0.5), and he
+    # no longer leans back, which tipped them up and in. A wide folder 0.16 tall and 0.03
+    # thick, its middle just under and in front of his paws, clears his head by 0.05 and his
+    # body in every frame (checked over every point of him, not by eye).
     q = c.length // 4
-    for f, lift in ((1, 0), (1 + q, -0.08), (1 + 2 * q, 0), (1 + 3 * q, -0.08)):
-        c.pair(f, "upper_arm", fwd=1.1 + lift, out=-0.2, turn=-0.8)
-    c.pair(1, "paw", fwd=0.3)
+    for f, lift in ((1, 0), (1 + q, -0.05), (1 + 2 * q, 0), (1 + 3 * q, -0.05)):
+        c.pair(f, "upper_arm", fwd=0.9 + lift, out=0.3, turn=-0.2)
+    c.pair(1, "paw")
+    c.pose(1, "spine")
 
 
 def fix_present(c):
@@ -1354,14 +1511,87 @@ def clip_blink():
     return c
 
 
+def clip_smoking(rig, name):
+    """His idle (and, with the foot tapping, wait), 8 s: a smoke break. The cigarette is in
+    his right paw the whole time (the app's smoke rises from its lit end). The arm swings up
+    to his face stiff, in one piece from the shoulder, and his head dips to meet it; a drag,
+    eyes half shut. The arm swings back down, he lifts his chin and blows (a small open
+    mouth under the ω, which stays; a `puff` mark, where the app breathes smoke out). Then he
+    stands and breathes, as the old idle did, with an ear flick, until the next drag."""
+    n = SMOKING_LENGTH
+    c = cat.Clip(name, n)
+    c._put("cigarette", "size", 1, (SHOW, SHOW, SHOW))
+    down = cigarette_turn(rig, SMOKE_DOWN, CIG_DOWN)
+    lift = cigarette_turn(rig, SMOKE_LIFT, CIG_LIFT)
+    drag = cigarette_turn(rig, SMOKE_DRAG, CIG_DRAG)
+    for f, arm, cig in ((1, SMOKE_DOWN, down), (10, SMOKE_DOWN, down), (16, SMOKE_LIFT, lift),
+                        (21, SMOKE_DRAG, drag), (34, SMOKE_DRAG, drag), (40, SMOKE_LIFT, lift),
+                        (46, SMOKE_DOWN, down)):
+        c.pose(f, "upper_arm.R", **arm)
+        c._put("cigarette", "rot", f, cig)
+    c.pose(1, "paw.R")                       # stiff: the elbow never bends
+    # The old idle underneath: a slow breath, the free arm with it, an ear flick.
+    for f in range(1, n, 24):
+        up = (f // 24) % 2 == 1
+        c.size(f, "root", *((0.985, 1.025) if up else (1.0, 1.0)))
+        c.pose(f, "upper_arm.L", out=0.11 if up else 0.08)
+    c.pose(1, "ear.L").pose(130, "ear.L").pose(132, "ear.L", fwd=-0.25, out=0.3)
+    c.pose(134, "ear.L").pose(136, "ear.L", fwd=-0.12, out=0.15).pose(139, "ear.L")
+    c.pose(1, "head").pose(14, "head").pose(21, "head", fwd=SMOKE_DIP).pose(34, "head", fwd=SMOKE_DIP)
+    c.pose(44, "head", fwd=-0.1).pose(72, "head", fwd=-0.1).pose(86, "head")
+    c.pose(1, "chest").pose(21, "chest").pose(32, "chest", fwd=-0.04).pose(44, "chest")
+    for eye in ("eyeL", "eyeR"):
+        c.size(1, eye).size(19, eye).size(23, eye, 1.1, 0.5).size(34, eye, 1.1, 0.5).size(38, eye)
+    tuck(c, 1, "mouth.open")
+    open_mouth(c, (44, 52), wide=0.6)
+    c.mark("drag", DRAG_AT)
+    c.mark("puff", PUFF_AT)
+    if name == "wait":
+        # The restless foot: the toe up and down twice a second, a tap on each.
+        c.pose(1, "foot.R")
+        for down_at in range(8, n, 12):
+            c.pose(down_at - 3, "foot.R", fwd=-0.55).pose(down_at, "foot.R").pose(min(down_at + 3, n), "foot.R")
+            c.mark("tap", down_at)
+    return c
+
+
+def key_tip(rig, action):
+    """Keys `cig_tip` on every frame to where the cigarette's lit end is, so the app's smoke
+    comes from it wherever the paw goes. The bone is on root and never turns."""
+    scene = bpy.context.scene
+    rig.animation_data.action = action
+    if hasattr(rig.animation_data, "action_slot") and len(action.slots):
+        rig.animation_data.action_slot = action.slots[0]
+    start, end = Vector(rig["cig_start"]), Vector(rig["cig_end"])
+    cig, tip = rig.pose.bones["cigarette"], rig.pose.bones["cig_tip"]
+    m, _ = cat.local_axes(tip)
+    for f in range(int(action.frame_start), int(action.frame_end) + 1):
+        scene.frame_set(f)
+        loc, rot, _ = cig.matrix.decompose()
+        lit = Matrix.LocRotScale(loc, rot, None) @ cig.bone.matrix_local.inverted() @ end
+        tip.location = m.inverted() @ (lit - tip.bone.head_local)
+        tip.keyframe_insert("location", frame=f, group="cig_tip")
+    rig.animation_data.action = None
+    cat.rest(rig)
+
+
 def make_clips(rig):
     for bone in rig.pose.bones:
         bone.rotation_mode = "QUATERNION"
     clips = []
+    smoking = "cigarette" in rig.pose.bones
     for make in cat.CLIPS:
         clip = make()
         if clip.name in FIXES:
             FIXES[clip.name](clip)
+        if smoking and clip.name in ("idle", "wait"):
+            # Simon: his idle is the smoke break, and wait is that with the foot. The old idle
+            # is kept in the file as `_idle_plain` (the export leaves out names starting "_").
+            if clip.name == "idle":
+                clip.name = "_idle_plain"
+                clips.append(clip)
+            clips.append(clip_smoking(rig, clip.name if clip.name == "wait" else "idle"))
+            continue
         clips.append(clip)
     if "pupil.L" in rig.pose.bones:
         clips.append(clip_blink())
@@ -1373,6 +1603,9 @@ def make_clips(rig):
                     if len(value) == 2:
                         frames[frame] = (value[0], 1.0, value[1])
     made = [cat.make_action(rig, clip, BONE_MAP) for clip in clips]
+    for action in made:
+        if action.name in ("idle", "wait") and smoking:
+            key_tip(rig, action)
     for action in made:
         marks = ", ".join("%s %d" % (m.name, m.frame) for m in action.pose_markers)
         say("clip %-11s %3d frames  %s  %s" % (action.name, action.frame_end - action.frame_start,
@@ -1400,6 +1633,7 @@ def build(out_path, source=SOURCE, force=False, ears=True, flat_face=True):
     if flat_face:
         add_face(rig, body)
     add_card(rig, body)
+    add_smoke(rig, body)
     clean_normals(rig, body)
     rig.data.display_type = "STICK"
     rig.show_in_front = True

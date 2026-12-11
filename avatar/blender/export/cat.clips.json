@@ -28,96 +28,124 @@
       "start": 68
     },
     "idle": {
-      "end": 139,
+      "end": 283,
+      "marks": {
+        "drag": [
+          100
+        ],
+        "puff": [
+          136
+        ]
+      },
       "start": 91
     },
     "march": {
-      "end": 162,
+      "end": 306,
       "marks": {
         "tap": [
-          147,
-          157
+          291,
+          301
         ]
       },
-      "start": 142
+      "start": 286
     },
     "notice": {
-      "end": 185,
+      "end": 329,
       "marks": {
         "hit": [
-          169
+          313
         ]
       },
-      "start": 165
+      "start": 309
     },
     "point": {
-      "end": 220,
+      "end": 364,
       "marks": {
         "hit": [
-          201
+          345
         ]
       },
-      "start": 188
+      "start": 332
     },
     "present": {
-      "end": 263,
+      "end": 407,
       "marks": {
         "hit": [
-          232
+          376
         ]
       },
-      "start": 223
+      "start": 367
     },
     "retreat": {
-      "end": 281,
+      "end": 425,
       "marks": {
         "hit": [
-          273
+          417
         ]
       },
-      "start": 266
+      "start": 410
     },
     "scold": {
-      "end": 314,
+      "end": 458,
       "marks": {
         "tap": [
-          296,
-          305
+          440,
+          449
         ]
       },
-      "start": 284
+      "start": 428
     },
     "stroll": {
-      "end": 357,
-      "start": 317
+      "end": 501,
+      "start": 461
     },
     "suspicious": {
-      "end": 408,
-      "start": 360
+      "end": 552,
+      "start": 504
     },
     "wait": {
-      "end": 435,
+      "end": 747,
       "marks": {
+        "drag": [
+          564
+        ],
+        "puff": [
+          600
+        ],
         "tap": [
-          418,
-          430
+          562,
+          574,
+          586,
+          598,
+          610,
+          622,
+          634,
+          646,
+          658,
+          670,
+          682,
+          694,
+          706,
+          718,
+          730,
+          742
         ]
       },
-      "start": 411
+      "start": 555
     },
     "walk": {
-      "end": 462,
-      "start": 438
+      "end": 774,
+      "start": 750
     },
     "watch": {
-      "end": 513,
-      "start": 465
+      "end": 825,
+      "start": 777
     }
   },
-  "exported": "2026-12-11T14:16:02+13:00",
+  "exported": "2026-12-11T17:18:03+13:00",
   "first": 0,
   "fps": 24.0,
-  "last": 513,
+  "last": 825,
   "source": "cat_real.blend",
   "version": 1
 }

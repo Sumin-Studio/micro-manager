@@ -65,7 +65,7 @@ const ORDER = ["idle", "walk", "stroll", "carry", "wait", "watch", "suspicious",
 const ONCE = new Set(["notice", "emerge", "retreat", "point", "present", "blink"]);
 // Marks, by the clip's own frame (its first frame is 1), as in cat.clips.json.
 const MARKS = { scold: { tap: [13, 22] }, march: { tap: [6, 16] }, close: { hit: [13] }, notice: { hit: [5] },
-                emerge: { hit: [5] }, retreat: { hit: [8] }, wait: { tap: [8, 20] }, point: { hit: [14] }, present: { hit: [10] } };
+                emerge: { hit: [5] }, retreat: { hit: [8] }, wait: { tap: [8, 20, 32, 44, 56, 68, 80, 92, 104, 116, 128, 140, 152, 164, 176, 188] }, point: { hit: [14] }, present: { hit: [10] } };
 
 const stage = document.getElementById("stage");
 const status = document.getElementById("status");

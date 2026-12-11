@@ -901,7 +901,8 @@ def render_clips(folder, text_data, shots=6, loops_in_video=3, loops_in_reel=2, 
                 moments.append(frame)
         moments = sorted(moments)
         while len(moments) > shots:
-            spare = [m for m in moments if m not in marks and m != first]
+            # More marks than shots (wait taps 16 times): then marks can go too.
+            spare = [m for m in moments if m not in marks and m != first] or [m for m in moments if m != first]
             moments.remove(spare[len(spare) // 2])
         row = []
         for frame in moments:

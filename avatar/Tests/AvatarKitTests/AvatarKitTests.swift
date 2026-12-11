@@ -663,3 +663,102 @@ private func blobWithMarks() throws -> URL {
     #expect(held.hitStop == 0.4 && held.hitShake == 0 && held.tapShare == 1 && held.frames == 0)
     #expect(held.hitFlash == Tuning().hitFlash)
 }
+
+// MARK: Smoke
+
+@Test func theSmokeNumbersComeBackFromTheFileAndAreHeld() throws {
+    #expect(!Tuning().smoke)
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("avatarkit-smoke-\(UUID().uuidString).json")
+    defer { try? FileManager.default.removeItem(at: file) }
+    var tuning = Tuning()
+    tuning.smoke = true
+    tuning.smokeRate = 40
+    tuning.smokeRise = 0.3
+    tuning.smokeSize = 0.01
+    tuning.smokeOpacity = 0.5
+    tuning.smokeLife = 2
+    tuning.smokeDrift = 0.1
+    tuning.smokeCurl = 0.6
+    tuning.smokeColour = "AABBCC"
+    tuning.smokeClips = ["idle"]
+    tuning.smokePuff = 0
+    tuning.rig.smokeFrom = "Tip"
+    tuning.rig.breathFrom = "Mouth"
+    try tuning.write(to: file)
+    #expect(Tuning.read(at: file) == tuning)
+
+    let text = #"{"smoke": true, "smokeRate": 999, "smokeSize": 0, "smokeOpacity": 3, "smokeLife": 100, "smokeDrift": -9, "smokeColour": "smoky", "smokeClips": ["", "walk"], "rig": {"smokeFrom": ""}}"#
+    try Data(text.utf8).write(to: file)
+    let held = Tuning.read(at: file)
+    #expect(held.smoke && held.smokeRate == 120 && held.smokeSize == 0.002 && held.smokeOpacity == 1)
+    #expect(held.smokeLife == 6 && held.smokeDrift == -0.5)
+    #expect(held.smokeColour == Tuning().smokeColour && held.smokeClips == ["walk"] && held.rig.smokeFrom == nil)
+    // Left out: the plain numbers.
+    #expect(held.smokeRise == Tuning().smokeRise && held.smokePuff == Tuning().smokePuff)
+}
+
+/// The blob has no cigarette, so its head stands in for the lit end.
+private func smoking() -> Tuning {
+    var tuning = Tuning()
+    tuning.smoke = true
+    tuning.rig.smokeFrom = "head"
+    tuning.rig.breathFrom = "eyeL"
+    return tuning
+}
+
+@MainActor @Test func smokeRisesOnlyInItsClipsAndIsHeldFromADragToThePuff() throws {
+    let model = try AvatarModel(contentsOf: fixture("blob.usdz"), tuning: smoking())
+    #expect(model.notes.isEmpty)
+    #expect(model.hasSmoke)
+    model.play("idle")
+    #expect(model.smokes)
+    model.play("walk")
+    #expect(!model.smokes)
+    model.play("idle")
+    #expect(model.smokes)
+
+    // The cigarette at his mouth: none rises until he breathes out.
+    model.smokeMark("drag")
+    #expect(!model.smokes)
+    model.smokeMark("tap")
+    #expect(!model.smokes)
+    model.smokeMark("puff")
+    #expect(model.smokes)
+    // A new clip forgets a drag that was never followed by its puff.
+    model.smokeMark("drag")
+    model.play("walk")
+    model.play("idle")
+    #expect(model.smokes)
+
+    // Off in the tuning: gone. On again: back.
+    model.apply(Tuning())
+    #expect(!model.smokes)
+    model.apply(smoking())
+    #expect(model.smokes)
+}
+
+@MainActor @Test func noSmokeWithoutTheTuningOrALitEnd() throws {
+    // Off unless the tuning says so.
+    var off = smoking()
+    off.smoke = false
+    let plain = try AvatarModel(contentsOf: fixture("blob.usdz"), tuning: off)
+    plain.play("idle")
+    #expect(!plain.smokes)
+
+    // On, but the blob has no cig_tip: nothing, and nothing to say, as nothing was named.
+    var on = Tuning()
+    on.smoke = true
+    let bare = try AvatarModel(contentsOf: fixture("blob.usdz"), tuning: on)
+    bare.play("idle")
+    #expect(!bare.smokes && !bare.hasSmoke)
+    #expect(bare.notes.isEmpty)
+
+    // A bone named that is not there is said, once.
+    var wrong = on
+    wrong.rig.smokeFrom = "Tip"
+    let lost = try AvatarModel(contentsOf: fixture("blob.usdz"), tuning: wrong)
+    lost.play("idle")
+    lost.apply(wrong)
+    #expect(!lost.smokes)
+    #expect(lost.notes.filter { $0.contains("“Tip”") }.count == 1)
+}

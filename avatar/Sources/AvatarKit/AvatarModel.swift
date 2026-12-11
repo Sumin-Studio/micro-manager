@@ -78,6 +78,7 @@ public final class AvatarModel {
     }
 
     private var head: SCNNode?
+    private var smoke: Smoke?
     private let headFollow = Follow()
     private var headConstraint: SCNConstraint?
 
@@ -133,6 +134,7 @@ public final class AvatarModel {
         cutClips(exact: exact)
         findEyes()
         findHead()
+        makeSmoke()
         Toon.apply(tuning, under: holder)
     }
 
@@ -290,6 +292,7 @@ public final class AvatarModel {
         if let last, now - last < 0.2 { return }
         if key == lastSaid, now - released < 0.2 { return }
         lastSaid = key
+        smoke?.mark(kind)
         onMark?(clip, kind)
     }
 
@@ -414,6 +417,7 @@ public final class AvatarModel {
         }
         if let next { start(clips[next] ?? []) }
         playing = next
+        smoke?.playing(next)
         return next
     }
 
@@ -445,6 +449,7 @@ public final class AvatarModel {
             }
         }
         followWithHead()
+        if smoke == nil { makeSmoke() } else if !tuning.smoke { stopSmoke() } else { smoke?.apply(tuning) }
         Toon.apply(tuning, under: holder)
     }
 
@@ -595,6 +600,36 @@ public final class AvatarModel {
             notes.append("The rig says his head is the bone “\(named)”, and the model has no bone of that name.")
         }
         followWithHead()
+    }
+
+    // MARK: Smoke
+
+    /// True when the model has real smoke and it is rising now.
+    public var smokes: Bool { smoke?.isRising ?? false }
+    /// True when the tuning turns smoke on and the model has a lit end for it.
+    public var hasSmoke: Bool { smoke != nil }
+
+    /// Makes the smoke when the tuning turns it on and the model has a lit end for it.
+    private func makeSmoke() {
+        guard tuning.smoke else { return }
+        let rig = tuning.rig
+        let tip = part(named: rig.smokeFrom ?? "cig_tip", plain: "")
+        if tip == nil, let named = rig.smokeFrom {
+            let note = "The rig says smoke comes from the bone “\(named)”, and the model has no bone of that name."
+            if !notes.contains(note) { notes.append(note) }
+        }
+        smoke = Smoke(tip: tip, mouth: part(named: rig.breathFrom ?? "smoke_mouth", plain: ""), under: node, tuning: tuning)
+        smoke?.playing(playing)
+    }
+
+    /// Tells the smoke of a mark, as the clip would: "drag" holds the stream while the
+    /// cigarette is at his mouth, "puff" breathes out and lets it rise again. For pictures,
+    /// where an exact model is not told of marks.
+    public func smokeMark(_ kind: String) { smoke?.mark(kind) }
+
+    private func stopSmoke() {
+        smoke?.remove()
+        smoke = nil
     }
 
     /// Puts the follower on his head when the tuning asks for it, and takes it off when

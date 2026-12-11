@@ -38,6 +38,11 @@ func run() -> Int32 {
     }
     print(model.coverage.summary)
     print(model.hasEyes ? "Eyes: found, they will follow the pointer." : "Eyes: not found.")
+    if tuning.smoke {
+        let tip = tuning.rig.smokeFrom ?? "cig_tip"
+        print(model.hasSmoke ? "Smoke: on, from \(tip), rising in \(tuning.smokeClips.joined(separator: ", "))."
+                             : "Smoke: on in the tuning, but the model has no bone called \(tip), so none will show.")
+    }
     for note in model.notes { print("Note: \(note)") }
 
     guard arguments.count > 1 else { return 0 }

@@ -774,22 +774,86 @@ bone's own, so the clips are the same pose descriptions as the blockout's):
 | `thigh.L`, `foot.L` | `LeftUpLeg`, `LeftFoot` |
 | `shin.L` | left out: his leg is one bone from hip to ankle, `LeftLeg` is a stub at the ankle |
 | `ear.L`, `card` | the same names, added. Ears take 70% of each turn |
+| (none) | `cigarette` (on `RightHand`), added for the smoking `idle` and `wait` only and tucked away like `card` until the clip scales it by 100. Two bones that bend nothing, only to say where the app's smoke goes: `cig_tip` (on `root`, keyed every frame to the cigarette's lit end) and `smoke_mouth` (on `Head`, at the corner of his mouth) |
 | `eyeL` | `pupil.L`: the eye sizes go to the dot. Its parent `eyeL` is left free for the app to turn |
 | `tail_1` … `tail_3` | left out |
 
 The clips are the blockout's, same names, frames, loops and marks, plus `blink` (once, 6
-frames), which the app plays by itself now and then. Seven clips have new arm numbers,
-because his head is twice as wide as the blockout's and his arms are short for it: the paw
-cannot reach his chin or glasses, and arms straight up go into his head. `suspicious` (paw
-under his chin), `point` (paw beside his glasses, then thrust at you), `close` (wind-up beside
-his head, bonk in front), `carry` and `present` (paws together in front), `emerge` and
-`retreat` (arms up in a V). Those are in `FIXES` in the script, and were looked at again on
-the shorter arms. `FIXES` also gives clips a face: `notice` gasps (the mouth falls open under
-the ω from the pop until he lands), `scold` is cross all the way through (eyes narrowed to
-slits) and opens his mouth under the ω on each tap, `present` squeezes his eyes half shut
-while he holds the card up, and `suspicious` keeps the blockout's narrowed eyes.
+frames), which the app plays by itself now and then, and with `idle` and `wait` made anew
+(below). The blockout's own idle is kept in the file as `_idle_plain`; the export leaves out
+names that start with `_`. Some clips have new
+arm numbers, because his head is twice as wide as the blockout's and his arms are short for
+it: the paw cannot reach his chin or glasses, and arms straight up go into his head. `point`
+(paw beside his glasses, then thrust at you), `close` (wind-up beside his head, bonk in
+front), `present` (paws together in front), `emerge` and `retreat` (arms up in a V). Those
+are in `FIXES` in the script, and were looked at again on the shorter arms. `FIXES` also
+gives clips a face: `notice` gasps (the mouth falls open under the ω from the pop until he
+lands), `scold` is cross all the way through (eyes narrowed to slits) and opens his mouth
+under the ω on each tap, and `present` squeezes his eyes half shut while he holds the card up.
 
-`avatar-check` on the export: 10 of 24 clips (and the six proposed ones), eyes found, the
+Simon went through every clip on 11 Dec 2026 and OK'd all but three, which `FIXES` now
+remakes to his notes. He does not like arms that bend at the elbow: arms stay stiff and swing
+as a whole, Animal Crossing style.
+
+- **`carry`**: both arms stiff and out wide in front (no elbow bend), paws about 0.54 apart,
+  as low and as far forward as his short arms go (0.33 to 0.40 up; his chin is at 0.5), no
+  lean back. The arms had been narrow and squeezed his body, then the thing held between
+  them went into his face, because the paws were nearly at his chin. A wide folder 0.16 tall
+  and 0.03 thick, its middle just under and in front of the paws, clears his head by 0.05 and
+  his body in every frame (checked against every point of him). The clip holds nothing: the
+  desk pet's show (`Show.swift`) floats the real 64-point file icon 50 points above his
+  middle. With him 48 points tall in an 80-point view, his middle is 1.4 points under the
+  view's, so the icon sits on top of his head, its bottom edge about 5 points into his ears,
+  not in his paws. Putting it in his paws would be a change there: about 20 points across
+  while carried, its middle about 15 points under his middle.
+- **`suspicious`**: `watch`'s body (standing straight, paws behind his back) with
+  suspicious's face and tilt: eyes narrowed, ears out flat, head tipped. No lean, no paw at
+  the chin.
+- **`idle`** is a smoke break now (Simon's idea; 192 frames, 8 s). A cigarette in his right
+  paw the whole time (white, a grey ring of ash, an orange lit end, 0.085 long). The whole
+  arm swings up stiff to his face while his head dips to meet it and his eyes half close;
+  the cigarette hangs from the paw at the corner of his mouth, down and out over his
+  shoulder, 60° below level, the lit end lowest (as Simon drew it). The arm comes down, his
+  chin goes up and a small mouth opens under the ω. Then he stands and breathes, with the old
+  idle's breath and ear flick, until the next drag. Down by his side the cigarette points
+  forward and down; it turns in his paw between the two (its own bone turns, the arm does
+  not bend). Checked over every frame: no part of the cigarette is inside him. It shows
+  wherever he idles (the notch, the desk, the Studio).
+
+  The smoke is not in the model. It was at first (flat ribbons on bones), and Simon said it
+  looked awful. Now the app makes it, with SceneKit's particles (`Smoke.swift` in AvatarKit):
+  a thin stream of small soft puffs that leaves the lit end slowly, speeds up as it rises,
+  curls (a soft noise field), widens about six times and fades; and a breath out of his
+  mouth. The clip only says where and when: the bones `cig_tip` and `smoke_mouth`, and two
+  marks. At `drag` (frame 10, as the arm starts up) the stream stops, so no smoke goes over
+  his face; what is in the air drifts off. At `puff` (frame 46, the arm back down) he
+  breathes out a thin wisp to his left (your right), level and fading, unseen for its first
+  third while it is still over his face, and the stream starts again. The stream rises only
+  while one of `smokeClips` plays; when another clip starts, what is in the air thins away.
+  It is the same size, in his own units, on the desk and in the notch.
+
+  It is on only when the tuning file says so (`"smoke": true`; the cat's does). The numbers,
+  all optional, in the same tuning file:
+
+  - `smokeRate` (90): puffs a second in the stream, 0 to 120.
+  - `smokeRise` (0.14): how fast it rises, in his size a second.
+  - `smokeSize` (0.008): each puff as it leaves, in his size.
+  - `smokeOpacity` (0.18): how thick it looks at its thickest, 0 to 1.
+  - `smokeLife` (3): seconds each puff lasts.
+  - `smokeDrift` (-0.03): a draught, to your right each second; below 0, to your left.
+  - `smokeCurl` (0.3): how much it curls and breaks up, 0 to 1.
+  - `smokeColour` (`D8D5D1`): six hex digits. A warm light grey.
+  - `smokeClips` (`["idle", "wait"]`): the clips it rises in.
+  - `smokePuff` (0.6): how much he breathes out at `puff`, 0 for none.
+  - Under `rig`: `smokeFrom` and `breathFrom`, other bones for the lit end and the mouth,
+    for a model made elsewhere. A named bone the model does not have is said in its notes.
+
+  On a very light wallpaper it is faint, as real smoke is on a white wall. `avatar-check`
+  says whether it is on and where it comes from.
+- **`wait`**: the same smoke break with the restless foot: the toe comes up and taps down
+  twice a second, a `tap` on each (every 12 frames from 8 to 188). No folded arms.
+
+`avatar-check` on the export: 10 of 24 clips (and six more the app has no state for yet: `emerge`, `point`, `present`, `retreat`, `stroll`, `wait`), eyes found, the
 dots move inside the lenses at the tuning's eye turns. `avatar-check` reads the tuning file
 next to the model, for the lights and how far the eyes turn, as the app does.
 
