@@ -17,12 +17,14 @@ AVATAR.md and plays the cat's clips:
   - His arms are cut to 0.8 of their length (upper arm and forearm; paws and shoulders
     stay as they are, see `shorten_arms`).
   - Ears get a bone each (see `add_ears`).
-  - The look is made flat, like Simon's drawing: each facet gets one colour from a small
-    palette (read off the texture), the textures go, normals are flat, nothing shines
-    (see `flat_look`). The lights in export/cat.tuning.json go with this look.
+  - The look is made flat, like Simon's picture: Tripo's texture is turned into big plain
+    regions of a short palette measured off the picture, two or three tones a colour
+    (see `flat_texture`), and he is drawn with no light from any side (the lights in
+    export/cat.tuning.json), so only the texture shows, never the lumpy surface.
   - The modelled glasses, eyes, nose and mouth are smoothed away and drawn back on as
     flat ink shapes with bones of their own, so clips can move them: eyes that follow
-    the pointer, glasses, mouth, a gasp, a frown and brows (see `clear_face`, `add_face`).
+    the pointer, glasses, the ω mouth (always there) and an open mouth that hangs under
+    it for a gasp or talking (see `clear_face`, `add_face`). No brows.
   - The 15 clips are made by make_cat_blockout.py's own pose descriptions, through
     BONE_MAP. Same names, timings, marks, loops and Fake User.
 
@@ -47,6 +49,7 @@ from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import flat_texture as ft  # noqa: E402
 import make_cat_blockout as cat  # noqa: E402
 
 SOURCE = os.path.join(HERE, "source", "cat_businessman.glb")
@@ -78,10 +81,7 @@ BONE_MAP = {
     "card": [("card", 1.0)],
     "glasses": [("glasses", 1.0)],
     "mouth": [("mouth", 1.0)],
-    "mouth.o": [("mouth.o", 1.0)],
-    "mouth.frown": [("mouth.frown", 1.0)],
-    "brow.L": [("brow.L", 1.0)],
-    "brow.R": [("brow.R", 1.0)],
+    "mouth.open": [("mouth.open", 1.0)],
     # No tail on this model.
     "tail_1": [], "tail_2": [], "tail_3": [],
 }
@@ -366,32 +366,58 @@ def add_ears(rig, body):
 
 
 # --- the flat look -----------------------------------------------------------------------
-# Simon's picture is flat colour: each facet one colour, no shine, no bumps, only the
-# light making a facet lighter or darker. Tripo's texture is soft and has shading painted
-# into it, so each facet takes the one colour most of it is, from a short list, as its own
-# material, and the texture goes.
+# Simon's picture is flat colour: big plain regions, each colour in two tones (three at
+# most), crisp straight edges, no shine, no light playing on it. Tripo's texture was painted
+# from that picture, so the regions are in it already, only soft and noisy. So the texture
+# is made flat (see `flat_texture`) and he is drawn with no light from any side, only an
+# even one all round (cat.tuning.json: light 0), so the shading is the texture's and the
+# lumpy surface Tripo made never shows: only its outline does.
 
-# What the texture has in it (k-means on its texels, then checked on the model), by the
-# colour each becomes.
-SEEN = {
-    "fur": ["FBE3C2", "F8D9B4", "EFCBA5", "E9C49F", "E6C09B", "EAC29E", "CAA380", "9D8777"],
-    "peach": ["F69C6B", "F4A374"],
-    "suit": ["474A73", "424675", "333861", "232647"],
-    "shirt": ["F1F3F2", "D7D6D4", "C6C6C4"],
-    "tie": ["CF2C21", "DE271F"],
-    "ink": ["100D0D", "21201B"],
+# Measured off Simon's picture (Front-facing T-pose suit cat.png).
+PALETTE = {
+    "fur": "FEE5CC", "fur_shade": "E5C3A5", "fur_deep": "BA9B7F",
+    "peach": "FDA97C",
+    "suit_light": "525984", "suit": "444B73", "suit_dark": "303353", "suit_deep": "22253C",
+    "shirt": "EFEDEB", "shirt_shade": "CFCDCB",
+    "tie": "D7342B", "tie_shade": "B32B23",
+    "ink": "222222",
 }
-# Simon's palette: each colour as it is facing the light.
-LOOK = {
-    "fur": "FCE3C5",
-    "peach": "F4A374",
-    "suit": "4A5078",
-    "shirt": "F2EEEA",
-    "tie": "DC3B2B",
-    "ink": "1E1E20",
+NAMES = list(PALETTE)
+# The flat colours of the parts that are not the texture: the drawn face and the card.
+LOOK = {"fur": PALETTE["fur"], "suit": PALETTE["suit"], "shirt": PALETTE["shirt"],
+        "tie": PALETTE["tie"], "ink": PALETTE["ink"]}
+# What Tripo's texture has in it (k-means on its texels), by family. A texel is of the
+# family of its nearest; then which tone of the family by how light it is (CIE L, 0 to
+# 100): the first tone it is at least as light as.
+SEEN = {
+    "fur": ["FBE3C2", "F8D9B4", "EFCBA5", "E9C49F", "E6C09B", "EAC29E", "CAA380", "D0A27C", "9D8777"],
+    "peach": ["F69C6B", "F4A374"],
+    "suit": ["474A73", "424675", "3D4371", "333861", "25294D", "232647"],
+    "shirt": ["F1F3F2", "EEEFEE", "D7D6D4", "C6C6C4"],
+    "tie": ["CF2C21", "DE271F", "D22D22"],
+    "ink": ["100D0D", "21201B", "1A1514"],
+}
+TONES = {
+    "fur": [(86.5, "fur"), (74.0, "fur_shade"), (0.0, "fur_deep")],
+    "peach": [(0.0, "peach")],
+    "suit": [(33.0, "suit_light"), (24.0, "suit"), (17.2, "suit_dark"), (0.0, "suit_deep")],
+    "shirt": [(88.0, "shirt"), (0.0, "shirt_shade")],
+    "tie": [(43.0, "tie"), (0.0, "tie_shade")],
+    "ink": [(0.0, "ink")],
 }
 # Above this he is head: ink up here is the face Tripo modelled on, which goes flat.
 FACE_ABOVE = 0.5
+CHIN = 0.44
+# The plain front of his face: fur up to FACE_TOP that faces the front at least this much.
+FACE_FRONT, FACE_TOP = 0.6, 0.9
+# The back of his suit: what faces the back at least this much.
+SUIT_BACK = 0.4
+TEXTURE_SIZE = 2048
+TEXTURE_FILE = os.path.join(HERE, "textures", "cat_flat.png")
+EDGE_SMOOTHING = 5      # texels round each one that vote on its colour, smoothing the edges
+SPECK = 2500            # regions of fewer texels than this are taken in by the ones round them
+SMALL_ON_PURPOSE = ("ink", "tie", "tie_shade", "shirt", "shirt_shade", "peach")   # never taken in
+NORMAL_ROUNDS = 30      # how smooth the surface is taken to be, for which way it faces
 
 
 def srgb(code):
@@ -404,17 +430,19 @@ def linear(code):
 
 def lab(rgb):
     """sRGB (0 to 1, in the last axis) to CIE Lab, where near means looks alike."""
-    rgb = np.asarray(rgb, dtype=float)
+    rgb = np.asarray(rgb, dtype=np.float32)
     lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-    to_xyz = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
-    xyz = (lin @ to_xyz.T) / np.array([0.9505, 1.0, 1.089])
+    to_xyz = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]], np.float32)
+    xyz = (lin @ to_xyz.T) / np.array([0.9505, 1.0, 1.089], np.float32)
     f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
     return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
 
 
 def flat_material(name, code):
-    """One flat colour: no shine, not metal, rough all over, no textures."""
+    """One flat colour: no shine, not metal, rough all over, no textures. Marked "unlit":
+    the app draws him with no light on him, and the previews do the same for these."""
     mat = cat.material(name, linear(code), rough=1.0)
+    mat["unlit"] = True
     for node in mat.node_tree.nodes:
         if node.type == "BSDF_PRINCIPLED":
             node.inputs["Metallic"].default_value = 0.0
@@ -422,77 +450,68 @@ def flat_material(name, code):
     return mat
 
 
-def facet_colours(body):
-    """For each facet, the name of the colour most of it is: the texture sampled at its
-    middle and toward each corner, each sample put to its nearest in SEEN, then a vote.
-    A facet on its own, every neighbour one other colour, is a speck and takes theirs."""
-    me = body.data
-    bsdf = next(n for n in me.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    image = bsdf.inputs["Base Color"].links[0].from_node.image
+def skin_image(body):
+    bsdf = next(n for n in body.data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    return bsdf.inputs["Base Color"].links[0].from_node.image
+
+
+def texels_of(image):
     w, h = image.size
-    texels = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
+    return np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
+
+
+def families(rgb):
+    """For texels (n, 3) of Tripo's texture: the family of each (an index into SEEN) and
+    its lightness."""
     names = [name for name, seen in SEEN.items() for _ in seen]
+    family_of = np.array([list(SEEN).index(n) for n in names])
     known = lab([srgb(code) for seen in SEEN.values() for code in seen])
+    out, light = np.empty(len(rgb), np.int64), np.empty(len(rgb), np.float32)
+    for s in range(0, len(rgb), 400000):
+        part = lab(rgb[s:s + 400000])
+        out[s:s + 400000] = family_of[((part[:, None, :] - known[None]) ** 2).sum(-1).argmin(1)]
+        light[s:s + 400000] = part[:, 0]
+    return out, light
+
+
+def tone_labels(family, light):
+    """The palette colour (an index into NAMES) for each texel, from its family and lightness."""
+    labels = np.empty(len(family), np.int64)
+    for f, name in enumerate(SEEN):
+        mine = family == f
+        tone = np.full(mine.sum(), -1)
+        for lightest, colour in reversed(TONES[name]):
+            tone[light[mine] >= lightest] = NAMES.index(colour)
+        labels[mine] = tone
+    return labels
+
+
+def read_face(body):
+    """Marks the facets of the face Tripo modelled on his head as "modelled_face", for
+    `clear_face` and `flat_texture`: on his head, every facet whose texture is mostly ink,
+    or not fur or inner ear (the glasses have white glints painted on). Then welds the
+    surface back into one piece: glTF cut it apart along every texture seam (101 pieces
+    here), which would tear open when the outline is smoothed. The texture is kept."""
+    me = body.data
+    image = skin_image(body)
+    w, h = image.size
+    texels = texels_of(image)
     uv = me.uv_layers.active.data
-    colours = []
+    family, face = [], [0] * len(me.polygons)
     for p in me.polygons:
-        if p.material_index != 0:
-            colours.append(None)
-            continue
         corners = [Vector(uv[i].uv) for i in p.loop_indices]
         middle = sum(corners, Vector((0, 0))) / len(corners)
-        rgb = [texels[min(h - 1, max(0, int(q.y * h))), min(w - 1, max(0, int(q.x * w)))]
-               for q in [middle] + [middle.lerp(c, 0.6) for c in corners]]
-        votes = [names[i] for i in ((lab(rgb)[:, None, :] - known[None]) ** 2).sum(-1).argmin(1)]
-        colours.append(max(votes, key=lambda n: (votes.count(n), n == votes[0])))
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bm.faces.ensure_lookup_table()
-    was = list(colours)
-    specks = 0
-    for f in bm.faces:
-        around = {was[g.index] for e in f.edges for g in e.link_faces if g is not f} - {None}
-        if was[f.index] is not None and len(around) == 1 and was[f.index] not in around:
-            colours[f.index] = next(iter(around))
-            specks += 1
-    bm.free()
-    say("colours read off the texture, %d specks taken in" % specks)
-    return colours
-
-
-def flat_look(body, face_to_fur=True):
-    """Each facet one flat colour of Simon's palette, flat shaded (a facet faces one way all
-    over), no shine, no texture. The facets of the face Tripo modelled on his head are
-    marked "modelled_face" for `clear_face`, and made fur for the flat face to go on.
-
-    With the texture gone, the seams it needed go too: glTF cuts the surface apart along
-    every texture seam (101 pieces here), and they are welded back into one."""
-    me = body.data
-    colours = facet_colours(body)
-    skin = me.materials[0]
-    made = {name: flat_material(name, code) for name, code in LOOK.items()}
-    me.materials[0] = made["fur"]
-    for name in LOOK:
-        if name != "fur":
-            me.materials.append(made[name])
-    slot = {name: list(me.materials).index(mat) for name, mat in made.items()}
-    face, count = [0] * len(me.polygons), {}
+        family.append([texels[min(h - 1, max(0, int(q.y * h))), min(w - 1, max(0, int(q.x * w)))]
+                       for q in [middle] + [middle.lerp(c, 0.6) for c in corners]])
+    votes, _ = families(np.array(family, np.float32).reshape(-1, 3))
+    votes = votes.reshape(len(me.polygons), -1)
+    named = list(SEEN)
     for p in me.polygons:
-        name = colours[p.index]
-        if name is None:
-            continue
-        if p.center.z > FACE_ABOVE and name not in ("fur", "peach"):
-            # On his head, ink is the modelled face, and anything else that is not fur or
-            # inner ear is a glint painted on it (the glasses have white ones).
+        mine = [named[v] for v in votes[p.index]]
+        most = max(mine, key=lambda n: (mine.count(n), n == mine[0]))
+        if p.center.z > FACE_ABOVE and most not in ("fur", "peach"):
             face[p.index] = 1
-            name = "fur" if face_to_fur else name
-        p.material_index = slot[name]
-        count[name] = count.get(name, 0) + 1
     me.attributes.new("modelled_face", "INT", "FACE").data.foreach_set("value", face)
-    images = {n.image for n in skin.node_tree.nodes if n.type == "TEX_IMAGE" and n.image}
-    bpy.data.materials.remove(skin)
-    for image in images:
-        bpy.data.images.remove(image)
     select_only(body)
     bpy.ops.mesh.customdata_custom_splitnormals_clear()
     bm = bmesh.new()
@@ -502,10 +521,163 @@ def flat_look(body, face_to_fur=True):
     pieces -= len(bm.verts)
     bm.to_mesh(me)
     bm.free()
-    me.polygons.foreach_set("use_smooth", [False] * len(me.polygons))
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     me.update()
-    say("flat colours:", ", ".join("%s %d" % kv for kv in sorted(count.items(), key=lambda kv: -kv[1])),
-        "facets; the face on his head (%d facets) goes to fur; %d seam points welded" % (sum(face), pieces))
+    say("the face Tripo modelled on his head: %d facets; %d seam points welded" % (sum(face), pieces))
+
+
+def smoothed_normals(me, rounds=None):
+    """Which way each point of his surface faces, as if the surface were smooth: worked out
+    on a copy smoothed by Taubin rounds (each moves every point halfway to the middle of
+    its neighbours, then a little more than that back out, so nothing shrinks). Tripo's
+    surface is noisy, many small facets at odd angles, and an edge drawn where it turns
+    from the front would wobble with them. The surface itself is not changed: smoothing it
+    softens the ears, paws and cheek tufts, which are crisp in Simon's picture."""
+    rounds = NORMAL_ROUNDS if rounds is None else rounds
+    n = len(me.vertices)
+    points = np.empty(n * 3)
+    me.vertices.foreach_get("co", points)
+    points = points.reshape(-1, 3)
+    edges = np.empty(len(me.edges) * 2, np.int64)
+    me.edges.foreach_get("vertices", edges)
+    edges = edges.reshape(-1, 2)
+    count = np.maximum(np.bincount(edges.ravel(), minlength=n), 1)[:, None]
+
+    def middles(p):
+        total = np.zeros_like(p)
+        np.add.at(total, edges[:, 0], p[edges[:, 1]])
+        np.add.at(total, edges[:, 1], p[edges[:, 0]])
+        return total / count
+
+    for _ in range(rounds):
+        points += 0.5 * (middles(points) - points)
+        points -= 0.53 * (middles(points) - points)
+    me.calc_loop_triangles()
+    tris = np.empty(len(me.loop_triangles) * 3, np.int64)
+    me.loop_triangles.foreach_get("vertices", tris)
+    tris = tris.reshape(-1, 3)
+    a, b, c = points[tris[:, 0]], points[tris[:, 1]], points[tris[:, 2]]
+    facet = np.cross(b - a, c - a)
+    normals = np.zeros_like(points)
+    for k in range(3):
+        np.add.at(normals, tris[:, k], facet)
+    return normals / (np.linalg.norm(normals, axis=1, keepdims=True) + 1e-12)
+
+
+def flat_texture(body, paint_out_face=True):
+    """Makes Tripo's soft texture flat, as a new texture (TEXTURE_FILE, packed in the file
+    too) on one material for all of him:
+
+      1. Tripo's texture is spread into the gaps between its islands, so nothing black
+         runs in at their edges, and drawn at twice its size, so edges come out smooth.
+      2. Each texel goes to the palette: its family (fur, suit ...) by its nearest colour
+         in SEEN, its tone by how light it is (TONES).
+      3. The face Tripo painted on his head (the facets `read_face` marked, and ink, white
+         and red anywhere on his head) is painted out: filled in from the fur round it.
+         The flat face is drawn over it later (`add_face`).
+      4. Each texel takes the colour most of the texels round it have, twice, for smooth
+         edges, and regions smaller than SPECK texels are taken in by the ones round them.
+      5. The gaps between the islands are filled from the islands, so the picture can be
+         drawn small (its smaller copies mix neighbouring texels) without dark edges.
+    """
+    me = body.data
+    skin = me.materials[0]
+    image = skin_image(body)
+    original = texels_of(image)
+    me.calc_loop_triangles()
+    count = len(me.loop_triangles)
+    loops = np.empty(count * 3, np.int64)
+    me.loop_triangles.foreach_get("loops", loops)
+    verts = np.empty(count * 3, np.int64)
+    me.loop_triangles.foreach_get("vertices", verts)
+    polys = np.empty(count, np.int64)
+    me.loop_triangles.foreach_get("polygon_index", polys)
+    loops, verts = loops.reshape(-1, 3), verts.reshape(-1, 3)
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    corners = uv.reshape(-1, 2)[loops]
+
+    small, _ = ft.rasterise(corners, original.shape[0])
+    spread, _ = ft.grow(original, small >= 0)
+    colour = ft.resize(spread, TEXTURE_SIZE)
+    tri, bary = ft.rasterise(corners, TEXTURE_SIZE)
+    inside = tri >= 0
+
+    family, light = families(colour[inside])
+    labels = np.full(tri.shape, ft.EMPTY, np.int64)
+    labels[inside] = tone_labels(family, light)
+
+    if paint_out_face:
+        points = np.empty(len(me.vertices) * 3, np.float32)
+        me.vertices.foreach_get("co", points)
+        points = points.reshape(-1, 3)
+        where = np.einsum("nk,nkc->nc", bary[inside], points[verts[tri[inside]]])
+        marked = np.zeros(len(me.polygons), np.int64)
+        me.attributes["modelled_face"].data.foreach_get("value", marked)
+        head = where[:, 2] > FACE_ABOVE
+        named = list(SEEN)
+        painted = (marked[polys[tri[inside]]] == 1) | (head & np.isin(family, [named.index(n) for n in ("ink", "shirt", "tie")]))
+        painted |= head & (family == named.index("fur")) & (light < 60)
+        # His chin comes down past FACE_ABOVE in front; nothing there is black on purpose.
+        painted |= (where[:, 2] > CHIN) & (family == named.index("ink"))
+        flat = labels[inside]
+        flat[painted] = ft.UNKNOWN
+        labels[inside] = flat
+        labels, _ = ft.grow(labels, labels >= 0, where=inside)
+        labels[labels == ft.UNKNOWN] = NAMES.index("fur")
+        # The front of his face is one plain plane of fur in Simon's picture. Tripo painted
+        # the shadows of its bumps (under the glasses, round the nose) on it: they go.
+        facing = np.einsum("nk,nkc->nc", bary[inside], smoothed_normals(me)[verts[tri[inside]]])
+        facing /= np.linalg.norm(facing, axis=1, keepdims=True) + 1e-9
+        flat = labels[inside]
+        fur = np.isin(flat, [NAMES.index(n) for n in ("fur", "fur_shade", "fur_deep")])
+        front = head & fur & (-facing[:, 1] > FACE_FRONT) & (where[:, 2] < FACE_TOP)
+        flat[front] = NAMES.index("fur")
+        # Tripo had to make up his back, and its suit there is blotchy: it is one dark navy.
+        suit = np.isin(flat, [NAMES.index(n) for n in ("suit_light", "suit", "suit_dark")])
+        back = suit & (facing[:, 1] > SUIT_BACK)
+        flat[back] = NAMES.index("suit_deep")
+        labels[inside] = flat
+        say("old face painted out of the texture: %d texels; %d more made plain on the front of his face, "
+            "%d on the back of his suit" % (painted.sum(), front.sum(), back.sum()))
+
+    for _ in range(2):
+        labels = ft.majority(labels, len(NAMES), EDGE_SMOOTHING, inside)
+    labels, specks = ft.drop_specks(labels, inside, SPECK, keep=[NAMES.index(n) for n in SMALL_ON_PURPOSE])
+    labels = ft.majority(labels, len(NAMES), EDGE_SMOOTHING, inside)
+    shares = np.bincount(labels[inside], minlength=len(NAMES)) / inside.sum()
+    labels, _ = ft.grow(labels, inside)
+
+    rgb = np.array([srgb(PALETTE[n]) for n in NAMES], np.float32)[labels]
+    flat_image = bpy.data.images.new("CatFlat", TEXTURE_SIZE, TEXTURE_SIZE, alpha=False)
+    flat_image.pixels.foreach_set(np.concatenate([rgb, np.ones(rgb.shape[:2] + (1,), np.float32)], -1).ravel())
+    os.makedirs(os.path.dirname(TEXTURE_FILE), exist_ok=True)
+    flat_image.filepath_raw = TEXTURE_FILE
+    flat_image.file_format = "PNG"
+    flat_image.save()
+    flat_image.filepath = bpy.path.relpath(TEXTURE_FILE) if bpy.data.filepath else TEXTURE_FILE
+    flat_image.pack()
+
+    mat = flat_material("CatFlat", PALETTE["fur"])
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    node = nodes.new("ShaderNodeTexImage")
+    node.image = flat_image
+    node.interpolation = "Linear"
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
+    me.materials[0] = mat
+    me.materials.append(flat_material("ink", LOOK["ink"]))
+    for p in me.polygons:
+        p.material_index = 0
+    old = {n.image for n in skin.node_tree.nodes if n.type == "TEX_IMAGE" and n.image}
+    bpy.data.materials.remove(skin)
+    for gone in old:
+        bpy.data.images.remove(gone)
+    if "modelled_face" in me.attributes:
+        me.attributes.remove(me.attributes["modelled_face"])
+    me.update()
+    say("flat texture, %d specks taken in:" % specks,
+        ", ".join("%s %.1f%%" % (n, 100 * s) for n, s in sorted(zip(NAMES, shares), key=lambda t: -t[1]) if s > 0))
 
 
 # --- the face ----------------------------------------------------------------------------
@@ -520,7 +692,7 @@ HEAD_MIDDLE = Vector((0.0, -0.03, 0.66))
 FACE_LIFT = 0.0035
 SMOOTH_ROUNDS = 25
 BUMP_REACH = 0.012
-# A part that is only shown in some clips (an open mouth, a frown, brows) is kept at this
+# A part that is only shown in some clips (the open mouth) is kept at this
 # size, tucked inside his head round its bone, which sits TUCK behind his face. A clip
 # shows it by scaling the bone by SHOW.
 HIDDEN = 0.01
@@ -538,6 +710,10 @@ FRAME = 0.02                          # how thick the frames are
 TEMPLE_Z, TEMPLE_BACK = 0.703, -0.07  # the arms go back along his head to here
 NOSE = [(-0.026, 0.612), (0.026, 0.612), (0.0, 0.584)]
 MOUTH_AT = (0.0, 0.566)
+# The open mouth: an oval hanging from where the two curves of the ω meet. Its bone is at
+# its top, so making it bigger opens it downward, still hanging from the ω.
+OPEN_AT, OPEN_SIZE = (0.0, 0.534), (0.019, 0.025)
+OPEN_TOP = OPEN_AT[1] + OPEN_SIZE[1]
 STROKE = 0.013
 
 
@@ -605,7 +781,6 @@ def clear_face(body):
             v.co = middle
     bm.to_mesh(me)
     bm.free()
-    me.attributes.remove(me.attributes["modelled_face"])
     me.update()
     say("modelled face smoothed into his head: %d points, %d loose ones taken out" % (len(reached), len(loose)))
 
@@ -753,12 +928,14 @@ def add_face(rig, body):
                        the pointer), so the dot slides over his face
       pupil.L, .R      the dots, on the eye bones: squashed flat for a blink
       glasses          frames, bridge and arms
-      mouth            his usual mouth, the line from his nose and the ω
-      mouth.o          a gasp, tucked away until a clip shows it
-      mouth.frown      a frown, tucked away
-      brow.L, .R       cross brows, tucked away
+      mouth            the line from his nose and the ω: always there, whatever he
+                       does, so he always reads as a cat (Simon's rule)
+      mouth.open       a small open mouth hanging under the middle of the ω, for a gasp
+                       or talking; tucked away until a clip shows it. It is only ever
+                       added under the ω, never shown in its place.
 
-    His nose stays on Head."""
+    No brows: Simon does not want them. Anger is in his eyes and his body. His nose
+    stays on Head."""
     me = body.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -776,8 +953,6 @@ def add_face(rig, body):
         parts.append(front(oval((sign * EYE_AT[0], EYE_AT[1]), EYE_SIZE, EYE_SIZE)) + ("pupil." + side, False))
         parts.append(front(lens(sign)) + ("glasses", False))
         parts.append(temple(tree, sign) + ("glasses", False))
-        brow = [Vector((sign * 0.052, 0.757)), Vector((sign * 0.165, 0.787))]
-        parts.append(front(stroke(brow, 0.016)) + ("brow." + side, True))
     bridge = band(densify([Vector((-LENS[0], 0.708)), Vector((LENS[0], 0.708))], 0.006), FRAME)
     parts.append(front(bridge) + ("glasses", False))
     parts.append(front(filled(rounded([Vector(p) for p in NOSE]))) + ("Head", False))
@@ -787,10 +962,7 @@ def add_face(rig, body):
                        stroke(arc((mx - bend, mz + 0.005), bend, -0.02, -math.pi + 0.15)),
                        stroke(arc((mx + bend, mz + 0.005), bend, -math.pi + 0.02, -0.15))])
     parts.append(front(mouth) + ("mouth", False))
-    parts.append(front(oval((0.0, 0.552), 0.017, 0.021)) + ("mouth.o", True))
-    frown = join_flat([stroke([Vector((0.0, 0.592)), Vector((0.0, 0.562))]),
-                       stroke(arc((0.0, 0.528), 0.033, 0.35, math.pi - 0.35))])
-    parts.append(front(frown) + ("mouth.frown", True))
+    parts.append(front(oval(OPEN_AT, *OPEN_SIZE)) + ("mouth.open", True))
 
     # The bones.
     extra, looks = {}, []
@@ -799,8 +971,7 @@ def add_face(rig, body):
         extra["eye" + side] = (pivot, on, "Head", True)
         extra["pupil." + side] = (on - outward(on) * 0.0005, on + outward(on) * 0.03, "eye" + side, True)
         looks.append((on - pivot).length)
-    for name, (x, z) in (("glasses", (0.0, 0.708)), ("mouth", MOUTH_AT), ("mouth.o", (0.0, 0.552)),
-                         ("mouth.frown", (0.0, 0.55)), ("brow.L", (0.108, 0.772)), ("brow.R", (-0.108, 0.772))):
+    for name, (x, z) in (("glasses", (0.0, 0.708)), ("mouth", MOUTH_AT), ("mouth.open", (OPEN_AT[0], OPEN_TOP))):
         on = surface(tree, x, z)
         extra[name] = (on - outward(on) * TUCK, on + outward(on) * 0.03, "Head", True)
     add_bones(rig, extra)
@@ -953,31 +1124,30 @@ def tuck(c, frame, bone):
     c._put(bone, "size", frame, (1.0, 1.0, 1.0))
 
 
-def swap_mouth(c, frames, to):
-    """His usual mouth swapped for `to` from the first frame to the last, and back."""
+def open_mouth(c, frames, wide=1.0):
+    """The open mouth shown under his ω from the first frame to the last, and tucked away
+    again. The ω itself is never touched (Simon: he must always read as a cat)."""
     first, last = frames
-    c._put("mouth", "size", first - 1, (1.0, 1.0, 1.0))
-    c._put("mouth", "size", first, (HIDDEN, HIDDEN, HIDDEN))
-    c._put("mouth", "size", last, (HIDDEN, HIDDEN, HIDDEN))
-    c._put("mouth", "size", last + 1, (1.0, 1.0, 1.0))
-    tuck(c, first - 1, to)
-    show(c, first, to)
-    show(c, last, to)
-    tuck(c, last + 1, to)
+    tuck(c, first - 1, "mouth.open")
+    c._put("mouth.open", "size", first, (SHOW * wide, SHOW, SHOW * wide))
+    c._put("mouth.open", "size", last, (SHOW * wide, SHOW, SHOW * wide))
+    tuck(c, last + 1, "mouth.open")
 
 
 def face_notice(c):
-    # A gasp: the "o" from the pop until he has landed.
-    c._put("mouth", "size", 1, (1.0, 1.0, 1.0))
-    tuck(c, 1, "mouth.o")
-    swap_mouth(c, (5, 13), "mouth.o")
+    # A gasp: the mouth falls open under the ω from the pop until he has landed.
+    tuck(c, 1, "mouth.open")
+    open_mouth(c, (5, 13))
 
 
 def face_scold(c):
-    # Cross the whole way through: brows down, a frown.
-    for bone in ("brow.L", "brow.R", "mouth.frown"):
-        show(c, 1, bone)
-    c._put("mouth", "size", 1, (HIDDEN, HIDDEN, HIDDEN))
+    # Cross the whole way through: his eyes narrowed to slits. And he tells you off: the
+    # mouth opens under the ω with each tap of his paw.
+    for eye in ("eyeL", "eyeR"):
+        c.size(1, eye, 1.15, 0.45)
+    tuck(c, 1, "mouth.open")
+    for tap in SCOLD_TAPS:
+        open_mouth(c, (tap - 1, tap + 2))
 
 
 def face_present(c):
@@ -998,6 +1168,9 @@ def fix_present_and_face(c):
     fix_present(c)
     face_present(c)
 
+
+# Where scold's taps land (cat.clips.json's marks for it).
+SCOLD_TAPS = (13, 22)
 
 FIXES = {"suspicious": fix_suspicious, "point": fix_point, "close": fix_close, "carry": fix_carry,
          "present": fix_present_and_face, "emerge": fix_emerge, "retreat": fix_retreat,
@@ -1052,9 +1225,11 @@ def build(out_path, source=SOURCE, force=False, ears=True, flat_face=True):
     add_bones(rig, {"root": ((0, 0, 0), (0, 0, 0.1), None, False)})
     if ears:
         add_ears(rig, body)
-    flat_look(body, face_to_fur=flat_face)
+    read_face(body)
     if flat_face:
         clear_face(body)
+    flat_texture(body, paint_out_face=flat_face)
+    if flat_face:
         add_face(rig, body)
     add_card(rig, body)
     rig.data.display_type = "STICK"

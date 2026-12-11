@@ -1,7 +1,7 @@
 {
+  "light" : 0,
   "lookAcross" : 5.8,
   "lookUp" : 5.0,
-  "light" : 600,
-  "softLight" : 450,
+  "softLight" : 1000,
   "version" : 1
 }

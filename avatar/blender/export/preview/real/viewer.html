@@ -47,7 +47,7 @@
   </div>
   <aside>
     <h1>Real cat in 3D</h1>
-    <p>The exported model with every clip, in his flat look: one colour a facet, lit as the app lights him. His face is drawn on: watch blink, notice (a gasp), scold (brows and a frown) and present. Drag to turn him, scroll to zoom. The small one in the corner is the desk size.</p>
+    <p>The exported model with every clip, in his flat look: flat colours from the texture, no light on him, as the app shows him. His face is drawn on, and his ω mouth is always there: watch blink, notice (a gasp opens under it), scold (narrowed eyes, the mouth opens on each tap) and present. Drag to turn him, scroll to zoom. The small one in the corner is the desk size.</p>
     <div class="clips" id="clips"></div>
     <div class="row" id="speeds"></div>
     <label><input type="checkbox" id="repeat" checked> Repeat clips that play once</label>
@@ -78,14 +78,9 @@ renderer.setScissorTest(true);
 stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-// The app's two lights, as cat.tuning.json sets them for his flat look: a soft light all
-// round (softLight 450) and one main light (light 600) from above, in front and to the
-// right, 28.65 degrees across and 34.38 down. three.js wants them times pi to match.
-scene.add(new THREE.AmbientLight(0xffffff, 0.45 * Math.PI));
-const sun = new THREE.DirectionalLight(0xffffff, 0.6 * Math.PI);
-sun.position.set(1.6, 1.9, 2.2);
-scene.add(sun);
-const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 48), new THREE.MeshStandardMaterial({ color: 0x3a3d42 }));
+// No lights: the app draws him with no light on him (cat.tuning.json: light 0, softLight
+// 1000), so only his texture's flat colours show. Here every material is drawn unlit too.
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 48), new THREE.MeshBasicMaterial({ color: 0x34373c }));
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 
@@ -99,6 +94,9 @@ small.position.set(0.15, 0.55, 2.15);
 small.lookAt(0, 0.49, 0);
 
 let mixer = null, actions = {}, current = null, currentName = "", speed = 1, lastFrame = -1;
+// Where every part sits at rest. Each clip starts from here, as in the app: a part a clip
+// does not move (the open mouth, the card) is back where it rests.
+let restPose = [];
 const repeat = document.getElementById("repeat");
 const showSmall = document.getElementById("small");
 
@@ -114,6 +112,7 @@ function play(name) {
   const next = actions[name];
   if (!next) return;
   if (current) current.stop();
+  for (const [o, p, q, s] of restPose) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); }
   next.reset();
   next.setLoop(ONCE.has(name) && !repeat.checked ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
   next.clampWhenFinished = true;
@@ -154,6 +153,13 @@ repeat.addEventListener("change", () => { if (currentName) play(currentName); })
 
 new GLTFLoader().load("cat.glb", gltf => {
   const model = gltf.scene;
+  model.traverse(o => {
+    if (o.isMesh) {
+      const was = o.material;
+      o.material = new THREE.MeshBasicMaterial({ map: was.map, color: was.color, side: was.side });
+    }
+    restPose.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
+  });
   scene.add(model);
   mixer = new THREE.AnimationMixer(model);
   const names = gltf.animations.map(a => a.name);

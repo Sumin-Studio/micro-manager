@@ -651,10 +651,13 @@ Blender. Making the file again writes over hand changes, so pick one way per cli
 `avatar/blender/source/cat_businessman.glb` (made in Tripo, auto-rigged with a 65-bone
 Mixamo skeleton, one skinned mesh of 5,670 points, one material with base colour,
 roughness-metal and normal textures). Exported, it is `export/cat.usdz`, `cat.clips.json`
-and `cat.tuning.json` (the lights and eye turns for his flat look, see below), and
-`export/preview/real/` has every clip drawn in the office, the reel,
-a contact sheet, an `index.html` with 80 px copies, and `viewer.html`, a 3D viewer of
-`cat.glb` with every clip (three.js from a CDN, so it needs the internet).
+and `cat.tuning.json` (the lights and eye turns for his flat look, see below). His texture
+is `avatar/blender/textures/cat_flat.png` (made by the script, packed in the .blend and the
+USDZ too). `export/preview/real/` has every clip drawn in the office, the reel, a contact
+sheet, an `index.html` with 80 px copies and a look check at the top (Simon's picture beside
+the cat, drawn as the app draws him, by `make_look_check.py`, and his face in each
+expression), and `viewer.html`, a 3D viewer of `cat.glb` with every clip (three.js from a
+CDN, so it needs the internet).
 
 What the script does to the model, every time it runs:
 
@@ -670,26 +673,38 @@ What the script does to the model, every time it runs:
   their length (`ARM_LENGTH`), skin and bones together, each squashed along itself only, and
   that is made the rest pose. Shoulder to wrist goes from 0.205 to 0.164; the paw keeps its
   size and the shoulder stays put.
-- **The flat look.** Simon's picture is flat colour: a facet one colour, no shine, no bumps,
-  only the light making a facet lighter or darker. Tripo's texture is soft and has shading
-  painted in, so each facet takes the colour most of it is (the texture sampled at its middle
-  and toward each corner, each sample put to its nearest in `SEEN`, then a vote), from
-  Simon's palette in `LOOK`: fur `#FCE3C5`, inner ears `#F4A374`, suit `#4A5078`, shirt
-  `#F2EEEA`, tie `#DC3B2B`, ink `#1E1E20`. Each colour is its own material: rough 1, metal
-  0, specular 0, no texture at all, and every facet is flat shaded. With the texture gone the
-  seams it needed go too (glTF had cut the surface into 101 pieces along them), and they are
-  welded back into one. `cat.tuning.json` sets the lights for it, `light` 600 and
-  `softLight` 450: with the app's usual 900 and 350 the fur burns out to white. Then a facet
-  facing the light comes out near `#FCE3C5` and one facing away near `#B89877`.
+- **The flat look.** Simon's picture (`Front-facing T-pose suit cat.png`) is flat colour:
+  big plain regions, each colour in two tones (three at most), crisp edges, no shine and no
+  light playing on it. Tripo painted its texture from that picture, so the regions are in it,
+  only soft and noisy. `flat_texture` (helpers in `flat_texture.py`) makes it flat, at
+  2048 px: each texel goes to Simon's palette, measured off the picture (`PALETTE`: fur
+  `#FEE5CC` / `#E5C3A5` / `#BA9B7F`, inner ears `#FDA97C`, suit `#525984` / `#444B73` /
+  `#303353` / `#22253C`, shirt `#EFEDEB` / `#CFCDCB`, tie `#D7342B` / `#B32B23`, ink
+  `#222222`), its family by its nearest colour in `SEEN`, its tone by how light it is
+  (`TONES`). The face Tripo painted on is painted out to fur, the front of his face is made
+  one plain fur plane as in the picture, the back of his suit (blotchy where Tripo made it
+  up) one dark navy. Then each texel takes the colour most texels round it have (smooth
+  edges), regions under 2,500 texels are taken in by the ones round them (buttons, tie,
+  shirt and inner ears are kept), and the gaps between UV islands are filled from the
+  islands so a small copy has no dark edges. One material, rough 1, metal 0, specular 0.
+  He is drawn with **no light on him**: `cat.tuning.json` has `light` 0 and `softLight` 1000,
+  only the even all-round light, which shows each texel's colour exactly. So the shading is
+  the texture's, and the lumpy surface Tripo made never shows, only its outline. (The first
+  try coloured each facet and lit him: every one of Tripo's small facets showed. Smoothing
+  the surface was tried too, and dropped: it melted the ears, paws and cheek tufts, which
+  are crisp in the picture.) The glTF seams (101 pieces) are welded back into one. The
+  materials are marked `unlit`, and `make_office_scene.py` draws those unlit in the previews
+  too; `viewer.html` draws everything unlit.
 - **The flat face.** Simon wants the glasses, eyes, nose and mouth flat, like a drawing, to
-  animate them the way drawings are (a blink is a dot squashed to a line, a gasp is a mouth
-  swapped for an "o"). Tripo modelled them as bumps. The bumps are smoothed back into his
-  head (each point slides along the line to the middle of his head to its neighbours'
-  distance, the face round them held still), and flat ink shapes, measured off the model, are
-  laid on the head 3.5 thousandths in front: eye dots, glasses with their arms round to the
-  sides, nose, mouth. Each part has a bone (below). Parts only some clips show (a gasp, a
-  frown, cross brows) are kept at a hundredth of their size inside his head, round a bone
-  just behind his face, and a clip shows one by scaling its bone by 100.
+  animate them the way drawings are (a blink is a dot squashed to a line). Tripo modelled
+  them as bumps. The bumps are smoothed back into his head (each point slides along the line
+  to the middle of his head to its neighbours' distance, the face round them held still),
+  and flat ink shapes, measured off the model, are laid on the head 3.5 thousandths in
+  front: eye dots, glasses with their arms round to the sides, nose, mouth. Each part has a
+  bone (below). **Simon's rules:** no brows, and the ω mouth is always there, whatever he
+  does, so he always reads as a cat; a gasp or talking only adds an open mouth hanging
+  under the middle of the ω. That open mouth is kept at a hundredth of its size inside his
+  head, round a bone just behind his face, and a clip shows it by scaling its bone by 100.
 - **Skin weights.** Tripo gave every head point about 5% on each shoulder (lifting an arm
   pulled his face), the arms about 9% on `Head`, and the paws to finger bones the paws do not
   have. The head now keeps only `Head` and `Neck`, the arms lose `Head`, `Neck` and the spine,
@@ -704,8 +719,8 @@ What the script does to the model, every time it runs:
   | `eyeL`, `eyeR` | nothing itself. It turns from the middle of the bend of his face round the eye (16 hundredths behind it), so a turn slides the dot over his face. The app turns these to follow the pointer: `cat.tuning.json` has `lookAcross` 5.8 and `lookUp` 5.0 degrees, as far as a dot can go before it reaches his glasses |
   | `pupil.L`, `pupil.R` | the eye dots, on the eye bones. A clip's eye sizes go here (squashed across and up, never in depth) |
   | `glasses` | frames, bridge and the arms round to the sides |
-  | `mouth` | his usual mouth: the line from his nose and the ω |
-  | `mouth.o`, `mouth.frown`, `brow.L`, `brow.R` | a gasp, a frown and cross brows, tucked away until a clip scales the bone by 100 |
+  | `mouth` | the line from his nose and the ω. Always shown: no clip hides or swaps it |
+  | `mouth.open` | an open mouth hanging under the middle of the ω, for a gasp or talking. Tucked away until a clip scales the bone by 100; its bone is at its top, so a bigger scale opens it downward |
 
   His nose stays on `Head`.
 
@@ -731,16 +746,24 @@ cannot reach his chin or glasses, and arms straight up go into his head. `suspic
 under his chin), `point` (paw beside his glasses, then thrust at you), `close` (wind-up beside
 his head, bonk in front), `carry` and `present` (paws together in front), `emerge` and
 `retreat` (arms up in a V). Those are in `FIXES` in the script, and were looked at again on
-the shorter arms. `FIXES` also gives four clips a face: `notice` gasps (the "o" from the pop
-until he lands), `scold` is cross all the way through (brows down, a frown), `present`
-squeezes his eyes half shut while he holds the card up, and `suspicious` keeps the
-blockout's narrowed eyes.
+the shorter arms. `FIXES` also gives clips a face: `notice` gasps (the mouth falls open under
+the ω from the pop until he lands), `scold` is cross all the way through (eyes narrowed to
+slits) and opens his mouth under the ω on each tap, `present` squeezes his eyes half shut
+while he holds the card up, and `suspicious` keeps the blockout's narrowed eyes.
 
 `avatar-check` on the export: 10 of 24 clips (and the six proposed ones), eyes found, the
 dots move inside the lenses at the tuning's eye turns. `avatar-check` reads the tuning file
 next to the model, for the lights and how far the eyes turn, as the app does.
 
 **Still rough, and needs the model itself changed:**
+
+- **His outline is Tripo's.** Small notches round the cheeks and the top of his head, where
+  Simon's picture has long straight edges. With no light on him only the outline shows the
+  surface, but it does show there. Smoothing softened the ears and paws, so the fix is a
+  cleaner surface: re-modelled, or a new Tripo export with fewer faces.
+- **The flat regions follow Tripo's painting.** Mostly clean; a few edges are ragged (the
+  sides of the cheeks, the cuffs), and the back and sides are what Tripo made up. The
+  script makes the texture afresh each time it runs, so a fix goes in its rules.
 
 - **The ears are low cones in the head surface.** Tipping them far creases the top of the
   head. Edge loops at their base, or separate ears, would let them flop.
@@ -758,6 +781,7 @@ next to the model, for the lights and how far the eyes turn, as the app does.
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_cat_real.py -- avatar/blender/cat_real.blend --force
 /Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/export_avatar.py -- avatar/blender/export cat
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/make_look_check.py -- avatar/blender/export/preview/real/look_check.png --reference "/Users/weng/Downloads/Front-facing T-pose suit cat.png"
 /Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/export_glb.py -- avatar/blender/export/preview/real/cat.glb
 /Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/make_office_scene.py -- /tmp/office_real.blend --preview avatar/blender/export/preview/real
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_preview_gifs.py -- avatar/blender/export/preview/real 480 12

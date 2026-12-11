@@ -22,6 +22,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_cat_blockout as cat  # noqa: E402
+import make_look_check as look  # noqa: E402
 
 COLLECTION = "Office"
 
@@ -191,6 +192,10 @@ def main():
     build_office()
     camera = build_stage()
     rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+    # The real cat is drawn with no light on him in the app: here too, so the previews match.
+    for mat in bpy.data.materials:
+        if mat.get("unlit"):
+            look.unlit(mat)
     rig.hide_render = True
     rig.hide_viewport = False
     bpy.ops.wm.save_as_mainfile(filepath=out_path, copy=True)
