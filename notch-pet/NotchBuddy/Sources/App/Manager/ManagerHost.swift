@@ -414,7 +414,29 @@ final class ManagerHost: ObservableObject {
     /// He is on a call with you about `offence`, ringing first if he is not. `then` runs once
     /// you are on. What he says goes in the call's chat in place of the bubble.
     /// Out on the desk there is no call: `then` runs at once, and he says it there.
+    ///
+    /// He lives on the desk, and the user's rule is that "he calls when he notices you
+    /// drifting". So resting at his spot he springs up into the notch first and calls from
+    /// there. Anywhere else on the desk (by your window, cross, or on a stroll) he is past
+    /// calling and says it where he stands.
     private func onTheCall(about offence: Offence, then: @escaping @MainActor @Sendable () -> Void = {}) {
+        if livesOnDesk, whereabouts.place == .desk, DeskPetHost.shared.isResting {
+            goBackUp(forACall: true, then: { [weak self] in
+                guard let self else { return }
+                // You went back to work while he was on his way up. He has said so under
+                // the notch (the held line), and goes back to his spot once it has been read.
+                guard self.offence != nil else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5 / self.speed) {
+                        MainActor.assumeIsolated { self.backToTheDesk() }
+                    }
+                    return
+                }
+                guard self.whereabouts.ring() else { return then() }
+                if !self.call.isOn { self.bubble.hide() }
+                self.call.ring(about: Lines.callTopic(offence), then: then)
+            })
+            return
+        }
         guard whereabouts.ring() else { return then() }
         if !call.isOn { bubble.hide() }
         call.ring(about: Lines.callTopic(offence), then: then)

@@ -50,7 +50,7 @@ else
   open "$TARGET"
   echo "$APP_NAME is running from $TARGET."
 fi
-echo "First time here: the window opens on Start here. Allow Accessibility and your browser there."
+echo "First time here: he rings. Pick your hours and your banned sites, and say Allow it when he asks to see your tabs."
 signed="$(codesign -dv "$TARGET" 2>&1 || true)"
 case "$signed" in
   *Signature=adhoc*) echo "This build is signed ad hoc, so macOS asks for those again after each update." ;;

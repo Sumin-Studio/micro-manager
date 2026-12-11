@@ -161,7 +161,7 @@ install_app() {
   xattr -dr com.apple.quarantine "$target" 2>/dev/null || true
   open "$target"
   say "$APP_NAME is running from $target."
-  say "First time here: the window opens on Start here. Allow Accessibility and your browser there."
+  say "First time here: he rings. Pick your hours and your banned sites, and say Allow it when he asks to see your tabs."
 }
 
 # A build left on disk is still an app to macOS: it can answer the app's links
