@@ -2,7 +2,7 @@
 # Installs the Meow-ager.app that sits next to this file. It comes inside Meow-ager.zip
 # (made by scripts/install.sh --package) and needs nothing else on the Mac: no Xcode.
 #
-#   cd ~/Downloads && unzip -oq Meow-ager.zip && bash Meow-ager/install.sh
+#   cd ~/Downloads && unzip -oq Meow-ager.zip; bash Meow-ager/install.sh
 #
 # What it does: checks the app is Meow-ager, quits the copy in /Applications if one is
 # running, puts this one in its place and opens it. The app was not checked by Apple

@@ -194,6 +194,6 @@ case "$MODE" in
     forget "$BUILT"
     say "Wrote $DIST/$APP_NAME.zip"
     say "On the other Mac, in Terminal:"
-    say "  cd ~/Downloads && unzip -oq $APP_NAME.zip && bash $APP_NAME/install.sh"
+    say "  cd ~/Downloads && unzip -oq $APP_NAME.zip; bash $APP_NAME/install.sh"
     ;;
 esac

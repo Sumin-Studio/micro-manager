@@ -83,7 +83,7 @@ For a Mac with no Xcode, package on a Mac that has it:
 That writes `dist/Meow-ager.zip`. Move it to the other Mac's Downloads folder and run this in Terminal there:
 
 ```bash
-cd ~/Downloads && unzip -oq Meow-ager.zip && bash Meow-ager/install.sh
+cd ~/Downloads && unzip -oq Meow-ager.zip; bash Meow-ager/install.sh
 ```
 
 The signature: the script uses the certificate named in `MEOWAGER_SIGN` if you set it, then a local one called "Meow-ager Local", then an Apple Development certificate if Xcode has one, and signs ad hoc if there is none of those. Ad hoc works, but macOS forgets the permissions at each new build. To make the local certificate, once:
