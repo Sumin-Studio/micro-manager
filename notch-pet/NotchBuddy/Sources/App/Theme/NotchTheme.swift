@@ -215,7 +215,6 @@ enum Cosy {
         static let paneTop: CGFloat = 20        // the first line down from the pane's top
         static let paneSide: CGFloat = 20       // everything in the pane in from its sides and bottom
         static let yourSide: CGFloat = 20       // your lines in from the other side
-        static let answerGap: CGFloat = 8       // between two answer buttons
         static let linePad: CGFloat = 14        // round the words of one of his lines
         static let lineGap: CGFloat = 10        // between lines
         static let bubbleTop: CGFloat = 26      // round the words of his speech bubble
@@ -224,6 +223,7 @@ enum Cosy {
         static let bubbleBottomMore: CGFloat = 32   // with the arrow
         static let choicesPad = EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 16)
         static let choicePad = EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 12)
+        static let choicePadPlain = EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 0)   // in the call, with no card: the words end where your lines do
         static let choiceGap: CGFloat = 8       // the pointer to its words
         static let tagPad = EdgeInsets(top: 5, leading: 14, bottom: 5, trailing: 14)
         static let tabPad: CGFloat = 9
@@ -251,7 +251,6 @@ enum Cosy {
 
     enum Size {
         static let button: CGFloat = 46
-        static let answer: CGFloat = 40         // an answer button's height in the call
         static let tabWidth: CGFloat = 94
         static let tabHeight: CGFloat = 32
         static let pointer = CGSize(width: 10, height: 12)
@@ -395,8 +394,8 @@ struct CosyNameTag: View {
 }
 
 /// The pale glass of a button ("Hang up / Glass" in Figma), in any shape: see-through cream from
-/// the top down, lit inside its top edge with a warm edge at its foot, one thin warm line and a
-/// tight shadow. A round button and an answer pill are the same recipe.
+/// the top down, lit inside its top edge with a warm edge at its foot, Figma's glass light, one
+/// thin warm line and a tight shadow.
 struct CosyGlassFace<S: InsettableShape>: View {
     let shape: S
 
@@ -501,38 +500,6 @@ struct CosyAccentButton: View {
         Button(action: action) { CosyAccentKnob(symbol: symbol) }
             .buttonStyle(CosyPressStyle())
             .help(help)
-    }
-}
-
-/// One of your answers in the call: a pill of the same glass as the call's buttons, or of the
-/// teal for the one he hopes you pick (the first), with its icon and words. The teal's words are
-/// pressed in, as its icon is.
-struct CosyAnswerButton: View {
-    let title: String
-    let symbol: String
-    var accent = false
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: symbol)
-                    .font(Cosy.Words.icon(13))
-                    .foregroundStyle(accent ? AnyShapeStyle(Cosy.Colour.accentInk.inner(Cosy.Effect.accentPress)) : AnyShapeStyle(Cosy.Colour.tab))
-                Text(title)
-                    .font(Cosy.Words.line)
-                    .foregroundStyle(accent ? AnyShapeStyle(Cosy.Colour.accentInk.inner(Cosy.Effect.accentPress)) : AnyShapeStyle(Cosy.Colour.title))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 18)
-            .frame(maxWidth: .infinity)
-            .frame(height: Cosy.Size.answer)
-            .background {
-                if accent { CosyAccentFace(shape: Capsule()) } else { CosyGlassFace(shape: Capsule()) }
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(CosyPressStyle())
     }
 }
 

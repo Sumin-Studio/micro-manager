@@ -290,7 +290,8 @@ private struct CallPane: View {
 }
 
 /// The chat: his lines in yellow on the left, yours as plain words on the right, the call's
-/// own in small soft words in the middle, and your answers as a row of buttons along the bottom.
+/// own in small soft words in the middle, and your answers under them at the bottom right, the
+/// coral pointer by the picked one, with no card: the chat is their card.
 private struct CallChat: View {
     @ObservedObject var call: ManagerCall
     /// The chat keeps the last few lines, and shows as many of the newest as fit whole.
@@ -312,7 +313,8 @@ private struct CallChat: View {
             }
             .clipped()
             if !call.replies.isEmpty {
-                CallAnswers(replies: call.replies, choose: { call.choose($0) })
+                CosyChoices(replies: call.replies, choose: { call.choose($0) }, card: false)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
         }
@@ -321,34 +323,6 @@ private struct CallChat: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.82), value: lines.last?.id)
         .animation(.easeOut(duration: 0.2), value: call.typing)
         .animation(.easeOut(duration: 0.2), value: call.replies)
-    }
-}
-
-/// Your answers along the bottom of the chat, the full width of it: the first in teal, the rest
-/// in glass, all in one row of equal buttons when their words fit and the first on a row of its
-/// own when they do not.
-private struct CallAnswers: View {
-    let replies: [BubbleButton]
-    let choose: (BubbleButton) -> Void
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Cosy.Space.answerGap) {
-                ForEach(replies) { answer($0) }
-            }
-            VStack(spacing: Cosy.Space.answerGap) {
-                if let first = replies.first { answer(first) }
-                HStack(spacing: Cosy.Space.answerGap) {
-                    ForEach(replies.dropFirst()) { answer($0) }
-                }
-            }
-        }
-    }
-
-    private func answer(_ reply: BubbleButton) -> some View {
-        CosyAnswerButton(title: reply.title, symbol: reply.answer.symbol, accent: reply.id == replies.first?.id) {
-            choose(reply)
-        }
     }
 }
 

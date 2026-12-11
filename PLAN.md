@@ -433,6 +433,8 @@ Then the user: still "lacking a lot of refinement": buttons too small, padding r
 
 Then the user: "if u look at the figma its got the different glassy effect applied to panels and bg not just the raw colours". The Figma frame has Figma's Glass effect on the island (frost 27, refraction 0.8, depth 20, light 0.8 at -45, dispersion 0.5) and on the glass buttons (frost 4.5, refraction 0.21, depth 3, light 0.32 at -90); the panes are plain. So the system has `Cosy.Glass` with those numbers. The island now frosts the desktop picture at the top middle of the screen (`CosyDesk`), as the Figma frosts its backdrop, in place of the system's whitish frost, which hid the colours behind it; and `CosyGlassLight` puts Figma's light on the island's edges and every glass button and answer. Checked off screen over Figma's own backdrop gradient (the "Box on the desk" frame), edge by edge, within 2 to 4 points out of 255 of Figma's picture, and over this Mac's own desktop picture. Refraction and dispersion are kept as numbers, not drawn: over a smooth frost they show next to nothing.
 
+Then the user, on the answer buttons in the chat: "not buttons in chat .. it can be this but without bg the border", with a picture of the pointer card. So in the call your answers are `CosyChoices` with `card: false`: the coral pointer and the words, at the bottom right of the chat, the words ending where your lines do, and no card. The answer pill buttons are gone.
+
 **Checked** with pictures drawn off screen by the small program that builds the real view files, next to the user's Figma and the video call look before, and nothing on the user's screen. The app builds.
 
 ## Left over
