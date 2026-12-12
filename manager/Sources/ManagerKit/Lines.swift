@@ -1,6 +1,10 @@
 import Foundation
 
-/// What he says, in his voice: a middle manager who is very polite and never lets go.
+/// What he says, in his voice: a blunt manager. A few words, straight to the point, and
+/// he tells, he does not ask. The user (12 Dec 2026): "Is my manager giving me 10,000 outs?
+/// No, he just calls me out and changes it. Even the writing style, it's very overly too
+/// much. It's just: say straight to the point." (Before that he was a very polite middle
+/// manager who explained himself. That is gone: do not bring the long lines back.)
 /// Every line he can say is here, so they can all be rewritten in one place.
 ///
 /// Most lines have a few versions. `pick` chooses one. Leave it out and it is random.
@@ -17,178 +21,139 @@ public enum Lines {
 
     /// A practice run started by link. A real day starts with `dayStarted`.
     public static func started(task: String, minutes: Int, pick: Int? = nil) -> String {
-        one(of: [
-            "Right. \(minutes) minutes. I will be watching.",
-            "\(minutes) minutes. I have put it in my calendar. And yours.",
-            "Kick-off. \(minutes) minutes. I am right here.",
-        ], pick)
+        one(of: ["\(minutes) minutes. Go.", "\(minutes) minutes. Work."], pick)
     }
 
     /// The first thing he says on the desk once the setup call is done. `until` is "until 5 pm".
     public static func dayStarted(_ until: String, pick: Int? = nil) -> String {
-        one(of: [
-            "Right. I am watching \(until).",
-            "Working \(until). I have put it in my calendar. And yours.",
-            "Kick-off. I am right here \(until).",
-        ], pick)
+        one(of: ["Watching \(until).", "Work \(until). Go."], pick)
     }
 
     /// The app was opened again in the middle of a day that is already set up.
     public static func dayResumed(_ until: String, pick: Int? = nil) -> String {
-        one(of: ["Back. Still watching \(until).", "Where were we. Working \(until)."], pick)
+        one(of: ["Back. Watching \(until)."], pick)
     }
 
     /// Added to the kick-off when a browser is open that he may not read.
     public static func cannotSeeTabs(in browser: String) -> String {
-        "I can't see tabs in \(browser) yet. Call me and I will ask macOS."
+        "Can't see \(browser) tabs. Click me."
     }
 
-    public static func sessionOver(_ report: Report, pick: Int? = nil) -> String {
+    /// `quit`: you ended the day yourself ("I quit"), so it is not the clock that says so.
+    public static func sessionOver(_ report: Report, quit: Bool = false, pick: Int? = nil) -> String {
+        let opening = quit ? "Done for today. " : "That's time. "
         var parts: [String] = []
-        if report.tellingsOff > 0 {
-            parts.append("\(report.tellingsOff) telling\(report.tellingsOff == 1 ? "" : "s")-off")
-        }
+        if report.tellingsOff > 0 { parts.append("\(report.tellingsOff) caught") }
         if report.closed > 0 { parts.append("\(report.closed) closed") }
-        guard !parts.isEmpty else {
-            return "That's time. " + one(of: [
-                "Not one telling-off. I am almost disappointed.",
-                "Nothing for me to do. Let's not make it awkward.",
-            ], pick)
-        }
-        return "That's time. " + parts.joined(separator: ", ") + ". "
-            + one(of: ["It is all in my notes.", "We will pick this up in your review."], pick)
+        guard !parts.isEmpty else { return opening + "Clean day." }
+        return opening + parts.joined(separator: ", ") + "."
     }
 
     // MARK: The ladder
 
     /// The first thing he says when he rings: he has noticed, and he wonders.
     public static func checkIn(_ offence: Offence, task: String, pick: Int? = nil) -> String {
-        one(of: [
-            "Hi. Just checking in. Is \(offence.name) work?",
-            "Quick question. What are we doing on \(offence.name)?",
-            "Hey. Saw \(offence.name) come up. All good?",
-            "Sorry, is this a bad time? You're on \(offence.name).",
-        ], pick)
+        one(of: ["\(offence.name)?", "Is \(offence.name) work?"], pick)
     }
 
     public static func scold(_ offence: Offence, task: String, pick: Int? = nil) -> String {
-        one(of: [
-            "Quick one: \(offence.name) is not work.",
-            "I notice we are on \(offence.name). The work is not on \(offence.name).",
-            "Help me understand how \(offence.name) gets the work done.",
-        ], pick)
+        one(of: ["\(offence.name) is not work.", "Off \(offence.name)."], pick)
     }
 
     /// When all he has is a window title, he says so.
     public static func scoldBlind(_ offence: Offence, task: String) -> String {
-        "That looks like \(offence.name), not work. I can't see tabs in \(offence.app), so closing it is on you."
+        "That looks like \(offence.name). Close it."
     }
 
     /// When Claude said it does not fit the task. `why` is Claude's reason.
     public static func scoldJudged(_ offence: Offence, task: String, pick: Int? = nil) -> String {
         let why = offence.why.map { " " + $0 } ?? ""
-        return one(of: [
-            "\(offence.name) does not look like work to me.\(why)",
-            "I asked around. \(offence.name) is not work.\(why)",
-        ], pick)
+        return one(of: ["\(offence.name) is not work.\(why)"], pick)
     }
 
     public static func scoldScrolling(_ offence: Offence, minutes: Int, task: String, pick: Int? = nil) -> String {
+        one(of: ["\(minutes) minutes scrolling \(offence.name). Enough."], pick)
+    }
+
+    /// Caught on a banned site: the one thing he says, by your window, before he counts
+    /// 3, 2, 1 and shuts it. A few words, and never a question.
+    public static func caught(_ offence: Offence, pick: Int? = nil) -> String {
         one(of: [
-            "\(minutes) minutes of scrolling \(offence.name). Is that work?",
-            "You have been scrolling \(offence.name) for \(minutes) minutes. I counted.",
+            "\(offence.name). No.",
+            "Off \(offence.name).",
+            "Not \(offence.name).",
+            "\(offence.name). Closing it.",
         ], pick)
     }
 
+    /// Only the fork's way (he lives in the notch) says this now.
     public static func marching(_ offence: Offence, pick: Int? = nil) -> String {
-        one(of: [
-            "Right. I am coming over.",
-            "Don't get up. I will come to you.",
-            "Let me come and look at that with you.",
-        ], pick)
+        one(of: ["Coming over."], pick)
     }
 
-    /// One version only: it changes every second as it is.
+    /// The count is the number and nothing else.
     public static func countdown(_ offence: Offence, seconds: Int) -> String {
-        "Closing \(offence.name) in \(seconds)."
+        "\(seconds)"
     }
 
+    /// Only the fork's way says this now: on the desk he shuts it and says nothing.
     public static func closed(_ offence: Offence, task: String, pick: Int? = nil) -> String {
-        if offence.kind == .app {
-            return "I have put \(offence.name) away. Back to work."
-        }
-        return one(of: [
-            "I have gone ahead and closed \(offence.name). Back to work.",
-            "Closed \(offence.name). You're welcome. Back to it, please.",
-        ], pick)
+        offence.kind == .app ? "Put \(offence.name) away." : "Closed \(offence.name)."
     }
 
     public static func couldNotClose(_ offence: Offence) -> String {
-        "I could not close \(offence.name). I am going to need you to do that."
+        "Can't close \(offence.name). You do it."
     }
 
     public static func backOnTask(pick: Int? = nil) -> String {
-        one(of: ["Good.", "Better.", "There we go.", "Thank you."], pick)
+        one(of: ["Good.", "Better."], pick)
     }
 
     /// Out on the desk, just before he springs back up into the notch.
     public static func backUpstairs(pick: Int? = nil) -> String {
-        one(of: ["I'll be upstairs.", "As you were.", "Back to my notch. Call me if you need me. I'll call you anyway."], pick)
+        one(of: ["As you were."], pick)
     }
 
     /// Back at his spot on the desk after a telling-off or a close, where he lives.
     public static func backToMySpot(pick: Int? = nil) -> String {
-        one(of: ["As you were.", "I'll be over there.", "Carry on. I can see you from my spot."], pick)
+        one(of: ["As you were."], pick)
     }
 
     /// Now and then on a calm day he walks the floor. Said one time in two. Some of these
     /// tell you to hurry up, which is part of the job.
     public static func walkingTheFloor(task: String, pick: Int? = nil) -> String {
-        one(of: [
-            "Just walking the floor.",
-            "Don't mind me.",
-            "Carry on. I'm only looking.",
-            "How is it coming along?",
-            "Chop chop.",
-            "Hurry up. The day is not getting any longer.",
-            "Love the energy in here.",
-        ], pick)
+        one(of: ["Chop chop.", "Hurry up.", "Keep going.", "Don't mind me."], pick)
     }
 
     // MARK: Outside a session
 
     public static func nag(_ offence: Offence, minutes: Int, pick: Int? = nil) -> String {
-        one(of: [
-            "\(minutes) minutes on \(offence.name). Just flagging it.",
-            "\(minutes) minutes on \(offence.name). Is that the best use of your time?",
-        ], pick)
+        one(of: ["\(minutes) minutes on \(offence.name)."], pick)
     }
 
     public static func scrollingNag(_ offence: Offence, minutes: Int) -> String {
-        "\(minutes) minutes of scrolling \(offence.name) without a break. Just flagging it."
+        "\(minutes) minutes scrolling \(offence.name)."
     }
 
     // MARK: Your answers
 
     public static func fiveMore(left: Int) -> String {
-        left == 0 ? "Fine. Five minutes. That was your last one, and I am writing it down." : "Fine. Five minutes. I am timing it."
+        left == 0 ? "Five minutes. Last one." : "Five minutes."
     }
 
-    public static let noMoreMinutes = "No. You have had your extra time. Both of them."
+    public static let noMoreMinutes = "No skips left."
 
     public static func thisIsWork(_ offence: Offence) -> String {
-        offence.isGuess
-            ? "Noted. \(offence.name) is fine. I will not ask again."
-            : "If you say so. \(offence.name) counts as work for today."
+        offence.isGuess ? "\(offence.name) is fine." : "\(offence.name) is fine today."
     }
 
     public static func blocked(_ offence: Offence) -> String {
-        "Thought so. \(offence.name) is on the block list now."
+        "\(offence.name) is banned now."
     }
 
-    public static let reopened = "Reopened. I am still watching."
+    public static let reopened = "Reopened."
 
-    public static let cannotReachClaude = "I can't reach Claude, so I am going by the block list only."
+    public static let cannotReachClaude = "Can't reach Claude. Block list only."
 
     // MARK: A call
 
@@ -223,7 +188,7 @@ public enum Lines {
 
     /// He rings back after you hung up on him, and starts with this.
     public static func cutOff(pick: Int? = nil) -> String {
-        one(of: ["We got cut off.", "I think the line dropped.", "Looks like you dropped off. Anyway."], pick)
+        one(of: ["We got cut off."], pick)
     }
 
     public static let heLeft = "Manager left the call."
@@ -238,32 +203,32 @@ public enum Lines {
     public static let setupTopic = "Today's set-up"
 
     public static func setupHello(firstTime: Bool, hour: Int) -> String {
-        if firstTime { return "Hi. I'm your manager now. Two questions and we can start." }
+        if firstTime { return "I'm your manager now. Two questions." }
         let hello = hour < 12 ? "Morning." : hour < 18 ? "Afternoon." : "Evening."
-        return hello + " Two questions and we can start."
+        return hello + " Two questions."
     }
 
-    public static let setupAskHours = "How long are we working today?"
+    public static let setupAskHours = "How long today?"
 
     public static func setupHours(_ hours: Hours) -> String {
-        "Working \(hours.words). Noted."
+        "Working \(hours.words)."
     }
 
     /// The banned sites as they stand: a few by name, and how many more.
     public static func setupAskSites(_ sites: [String], firstTime: Bool) -> String {
-        guard !sites.isEmpty else { return "Nothing is banned right now. Want to pick what I keep you off?" }
+        guard !sites.isEmpty else { return "Nothing is banned. Pick some?" }
         let named = sites.prefix(3).joined(separator: ", ")
         let more = sites.count > 3 ? " and \(sites.count - 3) more" : ""
         return firstTime
-            ? "I keep you off these: \(named)\(more). Good?"
-            : "Banned, same as last time: \(named)\(more). Keep them?"
+            ? "Banned: \(named)\(more). Good?"
+            : "Banned, same as last time: \(named)\(more). Keep?"
     }
 
     public static func setupKept(_ count: Int) -> String {
-        count == 0 ? "Nothing banned today. Bold." : "Kept. \(count) banned today."
+        count == 0 ? "Nothing banned." : "\(count) banned."
     }
 
-    public static let setupPicking = "One kind at a time, then."
+    public static let setupPicking = "One kind at a time."
 
     public static func setupAskKind(_ kind: SiteKind) -> String {
         "\(kind.title)? \(kind.suchAs)."
@@ -274,17 +239,17 @@ public enum Lines {
     }
 
     public static func setupPicked(_ count: Int) -> String {
-        count == 0 ? "Nothing banned today. Bold." : "That makes \(count) banned today."
+        count == 0 ? "Nothing banned." : "\(count) banned."
     }
 
-    public static let setupAskAccess = "One more thing. macOS has to let me see your windows and your browser tabs, or I can't tell what you are on."
+    public static let setupAskAccess = "macOS has to let me see your windows and tabs."
 
     public static func setupAccess(_ allowed: Bool) -> String {
-        allowed ? "Thanks. Say yes when macOS asks." : "Then I can't see much. Call me when you change your mind."
+        allowed ? "Say yes to macOS." : "Then I can't see much."
     }
 
     public static func setupDone(_ hours: Hours) -> String {
-        "That's it. I'll be on your desk \(hours.words)."
+        "Done. Watching \(hours.words)."
     }
 
     /// The day's setup was hung up on before the end. He says it when he rings again.
@@ -295,32 +260,34 @@ public enum Lines {
     public static let askedTopic = "You called"
 
     public static func youCalled(pick: Int? = nil) -> String {
-        one(of: ["You called. What do you need?", "Yes? Make it quick.", "I have a minute. What is it?"], pick)
+        one(of: ["Yes?", "What is it?"], pick)
     }
 
-    public static let tidyOnIt = "On it. I'm coming down to sort your Desktop."
-    public static let neverMind = "Then back to work. Both of us."
-    public static let accessOnIt = "Say yes when macOS asks. I'll wait."
+    /// You clicked him out on the desk: he asks right there, with no call.
+    public static func youClicked(pick: Int? = nil) -> String {
+        one(of: ["Yes?", "What is it?"], pick)
+    }
+
+    public static let tidyOnIt = "On it."
+    /// The same, asked for on the desk: he is down already.
+    public static let tidyOnItHere = "On it."
+    /// Setting the day up is a call, so asked for on the desk he goes up and rings.
+    public static let callingYou = "Calling you."
+    public static let neverMind = "Fine."
+    public static let accessOnIt = "Say yes to macOS."
 
     // MARK: Back to the office
 
-    /// A few quiet minutes at his spot, and he goes up into the notch and says this on a
-    /// short call before he leaves the screen.
-    public static let officeTopic = "Heading back"
-
+    /// A quiet minute at his spot, and he says this in his box on the desk, then jumps up
+    /// into the notch. Never on a call: the user found a call for it made no sense.
     public static func backToTheOffice(pick: Int? = nil) -> String {
-        one(of: [
-            "All quiet. I'm going back to the office.",
-            "You seem fine. I'll be in the office. Call me if you need me.",
-            "Nothing for me here. Back to the office. I can still see you.",
-            "Good. Keep it up. I'm off to the office.",
-        ], pick)
+        one(of: ["Back to the office.", "Off to the office."], pick)
     }
 
     /// The call you ask for from the Manager page, to see what it looks like.
     public static let testCallTopic = "Line check"
     public static func testCall(pick: Int? = nil) -> String {
-        one(of: ["Just checking the line works. Carry on.", "Testing, testing. You look busy. Good."], pick)
+        one(of: ["Line works."], pick)
     }
 
     // MARK: The Desktop
@@ -329,8 +296,8 @@ public enum Lines {
         "\(count) files on your Desktop. Filing them in \(seconds)."
     }
 
-    public static let tidyLeft = "Fine. I will leave the mess. For now."
-    public static let tidyStarted = "Filing them. Say “put it back” if you disagree."
+    public static let tidyLeft = "Fine. Leaving it."
+    public static let tidyStarted = "Filing them."
 
     // MARK: The report card
 

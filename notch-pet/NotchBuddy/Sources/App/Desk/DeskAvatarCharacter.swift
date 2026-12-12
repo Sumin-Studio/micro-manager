@@ -84,11 +84,13 @@ final class DeskAvatarCharacter: CharacterView {
     private let model = DeskAvatarModel()
 
     /// The avatar draws its body at 0.3 of the view's width around the middle, so a
-    /// view of 160 points gives a body of 96 (Simon chose 160 over 80 and 120). Try
-    /// another with a launch argument, which is not saved: `-deskSize 120`.
+    /// view of 240 points gives a body of 144. Simon chose 160 over 80 and 120, then,
+    /// after a day with it on his MacBook, asked for it bigger: "scale them up by 1.5"
+    /// (12 Dec 2026). Try another with a launch argument, which is not saved:
+    /// `-deskSize 160`.
     static let side: CGFloat = {
         let asked = UserDefaults.standard.double(forKey: "deskSize")
-        return asked >= 40 && asked <= 400 ? CGFloat(asked) : 160
+        return asked >= 40 && asked <= 400 ? CGFloat(asked) : 240
     }()
 
     /// How fast he walks and marches, in points a second at 160 points, and how high the
@@ -206,6 +208,11 @@ final class DeskAvatarCharacter: CharacterView {
             model.walkingLeft = nil
             model.state = .idle
             renderer.playClip("retreat")
+        // The Dock went from under him: the little jump he does when he notices something,
+        // which is the nearest he has to a surprised look. Then the stage drops him.
+        case .startle:
+            model.walkingLeft = nil
+            renderer.playClip("notice")
         case .stroll:
             model.walkingLeft = facesLeft
             model.state = .strolling

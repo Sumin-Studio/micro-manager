@@ -44,6 +44,12 @@ public struct DayPlan: Equatable, Sendable, Codable {
         now < ends
     }
 
+    /// You quit for the day ("I quit"): its hours end now. It is still today's plan, so he
+    /// does not ring to set the day up again until tomorrow.
+    public mutating func stop(at now: Date) {
+        ends = min(ends, now)
+    }
+
     /// There is no plan for today, so he rings to make one. Never while the last plan's
     /// hours are still running.
     public static func isOwed(_ plan: DayPlan?, now: Date, calendar: Calendar = .current) -> Bool {

@@ -125,7 +125,7 @@ final class ManagerHost: ObservableObject {
     /// A call that ends leaves him there. Coming down for anything takes him out of it.
     private var inOffice = false
     /// What the picks under his words mean, on a call you asked for.
-    private enum Asked { case tidy, setUp, access, nothing }
+    private enum Asked { case skip, tidy, setUp, access, quit, nothing }
     private var menu: [Asked] = []
     private var dayTimer: Timer?
     /// When he last rang to set the day up, so he does not ring again right after.
@@ -222,7 +222,7 @@ final class ManagerHost: ObservableObject {
             self.deskButtons = []
             self.answer(said)
         }
-        DeskPetHost.shared.onClick = { [weak self] in self?.callMe() }
+        DeskPetHost.shared.onClick = { [weak self] in self?.askOnTheDesk() }
         refresh()
         retime()
         retimeTidy()
@@ -281,8 +281,9 @@ final class ManagerHost: ObservableObject {
             }
             // What was in front a moment ago says nothing once he has started closing it.
             guard !closingNow else { return }
-            // He can only count down and close from your window, never from a call.
-            manager.outOfReach = whereabouts.place != .desk
+            // He can only count down and close from your window, never from a call or his
+            // office, and not while he is still running over: the count starts when he is there.
+            manager.outOfReach = whereabouts.place != .desk || comingOver
             let verdict = manager.look(now: Date(), seen: seen)
             apply(verdict, seen: seen)
             maybeWalkTheFloor(seen: seen)
@@ -317,9 +318,14 @@ final class ManagerHost: ObservableObject {
             if left <= 3 { effect(.count, saying: "\(left)") }
             let line = Lines.countdown(offence, seconds: left)
             // He only counts down out on the desk, by your window (`Manager.outOfReach`).
-            // Out loud, the whole line the first time and then only the number: a second
-            // is too short for the sentence.
-            if !counted {
+            if livesOnDesk {
+                // 3, 2, 1 is the effect by him. His few words stay in his box while he
+                // counts, and there is nothing to answer. With the big effects off the
+                // number goes in the box.
+                if bigEffects { voice(line) } else { say(line) }
+            } else if !counted {
+                // Out loud, the whole line the first time and then only the number: a
+                // second is too short for the sentence.
                 say(line, buttons: answers())
             } else {
                 say(line, buttons: answers(), aloud: "\(left)")
@@ -335,15 +341,13 @@ final class ManagerHost: ObservableObject {
     private func handle(_ event: Event) {
         switch event {
         case .doubt(let offence):
-            // He has noticed, and he wonders. He asks out on the desk: from his office he
-            // drops out of the notch to do it. (The fork's way: from the notch he calls.)
+            // Only a guess gets here (something he cannot close). On the desk he asks
+            // nothing: the user wants no "What are you doing?" box. (The fork's way: from
+            // the notch he calls and asks.)
+            if livesOnDesk { break }
             spoke = true
             let line = Lines.checkIn(offence, task: session?.task ?? "")
             let buttons = answers(for: offence)
-            if livesOnDesk {
-                onScreen(line, buttons: buttons, pose: .watch)
-                break
-            }
             onTheCall(about: offence) { [weak self] in
                 guard let self, self.offence != nil else { return }
                 self.say(line, buttons: buttons, pose: .watch)
@@ -360,17 +364,10 @@ final class ManagerHost: ObservableObject {
             }
             let buttons = answers(for: offence)
             if livesOnDesk {
-                // Out on the desk. He starts, the effect has the screen for a moment, then he speaks.
-                if whereabouts.inNotch {
-                    onScreen(line, buttons: buttons, pose: .scold, landing: { [weak self] in
-                        self?.sound("scold")
-                        _ = self?.effect(.scold)
-                    })
-                } else {
-                    sound("scold")
-                    NotificationCenter.default.post(name: .avatarClip, object: "notice")
-                    say(line, buttons: buttons, after: effect(.scold))
-                }
+                // Only a guess gets here. One short line out on the desk, nothing to
+                // answer, and he goes back to his spot.
+                sound("scold")
+                say(line, for: 5, pose: .scold)
                 break
             }
             // On the call (he rings back if you hung up), or out on the desk if he is there.
@@ -385,8 +382,33 @@ final class ManagerHost: ObservableObject {
         case .march(let offence):
             setOff = Date()
             sound("march")
-            let line = Lines.marching(offence), buttons = answers()
             let target = marchTarget(for: offence)
+            if livesOnDesk {
+                // Caught. He runs to your window, says a few words there and counts 3, 2, 1.
+                // That is the one warning: no box to answer and no telling-off first. The
+                // user (12 Dec 2026): "If I get caught on X, 3, 2, 1, countdown, close. We
+                // don't need a dialogue box ... Just go for it".
+                let line = Lines.caught(offence)
+                spoke = true
+                onHisWay = true
+                menu = []
+                if whereabouts.out {
+                    deskTurn += 1
+                    deskButtons = []
+                    lastLine = line
+                    out("manager says: \(line)")
+                    voice(line)
+                    Task { @MainActor in
+                        _ = await DeskPetHost.shared.move(to: target, as: .march, then: .scold, saying: line)
+                        onHisWay = false
+                    }
+                } else {
+                    comeDown(to: target, saying: line, landing: { [weak self] in self?.effect(.march) },
+                             then: { [weak self] in self?.onHisWay = false })
+                }
+                break
+            }
+            let line = Lines.marching(offence), buttons = answers()
             if whereabouts.out {
                 // Already out on the desk: he marches over to the window.
                 deskTurn += 1
@@ -407,6 +429,15 @@ final class ManagerHost: ObservableObject {
             // The bang, its sound and the tab going all wait for his arms to come down.
             Task { await close(offence) }
         case .backOnTask:
+            onHisWay = false
+            if livesOnDesk {
+                // You left it. He says nothing and goes back to his spot.
+                sound("relief")
+                settle()
+                call.stretchOver()
+                spoke = false
+                break
+            }
             // He hangs up, or goes back up into the notch, once he has said it. A call nobody
             // picked up is a missed call.
             if spoke {
@@ -477,9 +508,13 @@ final class ManagerHost: ObservableObject {
 
         let look: BotState?
         // Out on the desk he is not in the notch at all: the bare notch, until he is back.
-        // And in his office he is out of sight: the closed notch never shows him now.
-        if whereabouts.out || livesOnDesk {
+        if whereabouts.out {
             look = nil
+        } else if livesOnDesk {
+            // In his office he sits in the notch, small, and watches. The user (12 Dec
+            // 2026): the notch "should be shown permanently with him, kind of looking.
+            // It's almost like him observing". On a call the call has him.
+            look = inOffice && whereabouts.place == .notch && !call.isOn ? .watching : nil
         } else {
             look = notchLook
         }
@@ -511,17 +546,20 @@ final class ManagerHost: ObservableObject {
         return look
     }
 
-    /// What you can say back. One of his own guesses can also be blocked for good.
+    /// What you can say back when he tells you off. On the desk: nothing. The user (12 Dec
+    /// 2026): "There are just way too many dialogue boxes as well, way too many chances ...
+    /// Is my manager giving me 10,000 outs? No, he just calls me out and changes it." A skip
+    /// and "I quit" are things you ask him for, by clicking him (`whatYouCanAsk`). An hour
+    /// before that the user had asked for those two and nothing else under a telling-off
+    /// ("there shouldn't be any 'This is work' option. There should only be 'Ask for
+    /// skips' and 'I quit'"), which is what the fork's way still shows.
     private func answers(for offence: Offence? = nil, canBlock: Bool = true) -> [BubbleButton] {
-        guard let session else { return [] }
+        guard !livesOnDesk, let session else { return [] }
         var buttons: [BubbleButton] = []
         if session.snoozesLeft > 0 {
-            buttons.append(BubbleButton(answer: .fiveMore, title: "5 more minutes (\(session.snoozesLeft) left)"))
+            buttons.append(BubbleButton(answer: .fiveMore, title: "Ask for a skip (\(session.snoozesLeft) left)"))
         }
-        buttons.append(BubbleButton(answer: .thisIsWork, title: "This is work"))
-        if canBlock, (offence ?? self.offence)?.isGuess == true {
-            buttons.append(BubbleButton(answer: .blockIt, title: "Block it"))
-        }
+        buttons.append(BubbleButton(answer: .quit, title: "I quit"))
         return buttons
     }
 
@@ -582,6 +620,13 @@ final class ManagerHost: ObservableObject {
         out("manager effect: \(moment.rawValue)")
         // A practice run is sped up, and so is the wait.
         return EffectOverlay.shared.show(moment, saying: saying) / speed
+    }
+
+    /// Caught: he is on his way to your window. Cleared when he gets there, and it cannot
+    /// hold the count for more than a few seconds if he never does.
+    private var onHisWay = false
+    private var comingOver: Bool {
+        onHisWay && Date().timeIntervalSince(setOff ?? .distantPast) < 6 / speed
     }
 
     private var sayTurn = 0
@@ -928,41 +973,42 @@ final class ManagerHost: ObservableObject {
         if office.due(now: Date(), calm: calm) { goToTheOffice() } else { armOffice() }
     }
 
-    /// Nothing has happened for a few minutes. He springs up into the notch, says on a short
-    /// call that he is going back to the office, and is gone from the screen: nothing of
-    /// him is drawn until he comes back down. The user (12 Dec 2026): "if nothing happens
-    /// in a while ... go jump into the call, and we're like, 'Hey, I'm going back to the
-    /// office' ... it's on the screen all the time. That way, maybe we can use that to
-    /// reduce the CPU".
+    /// Nothing has happened for a minute. He says, in his box at his spot, that he is going
+    /// back to the office, then walks under the notch and jumps up into it. There he stays
+    /// in view, small, watching (`refresh`). No call: the first build said it on one, and
+    /// the user (12 Dec 2026): "he can just say on the desktop with the speech bubble. He
+    /// doesn't have to jump into the call ... That makes no sense."
     private func goToTheOffice() {
         guard livesOnDesk, whereabouts.place == .desk, DeskPetHost.shared.isResting else { return }
         out("manager: going back to the office")
-        goBackUp(intoTheNotch: true, then: { [weak self] in
+        let line = Lines.backToTheOffice()
+        lastLine = line
+        out("manager says: \(line)")
+        deskButtons = []
+        DeskPetHost.shared.strike(.idle, saying: line)
+        voice(line)
+        // Long enough to read. Anything new on the desk before then calls it off.
+        goBackUp(after: 3, intoTheNotch: true, then: { [weak self] in
             // You drifted while he was on his way up: he is on his way back down with it.
             guard let self, self.whereabouts.place == .notch, !self.call.isOn, self.offence == nil else { return }
             self.inOffice = true
-            guard self.whereabouts.ring() else { return }
-            self.bubble.hide()
-            self.call.ring(about: Lines.officeTopic) { [weak self] in
-                self?.say(Lines.backToTheOffice(), thenLeave: 3)
-            }
-            // He is the one talking: nothing rings and there is nothing to pick up.
-            self.call.pickUp(.you)
+            out("manager: in the office")
+            self.refresh()
         })
     }
 
     /// The end of a session: he comes down with the report card, or says it where he is.
-    private func review(_ report: Report) {
-        let line = Lines.sessionOver(report)
+    private func review(_ report: Report, quit: Bool = false) {
+        let line = Lines.sessionOver(report, quit: quit)
         if whereabouts.place == .notch, !call.holdsTheIsland {
             comeDown(to: landingSpot, saying: line, walking: .walk, stand: .present,
                      then: { [weak self] in
                          self?.effect(.review, onTheMarkOf: "present")
-                         self?.goBackUp(after: 9)
+                         self?.goBackUp(after: 5)
                      })
         } else {
             // On the desk, where he lives, it stays up long enough to read.
-            say(line, for: 10, after: effect(.review), thenLeave: livesOnDesk ? 9 : 4, pose: .present)
+            say(line, for: 10, after: effect(.review), thenLeave: livesOnDesk ? 5 : 4, pose: .present)
         }
     }
 
@@ -1029,6 +1075,7 @@ final class ManagerHost: ObservableObject {
 
     private func close(_ offence: Offence) async {
         closingNow = true
+        onHisWay = false
         defer { closingNow = false }
         // The slam comes first, so it is seen. While his arms go up the screen round him
         // dims. The bang and the tab going land together, as his arms come down: on the
@@ -1071,13 +1118,24 @@ final class ManagerHost: ObservableObject {
         case true?:
             manager.closed()
             closedThings.insert(ClosedThing(name: offence.name, url: offence.url, app: offence.app, bundleID: offence.bundleID, at: Date()), at: 0)
-            // Arms crossed by your window for a bit, then back upstairs.
-            say(Lines.closed(offence, task: task), buttons: [BubbleButton(answer: .reopen, title: "Reopen")], for: 8,
-                thenLeave: whereabouts.out ? nil : 6, pose: .wait)
-            if whereabouts.out { hangAbout(for: 7) }
+            if livesOnDesk {
+                // He shuts it and that is that: no words, no "Reopen", no standing about.
+                // The user (12 Dec 2026): "I don't want to reopen it. If I close, I close
+                // it ... He closes, and he just chills." Back to his spot once the bang is over.
+                settle(after: 0.8)
+            } else {
+                // Arms crossed by your window for a bit, then back upstairs.
+                say(Lines.closed(offence, task: task), buttons: [BubbleButton(answer: .reopen, title: "Reopen")], for: 8,
+                    thenLeave: whereabouts.out ? nil : 6, pose: .wait)
+                if whereabouts.out { hangAbout(for: 7) }
+            }
         case false?:
             manager.couldNotClose()
-            say(Lines.couldNotClose(offence), buttons: answers())
+            if livesOnDesk {
+                say(Lines.couldNotClose(offence), for: 4, pose: .idle)
+            } else {
+                say(Lines.couldNotClose(offence), buttons: answers())
+            }
         case nil:
             // The next look finds you back on task and says so.
             spoke = true
@@ -1182,11 +1240,24 @@ final class ManagerHost: ObservableObject {
         return nil
     }
 
-    func endSession() {
+    /// "I quit": today's hours end now. He stops watching and shows the day's card, and he
+    /// does not ring to set the day up again until tomorrow. "Set up today again", asked
+    /// of him, starts him watching again.
+    private func quitTheDay() {
+        out("manager: you quit for the day")
+        if var plan = day {
+            plan.stop(at: Date())
+            day = plan
+            if let saved = try? JSONEncoder().encode(plan) { keep(saved, for: Self.dayKey) }
+        }
+        endSession(quit: true)
+    }
+
+    func endSession(quit: Bool = false) {
         if let report = manager.end(now: Date()) {
             sound("review")
             record(report)
-            review(report)
+            review(report, quit: quit)
         } else {
             call.hangUp(after: 0)
             goBackUp()
@@ -1211,7 +1282,8 @@ final class ManagerHost: ObservableObject {
         switch answer {
         case .fiveMore:
             if manager.fiveMoreMinutes(now: Date()) {
-                say(Lines.fiveMore(left: manager.session?.snoozesLeft ?? 0), for: 4, thenLeave: 2, pose: .idle)
+                onHisWay = false
+                say(Lines.fiveMore(left: manager.session?.snoozesLeft ?? 0), for: livesOnDesk ? 2.5 : 4, thenLeave: 2, pose: .idle)
                 call.stretchOver()
             } else {
                 say(Lines.noMoreMinutes, buttons: answers())
@@ -1233,6 +1305,8 @@ final class ManagerHost: ObservableObject {
             }
         case .reopen:
             if let latest = closedThings.first { reopen(latest) }
+        case .quit:
+            quitTheDay()
         case .leaveIt:
             leaveTheMess()
         case .doItNow:
@@ -1352,14 +1426,9 @@ final class ManagerHost: ObservableObject {
             guard self.inOffice else { return self.backToTheDesk() }
             guard self.whereabouts.place == .notch, !self.call.isOn else { return }
             out("manager: in the office")
-            NotificationCenter.default.post(name: .islandRest, object: nil)
-            // Once more when the fold has finished, in case it had not.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self, self.inOffice, self.whereabouts.place == .notch, !self.call.isOn else { return }
-                    NotificationCenter.default.post(name: .islandRest, object: nil)
-                }
-            }
+            // He is in view there, watching: the small island, kept open.
+            self.refresh()
+            NotificationCenter.default.post(name: .managerReveal, object: nil)
         })
     }
 
@@ -1383,8 +1452,40 @@ final class ManagerHost: ObservableObject {
         }
     }
 
-    /// You called him: a click on him, on the notch, or "Call him" in the menu bar. He goes
-    /// up into the notch and asks what you need. With no plan for today, it is the setup call.
+    /// You clicked him out on the desk. He asks what you need right there, in his box, with
+    /// the picks under his words: no call, and no trip up to the notch. The user (12 Dec
+    /// 2026): "If I click on it to talk, if it's on the bottom of the page, then it should
+    /// just talk on the screen. It shouldn't jump into the corner to talk". Setting the day
+    /// up is still a call, so that pick takes him up to ring.
+    func askOnTheDesk() {
+        guard livesOnDesk, !call.isOn, !setup.isOn, !closingNow, !tidying else { return }
+        // A second click puts the list away.
+        if !menu.isEmpty, whereabouts.place == .desk {
+            menu = []
+            return settle()
+        }
+        // Cross, he is busy with you already. On his way somewhere, he is busy too.
+        guard mood < .suspicious, whereabouts.place == .desk, DeskPetHost.shared.isStanding else { return }
+        if !practice, DayPlan.isOwed(day, now: Date()) { return ringToSetUp() }
+        Task { @MainActor in
+            let blind = await needsAccess()
+            guard !call.isOn, !setup.isOn, !closingNow, !tidying, mood < .suspicious,
+                  whereabouts.place == .desk, DeskPetHost.shared.isStanding else { return }
+            let asked = whatYouCanAsk(blind: blind)
+            menu = asked.map(\.0)
+            say(Lines.youClicked(), buttons: BubbleButton.picks(asked.map(\.1)), pose: .idle)
+            // Left unanswered, he lets it go and goes back to his spot.
+            let mine = deskTurn
+            try? await Task.sleep(for: .milliseconds(Int(12 / speed * 1000)))
+            guard deskTurn == mine, !menu.isEmpty, whereabouts.place == .desk else { return }
+            menu = []
+            settle()
+        }
+    }
+
+    /// You called him: a click on the notch, or "Call him" in the menu bar. He goes up
+    /// into the notch if he is out and asks what you need. With no plan for today, it is
+    /// the setup call. (A click on him out on the desk is `askOnTheDesk`.)
     func callMe() {
         guard livesOnDesk, !call.isOn, !setup.isOn, !closingNow else { return }
         // Cross, he is busy with you already.
@@ -1399,14 +1500,27 @@ final class ManagerHost: ObservableObject {
         }
     }
 
+    /// The list you get when you click him or call him. Four at the most. A skip and "I
+    /// quit" live here and only here: they are things you ask him for, not answers he
+    /// offers when he catches you.
+    private func whatYouCanAsk(blind: Bool) -> [(Asked, String)] {
+        var asked: [(Asked, String)] = []
+        if let session, session.snoozesLeft > 0 {
+            asked.append((.skip, "Skip 5 minutes (\(session.snoozesLeft) left)"))
+        }
+        asked.append((.tidy, "Tidy my Desktop"))
+        asked.append(blind ? (.access, "Let you see my tabs") : (.setUp, "Set up today again"))
+        if session != nil { asked.append((.quit, "I quit")) }
+        if asked.count < 4 { asked.append((.nothing, "Never mind")) }
+        return asked
+    }
+
     private func askWhat() {
         call.asking = true
         Task { @MainActor in
             let blind = await needsAccess()
             guard call.isOn, !setup.isOn else { return }
-            var asked: [(Asked, String)] = [(.tidy, "Tidy my Desktop"), (.setUp, "Set up today again")]
-            if blind { asked.append((.access, "Let you see my tabs")) }
-            asked.append((.nothing, "Never mind"))
+            let asked = whatYouCanAsk(blind: blind)
             menu = asked.map(\.0)
             say(Lines.youCalled(), buttons: BubbleButton.picks(asked.map(\.1)))
         }
@@ -1418,21 +1532,60 @@ final class ManagerHost: ObservableObject {
         guard menu.indices.contains(place) else { return }
         let asked = menu[place]
         menu = []
+        // Asked of him on the desk (a click on him), not on a call.
+        let onDesk = !call.isOn && whereabouts.place == .desk
         switch asked {
+        case .skip:
+            answer(.fiveMore)
+        case .quit:
+            quitTheDay()
         case .tidy:
-            say(Lines.tidyOnIt)
-            call.hangUp(after: 1.2, then: { [weak self] in self?.tidyTheDesktop() })
+            if onDesk {
+                say(Lines.tidyOnItHere, pose: .idle)
+                then(1.2) { $0.tidyOnTheDesk() }
+            } else {
+                say(Lines.tidyOnIt)
+                call.hangUp(after: 1.2, then: { [weak self] in self?.tidyTheDesktop() })
+            }
         case .setUp:
-            Task { @MainActor in
-                let blind = await needsAccess()
-                guard call.isOn else { return }
-                setup.begin(sites: blockList, firstTime: false, needsAccess: blind) { self.setUp($0) }
+            if onDesk {
+                // Setting the day up is a call: he says so, goes up and rings.
+                say(Lines.callingYou, pose: .idle)
+                then(1.6) { $0.ringToSetUp() }
+            } else {
+                Task { @MainActor in
+                    let blind = await needsAccess()
+                    guard call.isOn else { return }
+                    setup.begin(sites: blockList, firstTime: false, needsAccess: blind) { self.setUp($0) }
+                }
             }
         case .access:
-            say(Lines.accessOnIt, thenLeave: 2.5)
+            say(Lines.accessOnIt, thenLeave: 2.5, pose: .idle)
             askMacOS()
         case .nothing:
-            say(Lines.neverMind, thenLeave: 1.5)
+            // On the desk he says nothing and goes back to his spot.
+            if onDesk { settle() } else { say(Lines.neverMind, thenLeave: 1.5, pose: .idle) }
+        }
+    }
+
+    /// Runs `next` a moment after something he said on the desk, unless anything newer
+    /// has happened there since.
+    private func then(_ seconds: TimeInterval, _ next: @escaping @MainActor (ManagerHost) -> Void) {
+        let mine = deskTurn
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(seconds / speed * 1000)))
+            guard deskTurn == mine else { return }
+            next(self)
+        }
+    }
+
+    /// Asked for on the desk: he walks to his spot and files the Desktop, then rests there.
+    private func tidyOnTheDesk() {
+        guard whereabouts.place == .desk, !call.isOn else { return }
+        Task { @MainActor in
+            out("manager: tidying the Desktop, as asked")
+            _ = await DeskPetHost.shared.tidyFromDesk(Self.tidyInstruction)
+            self.settle()
         }
     }
 
@@ -1716,13 +1869,16 @@ final class ManagerHost: ObservableObject {
             // start of each day. A practice run saves nothing.
             ringToSetUp()
         case "/callme":
-            // /callme calls him, as a click on him or on the notch does.
+            // /callme calls him, as a click on the notch does.
             callMe()
+        case "/click":
+            // /click: a click on him out on the desk. He asks what you need right there.
+            askOnTheDesk()
         case "/floor":
             // /floor: he walks the floor now, as he does now and then in a calm session.
             walkTheFloor()
         case "/office":
-            // /office: he goes back to the office now, as he does after a few quiet minutes at his spot.
+            // /office: he goes back to the office now, as he does after a quiet minute at his spot.
             goToTheOffice()
         case "/duty":
             setOnDuty(value("on") == "yes")

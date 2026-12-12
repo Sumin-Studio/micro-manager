@@ -136,15 +136,16 @@ public struct Rounds: Sendable {
     }
 }
 
-/// His office: the notch, with him out of sight. He lives on your screen while something
-/// is going on. After a few quiet minutes at his spot he says he is going back to the
-/// office and leaves, so that he is not on the screen all the time (the user, 12 Dec 2026:
-/// "if nothing happens in a while, maybe after a few minutes ... 'Hey, I'm going back to
-/// the office'"). Nothing of him is drawn while he is there. He comes back down when you
-/// drift, on his rounds, and after a call. This says when he goes.
+/// His office: the notch, where he sits small and watches. He lives on your screen while
+/// something is going on. After a quiet minute at his spot he says he is going back to
+/// the office and jumps up into the notch, so that he is not on the desktop all the time.
+/// The user, 12 Dec 2026: "if nothing happens in a while ... 'Hey, I'm going back to the
+/// office'", and after trying three minutes: "the pet should idle on the page for like a
+/// minute, and then after a minute, it jumps back". He comes back down when you drift, on
+/// his rounds, and after a call. This says when he goes.
 public struct Office: Sendable {
     /// How long he sits at his spot with nothing happening before he goes, in real seconds.
-    public static let quietFor: TimeInterval = 3 * 60
+    public static let quietFor: TimeInterval = 60
     /// Due while something is going on, he asks again this much later.
     public static let retry: TimeInterval = 30
 

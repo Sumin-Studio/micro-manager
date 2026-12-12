@@ -66,7 +66,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
         field.focusRingType = .none
         field.usesSingleLineMode = false
         field.lineBreakMode = .byWordWrapping
-        field.maximumNumberOfLines = 4
+        field.maximumNumberOfLines = Self.mostLines
         field.cell?.wraps = true
         field.cell?.isScrollable = false
         field.delegate = self
@@ -199,6 +199,16 @@ final class TextBox: NSView, NSTextFieldDelegate {
     /// The size the box wants for what it shows now.
     private(set) var wantedSize = NSSize(width: 150, height: 31)
 
+    /// The most lines of his words the box shows. His longest line (the day's report) is five.
+    private static let mostLines = 6
+
+    /// A text field with room between its lines draws one line fewer than fit in the height
+    /// the words measure: a two-line sentence lost its second line ("Help me understand how
+    /// x.com gets the", and nothing after). It needs this much more, measured by drawing
+    /// two, three and four lines off screen. The field takes it from the room under the
+    /// words, so the box stays the size it was.
+    private var spare: CGFloat { style.textLineSpacing > 0 ? style.textLineSpacing + 2 : 0 }
+
     private func measure(_ string: String, _ font: NSFont, width: CGFloat) -> NSSize {
         var attributes: [NSAttributedString.Key: Any] = [.font: font]
         if font == self.font, style.textLineSpacing > 0 { attributes[.paragraphStyle] = paragraph }
@@ -215,7 +225,7 @@ final class TextBox: NSView, NSTextFieldDelegate {
         let shown = field.stringValue.isEmpty ? placeholder : field.stringValue
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
         var textSize = measure(shown.isEmpty ? " " : shown, font, width: inner)
-        textSize.height = min(max(textSize.height, lineHeight), (lineHeight + style.textLineSpacing) * 4)
+        textSize.height = min(max(textSize.height, lineHeight), (lineHeight + style.textLineSpacing) * CGFloat(Self.mostLines))
         var width = textSize.width
         var height = textSize.height + padY * 2
         if !caption.isHidden {
@@ -279,11 +289,12 @@ final class TextBox: NSView, NSTextFieldDelegate {
             inner.size.height -= places.height + chipTop
         }
         if caption.isHidden {
-            field.frame = inner
+            field.frame = NSRect(x: inner.minX, y: inner.minY - spare, width: inner.width, height: inner.height + spare)
         } else {
             let captionHeight = measure(caption.stringValue, captionFont, width: inner.width - 4).height
             caption.frame = NSRect(x: inner.minX, y: inner.maxY - captionHeight, width: inner.width, height: captionHeight)
-            field.frame = NSRect(x: inner.minX, y: inner.minY, width: inner.width, height: inner.height - captionHeight - 3)
+            field.frame = NSRect(x: inner.minX, y: inner.minY - spare, width: inner.width,
+                                 height: inner.height - captionHeight - 3 + spare)
         }
     }
 

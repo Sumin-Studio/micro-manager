@@ -10,6 +10,20 @@ The user tried the first installed build and said the flow was wrong: old UI, an
 
 Later the same day the user asked what decides between a call and the screen, and settled it: "it's a pet that lives on your screen, so calls should be really for setting things up." So he no longer calls when you drift. He asks, tells you off and closes the tab out on the desk. After three quiet minutes at his spot he says on a short call that he is going back to the office, and leaves the screen (`Office` in ManagerKit). In the office nothing of him is drawn. That, and stopping the notch copy of him from drawing while he is on the desk, is the fix for the idle processor use (it was a fifth of a core: two 3D views, both always drawing). The hang-up button is red now, and his breath of smoke comes out in front of his face.
 
+Then the user tested on the MacBook and cut it down hard (still 12 Dec 2026). "This is being way too careful. If I get caught on X, 3, 2, 1, countdown, close ... way too many dialogue boxes as well, way too many chances, and way too much explanation ... Is my manager giving me 10,000 outs? No, he just calls me out and changes it. Even the writing style, it's very overly too much. It's just: say straight to the point." So:
+
+- **Caught.** About five seconds on a banned site and he runs to the window, says a few words, counts 3, 2, 1 and shuts it (`Ladder` in ManagerKit: 5, 7, 10). No side-eye, no telling-off, nothing to answer, no "Reopen", no words after. He walks back to his spot.
+- **His lines** are a few words each (`Lines`).
+- **Skips and "I quit"** are in the list you get by clicking him, and nowhere else. "This is work" is gone.
+- **The office** is the notch with him in it, small, watching. One quiet minute at his spot, "Back to the office." in his bubble, and up he jumps. No call for it.
+- **A click on him** is answered on the desk, not on a call.
+- **He is 240 points tall** on the desk (1.5 times what he was).
+- **Full screen:** no Dock, so he drops to the bottom of the screen and hops back when it returns (`Dock.isCovered`, by window geometry).
+- **The call's chat** moves up as one smooth spring.
+- **His desk box** was dropping the last line of any sentence that wrapped. Fixed in `TextBox`.
+
+Not seen on a screen by the agent that built it: only the tests and the build. Not measured: the lag on the call screen the user mentioned, and the processor use with him drawn in the notch.
+
 Not done yet: typing an answer on the call (there is no design for a typing box), so a site outside the six kinds cannot be banned from the call. Deleting the switched-off code. Seeing the new flow on a real notch.
 
 Everything below is the history up to that point. Where it says "focus session" or "hub", read it as how things were.

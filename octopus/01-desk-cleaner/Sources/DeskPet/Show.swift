@@ -286,6 +286,56 @@ final class Show {
         spot = bottom
     }
 
+    /// The Dock has gone from under him. He hangs there for `hang` seconds with a surprised
+    /// look, then falls straight down to `bottom` in `seconds` (the time to the landing mark
+    /// in his `emerge` clip, so the clip lands as he does). False if a walk took over.
+    func fall(to bottom: NSPoint, hang: Double, in seconds: Double) async -> Bool {
+        walkTurn += 1
+        let mine = walkTurn
+        stage.isAway = true
+        let top = spot
+        stage.sprite.pose = .startle
+        await pause(hang)
+        guard walkTurn == mine else { return false }
+        stage.sprite.pose = .emerge
+        let began = CACurrentMediaTime()
+        let duration = max(seconds, 0.1)
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / duration)
+            // Gravity: slow at first, fast at the bottom.
+            spot = NSPoint(x: top.x, y: top.y + (bottom.y - top.y) * t * t)
+            stage.placeBox()
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
+            if walkTurn != mine { return false }
+        }
+        spot = bottom
+        return true
+    }
+
+    /// The Dock is back: he hops up onto it, to `top`. False if a walk took over.
+    func hop(to top: NSPoint) async -> Bool {
+        walkTurn += 1
+        let mine = walkTurn
+        stage.isAway = true
+        let start = spot
+        let began = CACurrentMediaTime()
+        let duration = 0.3
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / duration)
+            // Up fast and over the edge, then down onto it.
+            let risen = 1 - (1 - t) * (1 - t)
+            spot = NSPoint(x: start.x + (top.x - start.x) * risen,
+                           y: start.y + (top.y - start.y) * risen + sin(t * .pi) * 16)
+            stage.placeBox()
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
+            if walkTurn != mine { return false }
+        }
+        spot = top
+        return true
+    }
+
     /// He crouches for `crouch` seconds (the time to the take-off mark in his `retreat`
     /// clip), then springs straight up to `top`, fast at first and slowing as he goes in.
     func springUp(to top: NSPoint, crouch: Double, rise: Double) async {

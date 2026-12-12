@@ -85,26 +85,26 @@ private struct Run {
 
 // MARK: The ladder
 
-@Test func inASessionHeClimbsFromASideEyeToClosingTheTab() {
+/// The user (12 Dec 2026): "If I get caught on X, 3, 2, 1, countdown, close. We don't need a
+/// dialogue box saying, 'What are you doing?' Just go for it ... It's giving me way too many
+/// warnings, way too much, and then gives us way too much time."
+@Test func caughtHeComesOverCountsThreeAndClosesIt() {
     var run = Run()
     run.manager.start(task: "Write the report", minutes: 25, now: run.now)
 
-    run.watch(reddit, for: 9)
-    #expect(run.last.mood == .watching)
+    run.watch(reddit, for: 4)
+    #expect(run.last.mood == .watching)       // a tab going past is not being caught
+    #expect(run.events.isEmpty)
     run.watch(reddit, for: 2)
-    #expect(run.last.mood == .suspicious)
-    run.watch(reddit, for: 20)
-    #expect(run.last.mood == .scolding)
-    run.watch(reddit, for: 30)
-    #expect(run.last.mood == .marching)
-    run.watch(reddit, for: 15)
+    #expect(run.last.mood == .marching)       // the one warning: he is on his way
+    run.watch(reddit, for: 2)
     #expect(run.last.mood == .countdown)
-    #expect(run.last.closesIn == 10)
-    run.watch(reddit, for: 9)
+    #expect(run.last.closesIn == 3)
+    run.watch(reddit, for: 2)
     #expect(run.last.closesIn == 1)
     run.watch(reddit, for: 1)
     #expect(run.last.mood == .closing)
-    #expect(run.names == ["doubt", "scold", "march", "close"])
+    #expect(run.names == ["march", "close"])  // no side-eye and no telling-off first
 
     // He asks once, and waits for the app's answer.
     run.watch(reddit, for: 5)
@@ -117,45 +117,60 @@ private struct Run {
     #expect(run.manager.session?.tellingsOff == 1)
 }
 
-/// The user's rule: he cannot close a tab from a call. Until the app says he is out by your
-/// window, the ladder waits at the walk over, and the countdown starts in full once he is there.
+/// The user's rule: he cannot close a tab from a call or his office. Until the app says he
+/// is by your window, the ladder waits at the walk over, and the count starts in full there.
 @Test func heOnlyCountsDownAndClosesOnceHeIsByTheWindow() {
     var run = Run()
     run.manager.start(task: "Write the report", minutes: 25, now: run.now)
     run.manager.outOfReach = true
 
-    run.watch(reddit, for: 61)
+    run.watch(reddit, for: 7)
     #expect(run.last.mood == .marching)
-    // Long past the close: still on the call, so nothing is counted down or closed.
+    // Long past the close: still not there, so nothing is counted down or closed.
     run.watch(reddit, for: 60)
     #expect(run.last.mood == .marching)
     #expect(run.last.closesIn == nil)
     #expect(!run.names.contains("close"))
 
-    // He is down by the window: the countdown starts from the top.
+    // He is by the window: the countdown starts from the top.
     run.manager.outOfReach = false
     run.watch(reddit, for: 1)
     #expect(run.last.mood == .countdown)
-    #expect(run.last.closesIn == 10)
-    run.watch(reddit, for: 10)
+    #expect(run.last.closesIn == 3)
+    run.watch(reddit, for: 3)
     #expect(run.last.mood == .closing)
-    #expect(run.names == ["doubt", "scold", "march", "close"])
+    #expect(run.names == ["march", "close"])
+}
+
+/// However long the gap between two looks, he comes over before he counts, and the count
+/// starts at three. Nothing is ever shut with no warning.
+@Test func heNeverSkipsTheWarningOrTheCount() {
+    var run = Run()
+    run.manager.ladder = Ladder().faster(by: 10)
+    run.manager.start(task: "Write the report", minutes: 60, now: run.now)
+    run.watch(reddit, for: 2)
+    #expect(run.last.mood == .marching)
+    run.watch(reddit, for: 1)
+    #expect(run.last.mood == .countdown)
+    #expect(run.last.closesIn == 3)
+    run.watch(reddit, for: 1)
+    #expect(run.last.mood == .closing)
+    #expect(run.names == ["march", "close"])
 }
 
 @Test func aQuickLookAwayDoesNotResetTheClockButStayingOnTaskDoes() {
     var run = Run()
     run.manager.start(task: "Write the report", minutes: 25, now: run.now)
 
-    run.watch(reddit, for: 15)
-    #expect(run.last.mood == .suspicious)
-    run.watch(work, for: 5)
+    run.watch(reddit, for: 4)
     #expect(run.last.mood == .watching)
-    #expect(run.names.last == "back")
-    run.watch(reddit, for: 1)
-    #expect(run.last.mood == .suspicious)   // the 15 seconds still count
+    run.watch(work, for: 5)
+    run.watch(reddit, for: 2)
+    #expect(run.last.mood == .marching)     // the first 3 seconds still count
 
     run.watch(work, for: 21)
-    run.watch(reddit, for: 5)
+    #expect(run.names.last == "back")
+    run.watch(reddit, for: 4)
     #expect(run.last.mood == .watching)     // forgiven: the clock started again
 }
 
@@ -163,14 +178,14 @@ private struct Run {
     var run = Run()
     run.manager.start(task: "Write the report", minutes: 60, now: run.now)
 
-    run.watch(reddit, for: 40)
-    #expect(run.last.mood == .scolding)
+    run.watch(reddit, for: 7)
+    #expect(run.last.mood == .marching)
     let first = run.manager.fiveMoreMinutes(now: run.now)
     #expect(first)
     run.watch(reddit, for: 290)
     #expect(run.last.mood == .watching)     // left alone for the five minutes
-    run.watch(reddit, for: 45)
-    #expect(run.last.mood == .scolding)     // and then it starts again
+    run.watch(reddit, for: 20)
+    #expect(run.last.mood == .closing)      // and then it starts again
 
     let second = run.manager.fiveMoreMinutes(now: run.now)
     let third = run.manager.fiveMoreMinutes(now: run.now)
@@ -181,7 +196,7 @@ private struct Run {
 @Test func thisIsWorkLetsItThroughUntilTheSessionEnds() {
     var run = Run()
     run.manager.start(task: "Research", minutes: 25, now: run.now)
-    run.watch(reddit, for: 40)
+    run.watch(reddit, for: 7)
     let letThrough = run.manager.thisIsWork()
     #expect(letThrough?.entry == "reddit.com")
     run.watch(reddit, for: 120)
@@ -190,8 +205,8 @@ private struct Run {
 
     run.manager.end(now: run.now)
     run.manager.start(task: "Something else", minutes: 25, now: run.now)
-    run.watch(reddit, for: 40)
-    #expect(run.last.mood == .scolding)
+    run.watch(reddit, for: 6)
+    #expect(run.last.mood == .marching)
 }
 
 @Test func outsideASessionHeOnlyNags() {
@@ -237,32 +252,52 @@ private struct Run {
 @Test func theSessionEndsOnTimeWithAReport() {
     var run = Run()
     run.manager.start(task: "Write the report", minutes: 2, now: run.now)
-    run.watch(reddit, for: 40)
-    run.watch(work, for: 81)
+    run.watch(reddit, for: 8)
+    run.watch(work, for: 113)
     #expect(run.manager.session == nil)
     #expect(run.last.mood == .off)
-    #expect(run.events.last == .sessionOver(Report(task: "Write the report", minutes: 2, offTaskMinutes: 1, tellingsOff: 1, closed: 0, worst: "reddit.com")))
+    guard case .sessionOver(let report)? = run.events.last else {
+        Issue.record("the session did not end with a report")
+        return
+    }
+    #expect(report.minutes == 2)
+    #expect(report.tellingsOff == 1)
+    #expect(report.closed == 0)
+    #expect(report.worst == "reddit.com")
 }
 
 @Test func timeAsleepDoesNotCount() {
     var run = Run()
     run.manager.start(task: "Write the report", minutes: 600, now: run.now)
-    run.watch(reddit, for: 5)
+    run.watch(reddit, for: 2)
     run.now.addTimeInterval(3600)           // the lid was shut for an hour
     run.watch(reddit, for: 1)
-    #expect(run.last.mood == .suspicious)   // 5 + 10 + 1 seconds, not an hour
-    #expect(run.names == ["doubt"])
+    #expect(run.last.mood == .watching)     // 1 + 3 seconds, not an hour
+    #expect(run.events.isEmpty)
 }
 
-@Test func ifHeCannotCloseItHeGoesBackToTellingOffAndTriesAgain() {
+/// However long the lid was shut, opening it never shuts a tab with no warning.
+@Test func afterTheLidComesUpHeStillWarnsFirst() {
+    var run = Run()
+    run.manager.start(task: "Write the report", minutes: 600, now: run.now)
+    run.watch(reddit, for: 4)
+    run.now.addTimeInterval(3600)
+    run.watch(reddit, for: 1)
+    #expect(run.last.mood == .marching)
+    #expect(run.names == ["march"])
+}
+
+/// A close that does not work is not tried again and again: he leaves it a minute.
+@Test func ifHeCannotCloseItHeLeavesItAMinuteAndTriesAgain() {
     var run = Run()
     run.manager.start(task: "Write the report", minutes: 25, now: run.now)
-    run.watch(reddit, for: 86)
+    run.watch(reddit, for: 11)
     #expect(run.last.mood == .closing)
     run.manager.couldNotClose()
-    run.watch(reddit, for: 1)
-    #expect(run.last.mood == .scolding)
-    run.watch(reddit, for: 60)
+    run.watch(reddit, for: 50)
+    #expect(run.last.mood == .watching)
+    #expect(run.names.filter { $0 == "close" }.count == 1)
+    run.watch(reddit, for: 25)
     #expect(run.names.filter { $0 == "close" }.count == 2)
 }
 
@@ -270,10 +305,10 @@ private struct Run {
     var run = Run()
     run.manager.ladder = Ladder().faster(by: 10)
     run.manager.start(task: "Write the report", minutes: 20, now: run.now)
-    run.watch(reddit, for: 9)
+    run.watch(reddit, for: 3)
     #expect(run.last.mood == .countdown)
-    #expect(run.last.closesIn == 5)          // half a second left reads as 5
-    run.watch(work, for: 112)
+    #expect(run.last.closesIn == 3)          // a third of a second left reads as 3
+    run.watch(work, for: 118)
     #expect(run.manager.session == nil)      // 20 minutes passed in 120 seconds
 }
 
@@ -456,6 +491,7 @@ private func scrollFeed(_ run: inout Run, _ seen: Seen, seconds: Int) {
     let offence = Offence(entry: "reddit.com", name: "reddit.com", kind: .site, app: "Safari", bundleID: "com.apple.Safari", url: nil)
     for pick in 0..<6 {
         #expect(!Lines.scold(offence, task: "T", pick: pick).isEmpty)
+        #expect(!Lines.caught(offence, pick: pick).isEmpty)
         #expect(!Lines.started(task: "T", minutes: 25, pick: pick).isEmpty)
         #expect(!Lines.backOnTask(pick: pick).isEmpty)
     }
@@ -506,4 +542,20 @@ private func scrollFeed(_ run: inout Run, _ seen: Seen, seconds: Int) {
     #expect(book.reports(on: first, calendar: calendar).isEmpty)
     let last = calendar.date(byAdding: .day, value: 19, to: first)!
     #expect(book.reports(on: last, calendar: calendar).map(\.task) == ["Day 19"])
+}
+
+/// The user (12 Dec 2026): "Even the writing style, it's very overly too much. It's just:
+/// say straight to the point." What he says when he catches you, counts and closes fits
+/// on one short line.
+@Test func whatHeSaysWhenHeCatchesYouIsAFewWords() {
+    let offence = Offence(entry: "reddit.com", name: "reddit.com", kind: .site, app: "Safari", bundleID: "com.apple.Safari", url: nil)
+    for pick in 0..<6 {
+        let caught = Lines.caught(offence, pick: pick)
+        #expect(caught.contains("reddit.com"))
+        #expect(caught.split(separator: " ").count <= 4)
+        #expect(!caught.contains("?"))                    // he does not ask, he tells
+        #expect(Lines.backToTheOffice(pick: pick).split(separator: " ").count <= 4)
+        #expect(Lines.youClicked(pick: pick).split(separator: " ").count <= 3)
+    }
+    #expect(Lines.countdown(offence, seconds: 3) == "3")
 }

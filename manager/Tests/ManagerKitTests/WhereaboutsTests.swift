@@ -140,7 +140,11 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
     #expect(office.leavesAt == nil)
 }
 
-@Test func afterAFewQuietMinutesHeGoesBackToTheOffice() {
+@Test func aQuietMinuteIsHowLongHeSits() {
+    #expect(Office.quietFor == 60)
+}
+
+@Test func afterAQuietMinuteHeGoesBackToTheOffice() {
     var office = Office()
     office.sat(now: start)
     #expect(office.leavesAt == at(Office.quietFor))
@@ -181,6 +185,14 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
     for pick in 0..<4 {
         #expect(Lines.backToTheOffice(pick: pick).lowercased().contains("office"))
     }
-    #expect(!Lines.officeTopic.isEmpty)
+}
+
+@Test func aClickOnHimOnTheDeskGetsAQuestionAndNoCall() {
+    for pick in 0..<3 {
+        #expect(Lines.youClicked(pick: pick).contains("?"))
+        #expect(!Lines.youClicked(pick: pick).lowercased().contains("called"))
+    }
+    #expect(!Lines.tidyOnItHere.lowercased().contains("coming down"))
+    #expect(Lines.callingYou.lowercased().contains("call"))
 }
 

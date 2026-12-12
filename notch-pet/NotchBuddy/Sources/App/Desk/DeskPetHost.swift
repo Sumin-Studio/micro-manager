@@ -74,6 +74,8 @@ final class DeskPetHost: ObservableObject {
         }
         summon.onChoice = { [weak self] place in self?.onChoice(place) }
         summon.onClick = { [weak self] in self?.onClick() }
+        // His drop when a full-screen app takes the Dock away lands as his clip does.
+        summon.fallTime = { SceneAvatar.fall }
         // He lives on the desk: when he is done with something he rests at his spot.
         summon.staysOut = !Features.classic
         summon.start()
@@ -115,6 +117,9 @@ final class DeskPetHost: ObservableObject {
 
     /// He is out, at his spot, with nothing on.
     var isResting: Bool { summon?.isResting ?? false }
+
+    /// He is out and standing somewhere, not on his way: he can be given words.
+    var isStanding: Bool { summon?.isStanding ?? false }
 
     /// He comes out at his spot with no drop and no walk. False if he is busy.
     func comeOut() -> Bool { summon?.comeOut() ?? false }

@@ -5,6 +5,8 @@ import SwiftUI
 /// What you can say back to him.
 enum ManagerAnswer: String, CaseIterable {
     case fiveMore, thisIsWork, blockIt, reopen
+    /// "I quit": you are done working for today, and he stops watching.
+    case quit
     /// About the Desktop: leave the mess, or file it without waiting for the count.
     case leaveIt, doItNow
     /// A pick from a list he gave, by its place: the setup call's answers and the call you
@@ -34,6 +36,7 @@ enum ManagerAnswer: String, CaseIterable {
         case .thisIsWork: return "briefcase.fill"
         case .blockIt:    return "hand.raised.fill"
         case .reopen:     return "arrow.uturn.backward"
+        case .quit:       return "moon.fill"
         case .leaveIt:    return "hand.wave.fill"
         case .doItNow:    return "bolt.fill"
         case .pick1, .pick2, .pick3, .pick4: return "chevron.right"

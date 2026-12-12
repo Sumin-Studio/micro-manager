@@ -349,6 +349,7 @@ extension ManagerAnswer {
         case .thisIsWork: return "This is work."
         case .blockIt:    return "Fair. Block it."
         case .reopen:     return "Can I have it back?"
+        case .quit:       return "I quit."
         case .leaveIt:    return "Leave it."
         case .doItNow:    return "Do it now."
         case .pick1, .pick2, .pick3, .pick4: return "That one."

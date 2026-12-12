@@ -97,6 +97,7 @@ public final class Summon {
         stage.box.onTyped = { [weak self] in self?.userTyped() }
         stage.onPutBack = { [weak self] in self?.putBack() }
         stage.onClick = { [weak self] in self?.onClick?() }
+        stage.onFloorMoved = { [weak self] old in self?.floorMoved(from: old) }
         stage.box.onChoice = { [weak self] in self?.chose($0) }
         stage.lastTidyCount = { [weak self] in self?.lastTidyCount ?? 0 }
         listen.onWords = { [weak self] words in
@@ -354,6 +355,53 @@ public final class Summon {
     /// He is out, at his spot, with nothing on and nothing to say.
     public var isResting: Bool {
         state == .visiting && arrived && !stage.isAway && stage.box.isHidden
+    }
+
+    /// He is out and standing somewhere, not on his way: he can be given words.
+    public var isStanding: Bool {
+        state == .visiting && arrived && !falling
+    }
+
+    /// How long his drop takes when the Dock goes from under him: the time to the landing
+    /// mark in his `emerge` clip, which the host knows.
+    public var fallTime: () -> Double = { 0.4 }
+    /// True while he drops to the bottom of the screen or hops back up onto the Dock.
+    private var falling = false
+
+    /// The line he stands on moved while he was at home on it: a full-screen app came to
+    /// the front and took the Dock away, or left and brought it back. He looks surprised
+    /// and drops to the bottom of the screen, or hops back up, and goes on as he was. The
+    /// user (12 Dec 2026): "he'll drop to the bottom of the screen because he can't stand
+    /// on anything ... a funny little animation of him dropping on the screen, a little
+    /// surprise face".
+    private func floorMoved(from old: NSRect) {
+        let home = stage.home
+        // Only while he is standing there with nothing on. Otherwise he is just put on it.
+        guard state == .visiting, arrived, !falling else {
+            stage.sprite.frame = home
+            return
+        }
+        falling = true
+        visitTurn += 1
+        let mine = visitTurn
+        let was = stage.sprite.pose
+        let target = NSPoint(x: home.midX, y: home.midY)
+        out(home.minY < old.minY ? "the Dock went: he drops" : "the Dock is back: he hops up")
+        Task { @MainActor in
+            let done = home.minY < old.minY
+                ? await show.fall(to: target, hang: 0.28, in: fallTime())
+                : await show.hop(to: target)
+            falling = false
+            // A visit or a walk took over on the way: that is where he is going now.
+            guard done, visitTurn == mine, state == .visiting else { return }
+            // He gets his balance back before he goes on as he was.
+            if home.minY < old.minY { try? await Task.sleep(for: .milliseconds(260)) }
+            guard visitTurn == mine, state == .visiting else { return }
+            // Unless he was given another pose on the way down.
+            if stage.sprite.pose == .emerge || stage.sprite.pose == .startle { stage.sprite.pose = was }
+            stage.isAway = false
+            stage.place()
+        }
     }
 
     /// He comes out at his spot by the Dock, with no drop and no walk, and rests there.

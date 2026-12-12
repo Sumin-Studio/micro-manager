@@ -302,7 +302,11 @@ final class IslandWindowController: NSWindowController {
                            || (AppState.shared.view == .prompt && AppState.shared.stateOverride == .thinking)
                            || ManagerCall.shared.holdsTheIsland }
         // While the manager is cross he stays in the compact island, so the telling-off is seen.
-        fsm.staysPetit = { AppState.shared.managerState?.keepsOwnColour == true }
+        // And he stays in it for as long as he is in his office, watching (`ManagerHost.refresh`).
+        fsm.staysPetit = {
+            guard let look = AppState.shared.managerState else { return false }
+            return look.keepsOwnColour || !Features.classic
+        }
 
     }
 

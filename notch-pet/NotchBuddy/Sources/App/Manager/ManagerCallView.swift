@@ -296,11 +296,23 @@ private struct CallChat: View {
     @ObservedObject var call: ManagerCall
     /// The chat keeps the last few lines, and shows as many of the newest as fit whole.
     private static let kept = 6
+    /// Between the lines and your answers.
+    private static let gap: CGFloat = 14
+    /// How the chat moves: every line slides the same way, with no bounce.
+    private static let move = Animation.spring(duration: 0.4, bounce: 0)
+    /// The room your answers took the last time there were any, the gap above them too.
+    /// It stays kept for them while there are none (you have just picked, he is typing),
+    /// so the lines only ever move up. Given back to the lines each time, older lines slid
+    /// down into the room and straight back out again as his next question came, and the
+    /// user (12 Dec 2026): "It moves up, but it doesn't move up smoothly ... something
+    /// weird happens there."
+    @State private var answersRoom: CGFloat = 0
 
     var body: some View {
         let lines = Array((call.call?.messages ?? []).suffix(Self.kept))
-        VStack(spacing: 14) {
-            ChatColumn(top: Cosy.Space.paneTop, spacing: Cosy.Space.lineGap) {
+        VStack(spacing: Self.gap) {
+            ChatColumn(top: Cosy.Space.paneTop, spacing: Cosy.Space.lineGap,
+                       kept: call.replies.isEmpty ? answersRoom : 0) {
                 ForEach(lines) { line in
                     CallLine(message: line)
                         .transition(.asymmetric(insertion: .offset(y: 10).combined(with: .opacity), removal: .opacity))
@@ -314,24 +326,29 @@ private struct CallChat: View {
             .clipped()
             if !call.replies.isEmpty {
                 CosyChoices(replies: call.replies, choose: { call.choose($0) }, card: false)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { answersRoom = $0 + Self.gap }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
         }
         .padding(.horizontal, Cosy.Space.paneSide)
         .padding(.bottom, Cosy.Space.paneSide)
-        .animation(.spring(response: 0.35, dampingFraction: 0.82), value: lines.last?.id)
-        .animation(.easeOut(duration: 0.2), value: call.typing)
-        .animation(.easeOut(duration: 0.2), value: call.replies)
+        .animation(Self.move, value: lines.last?.id)
+        .animation(Self.move, value: call.typing)
+        .animation(Self.move, value: call.replies)
     }
 }
 
 /// The chat's lines from the top down, the first `top` below the pane's edge, as long as they
 /// fit. Once they do not, the newest stay at the bottom and only the lines that fit whole are
-/// shown: no line is ever cut or faded at the top.
+/// shown: no line is ever cut or faded at the top. `kept` at the bottom is not for lines.
+///
+/// A line that no longer fits waits just above the pane, out of sight, so it slides up and
+/// out with the others as they move up. (It used to wait far above, and shot off.)
 private struct ChatColumn: Layout {
     let top: CGFloat
     let spacing: CGFloat
+    var kept: CGFloat = 0
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 300
@@ -345,20 +362,21 @@ private struct ChatColumn: Layout {
         var shown = 0, used: CGFloat = 0
         for height in heights.reversed() {
             let more = used + height + (shown > 0 ? spacing : 0)
-            if more > bounds.height - top { break }
+            if more > bounds.height - top - kept { break }
             used = more
             shown += 1
         }
         if shown == 0, !heights.isEmpty { shown = 1; used = heights.last! }
         let first = heights.count - shown
+        // Older lines wait out of sight just above the pane, the newest of them nearest.
+        var above = bounds.minY
+        for place in stride(from: first - 1, through: 0, by: -1) {
+            above -= heights[place] + spacing
+            subviews[place].place(at: CGPoint(x: bounds.minX, y: above), proposal: ProposedViewSize(width: bounds.width, height: heights[place]))
+        }
         var y = bounds.minY + top
-        for (place, view) in subviews.enumerated() {
-            guard place >= first else {
-                // Older lines wait out of sight, above the pane.
-                view.place(at: CGPoint(x: bounds.minX, y: bounds.minY - 2000), proposal: ProposedViewSize(width: bounds.width, height: heights[place]))
-                continue
-            }
-            view.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: heights[place]))
+        for place in first..<heights.count {
+            subviews[place].place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: heights[place]))
             y += heights[place] + spacing
         }
     }

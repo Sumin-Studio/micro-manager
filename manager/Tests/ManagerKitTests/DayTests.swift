@@ -49,6 +49,18 @@ private func at(_ hour: Int, _ minute: Int = 0, day: Int = 12) -> Date {
     #expect(DayPlan.isOwed(plan, now: at(5, day: 13), calendar: utc))
 }
 
+@Test func quittingEndsTodaysHoursAndHeDoesNotRingAgainUntilTomorrow() {
+    var plan = DayPlan(starts: at(9), ends: at(17), calendar: utc)
+    plan.stop(at: at(11))
+    #expect(!plan.isOn(at: at(11)))
+    #expect(!DayPlan.isOwed(plan, now: at(12), calendar: utc))
+    #expect(DayPlan.isOwed(plan, now: at(8, day: 13), calendar: utc))
+    // Hours that are over already stay as they were.
+    var done = DayPlan(starts: at(9), ends: at(10), calendar: utc)
+    done.stop(at: at(11))
+    #expect(done.ends == at(10))
+}
+
 @Test func aPlanSurvivesBeingSaved() throws {
     let plan = DayPlan(starts: at(9), ends: at(17), calendar: utc)
     let back = try JSONDecoder().decode(DayPlan.self, from: JSONEncoder().encode(plan))
