@@ -6,6 +6,18 @@ A Mac pet that lives on your desk. One native Swift app, one character, and one 
 
 The character is a 3D cat in a suit, built into the app. His call and his speech bubbles follow the cosy design system in [notch-pet/docs/DESIGN-SYSTEM.md](notch-pet/docs/DESIGN-SYSTEM.md).
 
+## Download
+
+Get `Meow-ager-<version>.dmg` from [Releases](https://github.com/Sumin-Studio/micro-manager/releases). It needs macOS 15 or later, on Apple silicon or Intel.
+
+1. Open the disk image and drag Meow-ager onto Applications.
+2. Open Meow-ager. It is not checked by Apple, so the first time macOS says it cannot check it: click Done, then in System Settings > Privacy & Security scroll down to the line about Meow-ager, click Open Anyway and confirm. Only once.
+3. He rings. Pick your hours and your banned sites, and say Allow it when he asks to see your tabs.
+
+Tidying the Desktop uses your own Claude Code, signed in with your own account. Everything else works without it.
+
+To make the download: `./scripts/release.sh` writes `dist/Meow-ager-<version>.dmg` (the version is `CFBundleShortVersionString` in `notch-pet/NotchBuddy/project.yml`), and `--draft` also puts it on a draft GitHub release that nobody sees until it is published. With a paid Apple Developer account it signs and notarizes too, so the warning goes away (see the top of the script).
+
 ## How it works
 
 - **The setup call.** The first time you open the app, and at the start of each day, the notch rings and opens into his call. He asks two things, and you answer by picking from the list under the chat: how long you are working today, and what to keep you off. The banned sites are remembered, so most days that is "Keep these". "Let me pick" goes through six kinds of site (social, video, news, shopping, games, chat) one at a time. If macOS has not let him see your tabs yet, he asks once more, and the macOS prompts only show if you say "Allow it".

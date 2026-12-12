@@ -112,8 +112,12 @@ sign() {
     security unlock-keychain -p "$(cat "$KEYCHAIN_PASS_FILE")" "$KEYCHAIN"
     keychain_args=(--keychain "$KEYCHAIN")
   fi
+  # The hardened runtime and the entitlements (Apple Events for the browsers and Finder,
+  # the microphone) as scripts/release.sh signs the download, so this copy runs the way
+  # other people's does.
   codesign --force --sign "$identity" ${keychain_args[@]+"${keychain_args[@]}"} \
-    --identifier "$BUNDLE_ID" --timestamp=none "$app"
+    --identifier "$BUNDLE_ID" --timestamp=none \
+    --options runtime --entitlements "$PROJECT/Resources/Coucou.entitlements" "$app"
   codesign --verify --strict "$app" || die "the signature on $app does not check out"
   if [ "$identity" = "-" ]; then
     say "Signed ad hoc. It runs, but macOS will ask for Accessibility and your browser again"

@@ -91,14 +91,15 @@ final class DeskAvatarCharacter: CharacterView {
     private let model = DeskAvatarModel()
 
     /// The avatar draws its body at 0.3 of the view's width around the middle, so a
-    /// view of 360 points gives a body of 216. Simon chose 160 over 80 and 120, then,
+    /// view of 288 points gives a body of 173. Simon chose 160 over 80 and 120, then,
     /// after a day with it on his MacBook, asked for it bigger: "scale them up by 1.5"
     /// (12 Dec 2026), which was 240, and the same evening "its still too small scale him
-    /// up 1.5 again", which is 360. Try another with a launch argument, which is not
-    /// saved: `-deskSize 240`.
+    /// up 1.5 again", which was 360, and after that "reduce the size down a bit fo the
+    /// cat by x 0.8", which is 288. Try another with a launch argument, which is not
+    /// saved: `-deskSize 360`.
     static let side: CGFloat = {
         let asked = UserDefaults.standard.double(forKey: "deskSize")
-        return asked >= 40 && asked <= 600 ? CGFloat(asked) : 360
+        return asked >= 40 && asked <= 600 ? CGFloat(asked) : 288
     }()
 
     /// How far his 3D view reaches past his square on every side. His square is where
