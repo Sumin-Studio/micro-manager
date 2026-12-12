@@ -515,13 +515,34 @@ final class IslandWindowController: NSWindowController {
         switch m { case .hidden: return 0; case .compact: return 1; case .expanded: return 2 }
     }
 
+    /// How long the island takes to shrink.
+    static let foldTime: TimeInterval = 0.34
+    /// Goes up with each fold of a call, so an old fold's timer does nothing.
+    private var foldTurn = 0
+
     func setMode(_ mode: IslandMode) {
         let prev = state.mode
         guard mode != prev else { return }
         let shrinking = modeLevel(mode) < modeLevel(prev)
         let anim: Animation = shrinking
-            ? .timingCurve(0.45, 0, 0.2, 1, duration: 0.34)
+            ? .timingCurve(0.45, 0, 0.2, 1, duration: Self.foldTime)
             : .spring(response: 0.5, dampingFraction: 0.72)
+        // His call folds away looking like his call, not like the black island with him
+        // in it: said before the size changes, so the view never draws a frame between.
+        if prev == .expanded, state.view.isCall {
+            foldTurn += 1
+            let mine = foldTurn
+            state.callFolding = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.foldTime + 0.03) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.foldTurn == mine else { return }
+                    withAnimation(.easeOut(duration: 0.12)) { self.state.callFolding = false }
+                }
+            }
+        } else if state.callFolding {
+            foldTurn += 1
+            state.callFolding = false
+        }
         withAnimation(anim) { state.mode = mode }
         if mode == .expanded { SoundEngine.shared.play("open") }
         if prev == .expanded {
@@ -546,6 +567,14 @@ final class IslandWindowController: NSWindowController {
         guard fsm.isHeldOpen?() != true || keepsApprovalPending else { return }
         if !keepsApprovalPending { state.isPinned = false }
         finishedPinTimer?.cancel()
+        // His call goes straight back into the notch: no stop at the small black island on
+        // the way. If he stays up there to watch, `ManagerHost.callOver` shows him after.
+        if !Features.classic, state.mode == .expanded, state.view.isCall {
+            fsm.folded()
+            setMode(.hidden)
+            window?.resignKey()
+            return
+        }
         // Keep the FSM in step with what is on screen (home/coucou → petit now).
         fsm.collapse()
         setMode(.compact)
@@ -643,7 +672,9 @@ final class IslandWindowController: NSWindowController {
     @discardableResult
     private func handleIslandKey(_ event: NSEvent) -> Bool {
         let raw = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        let cmd = raw == .command
+        // The fork's shortcuts are part of its UI, which is off. The island only takes keys
+        // now for the settings page's "add a site", and those go to the box.
+        let cmd = raw == .command && Features.classic
 
         // ⌘→ — next pill
         if cmd && event.keyCode == 124 { cyclePill(by: +1); return true }
@@ -793,6 +824,12 @@ final class IslandWindowController: NSWindowController {
                 self.fsm.reveal()
                 self.quietReveal = false
             }
+        }
+
+        // A box in the island wants typing (the settings page's "add a site"): a panel
+        // that does not activate never becomes key by itself.
+        NotificationCenter.default.addObserver(forName: .islandTakeKeys, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.islandPanel.makeKey() }
         }
 
         // Collapse requests from views (OK button, etc.)
@@ -1352,6 +1389,7 @@ extension Notification.Name {
     static let islandAction     = Notification.Name("notchBuddy.islandAction")
     static let islandCollapse      = Notification.Name("notchBuddy.islandCollapse")
     static let islandRest          = Notification.Name("notchBuddy.islandRest")
+    static let islandTakeKeys      = Notification.Name("notchBuddy.islandTakeKeys")
     static let islandSendMessage   = Notification.Name("notchBuddy.islandSendMessage")
     static let islandNewConversation = Notification.Name("notchBuddy.islandNewConversation")
     static let islandToggleDiff           = Notification.Name("notchBuddy.islandToggleDiff")

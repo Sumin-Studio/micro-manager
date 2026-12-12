@@ -163,6 +163,10 @@ enum Cosy {
         static let stopEdge     = hex(0x6E2B20, 0.38)
         static let stopInk      = hex(0x6A2419)        // its icon, pressed in
         static let accentPicked = hex(0x2A9D90)        // accent/picked
+        // The settings page in the call. Not in the Figma yet: made from the colours above.
+        static let chip        = hex(0xFFF8E7)         // a small button on the pane: the bubble's cream
+        static let chipLine    = hex(0x7A6A55, 0.22)   // its thin line, the tab ink, faint
+        static let field       = hex(0xF4EEDC, 0.70)   // where you type: the glass's lower cream
     }
 
     /// Every shadow, as Figma has it on the frame: colour, blur and offset. Drop shadows fall
@@ -233,6 +237,11 @@ enum Cosy {
         static let choiceGap: CGFloat = 8       // the pointer to its words
         static let tagPad = EdgeInsets(top: 5, leading: 14, bottom: 5, trailing: 14)
         static let tabPad: CGFloat = 9
+        // The settings page.
+        static let chipPad = EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12)   // 29 tall with its words
+        static let chipGap: CGFloat = 6         // between small buttons
+        static let settingGap: CGFloat = 18     // between one setting and the next
+        static let settingName: CGFloat = 8     // a setting's name to what is under it
     }
 
     enum Corner {
@@ -545,9 +554,93 @@ private struct CosyPressed: View {
     }
 }
 
+/// A small button on the pane (the settings page): a cream pill with a faint line and
+/// small rounded words. `strong` is the one that does the thing you came for, in the
+/// name tag's yellow.
+struct CosyChipStyle: ButtonStyle {
+    var strong = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        CosyChip(configuration: configuration, strong: strong)
+    }
+}
+
+private struct CosyChip: View {
+    let configuration: ButtonStyle.Configuration
+    let strong: Bool
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        configuration.label
+            .font(Cosy.Words.small)
+            .foregroundColor(strong ? Cosy.Colour.tagInk : Cosy.Colour.ink)
+            .lineLimit(1)
+            .padding(Cosy.Space.chipPad)
+            .background(Capsule().fill(strong ? Cosy.Colour.tag : Cosy.Colour.chip))
+            .overlay(Capsule().strokeBorder(Cosy.Colour.chipLine, lineWidth: Cosy.Line.knob))
+            .contentShape(Capsule())
+            .opacity(enabled ? 1 : 0.45)
+            .brightness(hovering && enabled && !configuration.isPressed ? -0.03 : 0)
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .onHover { hovering = $0 }
+            .animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.12), value: hovering)
+    }
+}
+
+/// Things in a row that goes on to the next row when it runs out of width, each row
+/// starting at the left: the small buttons of the settings page.
+struct CosyFlow: Layout {
+    var spacing: CGFloat = Cosy.Space.chipGap
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let rows = self.rows(subviews, width: width)
+        let widest = rows.map(\.width).max() ?? 0
+        let tall = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: width.isFinite ? width : widest, height: tall)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(subviews, width: bounds.width) {
+            var x = bounds.minX
+            for place in row.places {
+                let size = subviews[place].sizeThatFits(.unspecified)
+                subviews[place].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private func rows(_ subviews: Subviews, width: CGFloat) -> [(places: [Int], width: CGFloat, height: CGFloat)] {
+        var rows: [(places: [Int], width: CGFloat, height: CGFloat)] = []
+        for place in subviews.indices {
+            let size = subviews[place].sizeThatFits(.unspecified)
+            if var last = rows.last, last.width + spacing + size.width <= width {
+                last.places.append(place)
+                last.width += spacing + size.width
+                last.height = max(last.height, size.height)
+                rows[rows.count - 1] = last
+            } else {
+                rows.append(([place], size.width, size.height))
+            }
+        }
+        return rows
+    }
+}
+
 /// The chat pane with its picked tab growing out of its top, one shape, as a folder's tab is:
 /// the tab's top corners are round and its sides curve out into the pane's top edge. The pane's
 /// body starts `Cosy.Size.tabHeight` down. `tabX` (from the left) glides to the tab picked.
+///
+/// A tab near an end of the pane has no room for both its own curve and the pane's round
+/// corner, and drawn anyway the curve stuck out past the corner. The user (12 Dec 2026):
+/// "look at the settings tab: it curves off the edge. It's not curving off the panel". So
+/// the two shrink together as the room runs out, down to nothing: a tab at the very end
+/// runs straight down into the pane's side, as the end tab of a folder does.
 struct CosyTabPaneShape: Shape {
     var tabX: CGFloat
     var tabWidth: CGFloat = Cosy.Size.tabWidth
@@ -560,23 +653,35 @@ struct CosyTabPaneShape: Shape {
     func path(in rect: CGRect) -> Path {
         let top = Cosy.Size.tabHeight, r = min(Cosy.Corner.pane, (rect.height - top) / 2)
         let t = Cosy.Corner.tab, f = Cosy.Corner.flare
-        let left = rect.minX + tabX, right = left + tabWidth
+        // Held inside the pane: the glide to the end tab springs a little past it.
+        let left = min(max(rect.minX, rect.minX + tabX), rect.maxX - tabWidth), right = left + tabWidth
+        // How much of the curve and the corner there is room for at each end, 0 to 1.
+        let roomLeft = min(1, max(0, (left - rect.minX) / (r + f))), roomRight = min(1, max(0, (rect.maxX - right) / (r + f)))
+        let fl = f * roomLeft, rl = r * roomLeft, fr = f * roomRight, rr = r * roomRight
         var p = Path()
-        p.move(to: CGPoint(x: rect.minX + r, y: top))
+        p.move(to: CGPoint(x: rect.minX + rl, y: top))
         // Along the top to the tab, up its left side, over and down its right side.
-        p.addLine(to: CGPoint(x: left - f, y: top))
-        p.addCurve(to: CGPoint(x: left, y: top - f), control1: CGPoint(x: left - f * 0.36, y: top), control2: CGPoint(x: left, y: top - f * 0.36))
+        p.addLine(to: CGPoint(x: left - fl, y: top))
+        if fl > 0.01 {
+            p.addCurve(to: CGPoint(x: left, y: top - fl), control1: CGPoint(x: left - fl * 0.36, y: top), control2: CGPoint(x: left, y: top - fl * 0.36))
+        }
         p.addLine(to: CGPoint(x: left, y: t))
         p.addArc(tangent1End: CGPoint(x: left, y: 0), tangent2End: CGPoint(x: left + t, y: 0), radius: t)
         p.addLine(to: CGPoint(x: right - t, y: 0))
         p.addArc(tangent1End: CGPoint(x: right, y: 0), tangent2End: CGPoint(x: right, y: t), radius: t)
-        p.addLine(to: CGPoint(x: right, y: top - f))
-        p.addCurve(to: CGPoint(x: right + f, y: top), control1: CGPoint(x: right, y: top - f * 0.36), control2: CGPoint(x: right + f * 0.36, y: top))
+        p.addLine(to: CGPoint(x: right, y: top - fr))
+        if fr > 0.01 {
+            p.addCurve(to: CGPoint(x: right + fr, y: top), control1: CGPoint(x: right, y: top - fr * 0.36), control2: CGPoint(x: right + fr * 0.36, y: top))
+        }
         // Round the pane.
-        p.addArc(tangent1End: CGPoint(x: rect.maxX, y: top), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: r)
+        if rr > 0.01 {
+            p.addArc(tangent1End: CGPoint(x: rect.maxX, y: top), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: rr)
+        }
         p.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY), radius: r)
         p.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: top), radius: r)
-        p.addArc(tangent1End: CGPoint(x: rect.minX, y: top), tangent2End: CGPoint(x: rect.minX + r, y: top), radius: r)
+        if rl > 0.01 {
+            p.addArc(tangent1End: CGPoint(x: rect.minX, y: top), tangent2End: CGPoint(x: rect.minX + rl, y: top), radius: rl)
+        }
         p.closeSubpath()
         return p
     }

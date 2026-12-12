@@ -392,19 +392,26 @@ final class ManagerHost: ObservableObject {
                 spoke = true
                 onHisWay = true
                 menu = []
-                if whereabouts.out {
+                let onTheDesk = whereabouts.out
+                if onTheDesk {
                     deskTurn += 1
                     deskButtons = []
                     lastLine = line
                     out("manager says: \(line)")
                     voice(line)
-                    Task { @MainActor in
-                        _ = await DeskPetHost.shared.move(to: target, as: .march, then: .scold, saying: line)
+                }
+                Task { @MainActor in
+                    // For a tab he goes to the close button on the tab itself.
+                    let button = await bonkTarget(for: offence, otherwise: target)
+                    // You went back to work while he looked for it.
+                    guard onHisWay else { return }
+                    if onTheDesk {
+                        _ = await DeskPetHost.shared.move(to: button, as: .march, then: .scold, saying: line)
                         onHisWay = false
+                    } else {
+                        comeDown(to: button, saying: line, landing: { [weak self] in self?.effect(.march) },
+                                 then: { [weak self] in self?.onHisWay = false })
                     }
-                } else {
-                    comeDown(to: target, saying: line, landing: { [weak self] in self?.effect(.march) },
-                             then: { [weak self] in self?.onHisWay = false })
                 }
                 break
             }
@@ -815,6 +822,21 @@ final class ManagerHost: ObservableObject {
             return NSPoint(x: screen.midX, y: screen.midY)
         }
         return NSPoint(x: window.minX + 20, y: window.maxY - 16)
+    }
+
+    /// What he bonks: for a tab, the close button on the tab in front, when Accessibility
+    /// is allowed and the browser has its tabs in a strip. The user (12 Dec 2026): "it's
+    /// not going up to the tab with the close button and bonking the close button".
+    /// `otherwise` (the window's red button) for an app, or when the tab cannot be found.
+    private func bonkTarget(for offence: Offence, otherwise: NSPoint) async -> NSPoint {
+        guard !practice, offence.kind == .site,
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: offence.bundleID).first,
+              let height = NSScreen.screens.first?.frame.height else { return otherwise }
+        let pid = app.processIdentifier, safari = offence.bundleID.hasPrefix("com.apple.Safari")
+        let found = await Task.detached {
+            ActivityWatcher.tabCloseButton(pid: pid, closesOnTheLeft: safari, screenHeight: height)
+        }.value
+        return found ?? otherwise
     }
 
     /// Straight under the notch, as far down as he falls: where he stands for a calm visit.
@@ -1641,6 +1663,53 @@ final class ManagerHost: ObservableObject {
             guard await BrowserTabs.access(to: browser) == .notAsked else { return }
             say(Lines.cannotSeeTabs(in: browser.name), for: 8, pose: .watch)
         }
+    }
+
+    // MARK: The settings page
+
+    /// One thing macOS lets him see or not, as the settings page shows it.
+    struct Sight: Identifiable, Equatable {
+        let name: String
+        let state: String
+        /// Asking macOS could change it.
+        let canAsk: Bool
+        var id: String { name }
+    }
+
+    /// What macOS lets him see: window names (Accessibility), and the tabs of each browser
+    /// on this Mac. It asks nothing: it only reads what has been allowed.
+    func sights() async -> [Sight] {
+        var all = [Sight(name: "Window names", state: AXIsProcessTrusted() ? "Allowed" : "Not allowed",
+                         canAsk: !AXIsProcessTrusted())]
+        for browser in BrowserTabs.installed() {
+            guard BrowserTabs.isRunning(browser) else {
+                all.append(Sight(name: "Tabs in \(browser.name)", state: "Not open", canAsk: false))
+                continue
+            }
+            let access = await BrowserTabs.access(to: browser)
+            let word = access.word
+            all.append(Sight(name: "Tabs in \(browser.name)", state: word.prefix(1).uppercased() + word.dropFirst(),
+                             canAsk: access != .allowed))
+        }
+        return all
+    }
+
+    /// "Ask macOS" on the settings page: the same prompts as "Let you see my tabs" on a
+    /// call, and for the same reason allowed, since you pressed it.
+    func letHimSee() {
+        askMacOS()
+    }
+
+    /// Today's hours, changed on the settings page: he watches until then, from now.
+    func work(until ends: Date) {
+        let now = Date()
+        guard ends > now else { return }
+        let plan = DayPlan(starts: day.flatMap { $0.isToday(now) ? $0.starts : nil } ?? now, ends: ends)
+        keep(true, for: Self.setUpKey)
+        day = plan
+        if let saved = try? JSONEncoder().encode(plan) { keep(saved, for: Self.dayKey) }
+        out("manager: today's hours changed on the settings page")
+        watch(until: plan.ends)
     }
 
     // MARK: The block list

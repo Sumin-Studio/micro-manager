@@ -15,6 +15,17 @@ enum IslandRenderer {
         Task { @MainActor in await renderAll(to: URL(fileURLWithPath: dir), only: only) }
     }
 
+    /// For makers, with nothing on screen: `MicroManager -islandPictures /a/folder` draws
+    /// the pictures there and quits (`AppDelegate` starts nothing else on that launch).
+    /// `-islandPicturesOnly call-settings` draws one.
+    static func picturesThenQuit(in folder: String, only: String?) {
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        Task { @MainActor in
+            await renderAll(to: URL(fileURLWithPath: folder), only: only)
+            exit(0)
+        }
+    }
+
     private static func renderAll(to dir: URL, only: String?) async {
         let state = AppState.shared
         let savedMode = state.mode, savedView = state.view, savedFile = state.droppedFile, savedJob = state.textJob
@@ -26,10 +37,12 @@ enum IslandRenderer {
                                                          ("text-result", .expanded, .textResult), ("choose", .expanded, .choose),
                                                          ("compact", .compact, .overview),
                                                          ("incoming", .expanded, .incoming), ("call", .expanded, .call),
-                                                         ("call-ended", .expanded, .call)]
+                                                         ("call-ended", .expanded, .call), ("call-long", .expanded, .call),
+                                                         ("call-settings", .expanded, .call)]
         let shots = only == nil ? allShots : allShots.filter { $0.0 == only }
         for (name, mode, view) in shots {
-            if view.isCall { stageCall(ended: name == "call-ended", ringing: view == .incoming) }
+            if view.isCall { stageCall(ended: name == "call-ended", ringing: view == .incoming, long: name == "call-long") }
+            ManagerCall.shared.opensOnSettings = name == "call-settings"
             state.mode = mode
             state.view = view
             try? await Task.sleep(for: .milliseconds(350))
@@ -40,6 +53,7 @@ enum IslandRenderer {
                 LinearGradient(colors: [Color(red: 0.16, green: 0.20, blue: 0.30), Color(red: 0.55, green: 0.32, blue: 0.28), Color(red: 0.90, green: 0.70, blue: 0.45)],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                 IslandRootView().environmentObject(state)
+                    .environment(\.islandPicture, true)
                     .frame(width: 720, height: 560)
             }
             .frame(width: 720, height: 560)
@@ -55,6 +69,7 @@ enum IslandRenderer {
             _ = w
         }
         state.mode = savedMode; state.view = savedView; state.droppedFile = savedFile; state.textJob = savedJob
+        ManagerCall.shared.opensOnSettings = false
         ManagerCall.shared.forget()
         // Views the renderer cannot draw (ScrollView, TextField, AppKit backdrops) show as placeholders:
         // dump the chat as text too so a streamed answer can be checked.
@@ -64,13 +79,19 @@ enum IslandRenderer {
     }
 
     /// A made-up call for the pictures: the telling-off, your answer and his.
-    private static func stageCall(ended: Bool, ringing: Bool) {
+    private static func stageCall(ended: Bool, ringing: Bool, long: Bool = false) {
         let reddit = Offence(entry: "reddit.com", name: "reddit.com", kind: .site, app: "Safari", bundleID: "com.apple.Safari")
-        let lines: [(Call.Who, String)] = [
+        var lines: [(Call.Who, String)] = [
             (.him, Lines.scold(reddit, task: "Write the launch post", pick: 2)),
             (.you, ManagerAnswer.fiveMore.yourWords),
             (.him, Lines.noMoreMinutes),
         ]
+        // More lines than fit: the oldest have lifted and faded, and none is cut.
+        if long {
+            lines = [(.him, Lines.setupHello(firstTime: true, hour: 10)), (.him, Lines.setupAskHours), (.you, "Until 5 pm"),
+                     (.him, "One that is long enough to need two whole lines of the chat to say."), (.you, "Same as last time"),
+                     (.him, Lines.noMoreMinutes)]
+        }
         ManagerCall.shared.pretend(ringing ? .ringing : ended ? .over : .live, topic: Lines.callTopic(reddit, pick: 0),
                                    lines: ringing ? [] : lines,
                                    replies: ringing || ended ? [] : [BubbleButton(answer: .thisIsWork, title: "This is work"),

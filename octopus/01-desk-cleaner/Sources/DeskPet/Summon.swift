@@ -482,7 +482,8 @@ public final class Summon {
     /// With `from` he does not walk out from the Dock: he drops out of that point (the notch)
     /// in `fall` seconds, lands straight below it at the height of `screenPoint` (`landed` is
     /// called as he touches down), and walks over from there if it is far. `walking` is how
-    /// he goes over: `.march` is quick and cross, `.stroll` slow.
+    /// he goes over: `.march` is quick and cross, `.stroll` slow. A march ends with the paw
+    /// he bonks with on the point (`Show.march`); any other walk with his middle on it.
     /// Returns false, and does nothing, while he is listening or in the middle of a tidy.
     public func visit(at screenPoint: NSPoint, from start: NSPoint? = nil, fall: Double = 0.45, settle: Double = 0.22,
                       saying line: String?, choices: [String] = [], landed: (() -> Void)? = nil,
@@ -518,8 +519,13 @@ public final class Summon {
             stage.appear()
         }
         let here = stage.sprite.frame
-        if hypot(here.midX - target.x, here.midY - target.y) > 24 {
-            await show.go(to: target, as: walking, speed: walking == .march ? 760 : 300)
+        if walking == .march {
+            // A march is to something he is going to bonk: he stands so that his paw
+            // comes down on the point, not with his middle on it.
+            await show.march(to: target)
+            guard visitTurn == mine, state == .visiting else { return false }
+        } else if hypot(here.midX - target.x, here.midY - target.y) > 24 {
+            await show.go(to: target, as: walking, speed: 300)
             guard visitTurn == mine, state == .visiting else { return false }
         }
         arrive(as: stand, saying: line, choices: choices)
@@ -544,8 +550,16 @@ public final class Summon {
         let mine = visitTurn
         arrived = false
         waiting = nil
-        await show.go(to: stage.window.convertPoint(fromScreen: screenPoint), as: walking,
-                      speed: walking == .march ? 760 : walking == .stroll ? 220 : 520)
+        let target = stage.window.convertPoint(fromScreen: screenPoint)
+        if walking == .march {
+            // As in `visit`: his paw lands on the point. The user (12 Dec 2026), after a
+            // merge had him standing with his middle on the button: "it's not going up to
+            // the tab with the close button and bonking the close button. It's just
+            // standing in the middle of it and bonking it."
+            await show.march(to: target)
+        } else {
+            await show.go(to: target, as: walking, speed: walking == .stroll ? 220 : 520)
+        }
         guard visitTurn == mine, state == .visiting else { return false }
         arrive(as: stand, saying: line, choices: choices)
         return true

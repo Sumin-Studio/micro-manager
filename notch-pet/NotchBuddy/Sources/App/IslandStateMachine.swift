@@ -125,6 +125,14 @@ final class IslandStateMachine {
         state = .hidden
     }
 
+    /// The app folded an open island all the way into the notch (the end of his call).
+    /// Mirror it without firing `onTransition`: the app has set the mode itself.
+    func folded() {
+        openedByHover = false
+        cancelTimers()
+        state = .hidden
+    }
+
     /// The app expanded the island externally (hookExpand for an alert).
     /// Cancel timers and sync state to `.home` without firing `onTransition`, so the
     /// next hover/mouseLeft behave correctly instead of collapsing the island.

@@ -12,6 +12,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // For makers: draw the island into pictures and quit. Nothing else starts on this
+        // launch: no menu bar item, no island, no pet, nothing read or watched.
+        if let folder = UserDefaults.standard.string(forKey: "islandPictures"), !folder.isEmpty {
+            NSApp.setActivationPolicy(.prohibited)
+            IslandRenderer.picturesThenQuit(in: folder, only: UserDefaults.standard.string(forKey: "islandPicturesOnly"))
+            return
+        }
         // Ignore SIGPIPE — prevents crash when nb-hook closes socket before we write response
         signal(SIGPIPE, SIG_IGN)
         // Warm up Keychain cache on main thread BEFORE any poller or view touches it

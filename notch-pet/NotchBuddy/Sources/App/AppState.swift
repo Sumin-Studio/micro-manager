@@ -22,6 +22,10 @@ final class AppState: ObservableObject {
     /// He is out on the desk (tidying, or the manager came down). The notch does not draw
     /// him meanwhile: there is one of him, in one place at a time.
     @Published var outOnDesk = false
+    /// His call is folding away: the island is shrinking and still looks like the call.
+    /// The user (12 Dec 2026): "when the cord retracts, it goes to the black UI with the
+    /// model there and then retracts ... Just have it retract with the UI".
+    @Published var callFolding = false
 
     // Real notch dimensions (set by IslandWindowController on launch)
     var notchWidth:  CGFloat = IslandConst.notchWidth

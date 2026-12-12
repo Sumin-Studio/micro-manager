@@ -27,6 +27,9 @@ The feel: frosted cream glass, near-white panes, warm brown words, yellow for hi
 | `stopEdge` | #6E2B20 at 38% | The red button's edge line |
 | `stopInk` | #6A2419 | The red button's icon |
 | `accentPicked` | #2A9D90 | The picked tab's icon, the ring while it rings, the line round his picture while he talks |
+| `chip` | #FFF8E7 | A small button on the settings page. Not in the Figma: the bubble's cream |
+| `chipLine` | #7A6A55 at 22% | Its thin line. Not in the Figma |
+| `field` | #F4EEDC at 70% | Where you type a site on the settings page. Not in the Figma |
 
 ## Shadows (`Cosy.Effect`)
 
@@ -81,6 +84,7 @@ How each is drawn:
 - **Space**: the pane 12 in from the island's right and bottom edges; 12 between the call buttons; inside the pane 20 at the sides and bottom and the first chat line 20 down; 14 round the words of one of his lines and 10 between lines; the bubble 26 top and bottom (32 with the arrow) and 24 at the sides; the answers' card 10/10/10/16 round, each answer 6/8/6/12 with 8 from the pointer; the name tag 5 by 14.
 - **Corners**: island 48 (bottom only), pane and picture and his lines 36, bubble 30, answers' card 22, the tab's top 10, and 11 where the tab curves into the pane. The call's corners are plain arcs (Figma smoothing 0, `callStyle`); the bubble's are smoothed (0.6, `bubbleStyle`).
 - **Lines**: island 0.75, picture 1, glass button 0.55, teal button 0.5.
+- **The settings page** (not in the Figma yet): 18 between one setting and the next, 8 from a setting's name to what is under it, 6 between small buttons, and 7 by 12 round a small button's words.
 - **Sizes**: call buttons 46; tabs 94 by 32; pointer 10 by 12; arrow 18 by 13; tail 30 by 22; the name tag leans back 4 degrees.
 
 ## Parts
@@ -95,7 +99,9 @@ How each is drawn:
 | `CosyGlassKnob`, `CosyGlassButton` | A round glass button (your mic, your camera, the decline with its ring running out). |
 | `CosyAccentKnob`, `CosyAccentButton` | The round glossy button: teal to pick up, red (`tone: .stop`) to hang up. Same shadows on both. |
 | `CosyPressStyle` | Brighter under the mouse, sinks when pressed. |
-| `CosyTabPaneShape` | The chat pane with its picked tab growing out of the top, one shape. The tab glides to the one picked. |
+| `CosyTabPaneShape` | The chat pane with its picked tab growing out of the top, one shape. The tab glides to the one picked. A tab at the pane's end runs straight down into its side: the tab's curve and the pane's corner shrink together as the room between them runs out. |
+| `CosyChipStyle` | A small button on the settings page: a cream pill with a faint line, or the tag's yellow for the one that does the thing (`strong`). Not in the Figma. |
+| `CosyFlow` | Small buttons in a row that goes on to the next row. |
 | `CosyLineShape` | One of his chat lines: round but for the corner nearest him. |
 | `CosyPointer`, `CosyArrow` | Figma's own coral pointer and arrow paths. |
 | `CosySpeechBubble` | His words out of the call, with the name tag and, when you can answer, the arrow. |
@@ -114,3 +120,5 @@ How each is drawn:
 - The desk bubble's tail ("Tail on when he is out on the desk") is not drawn: the desk box sits beside him, not over him, so it has nowhere to point yet.
 - On the desk the answers are inside the bubble, not in their own card as in 13:152.
 - The office backdrop is two plain colours until the Blender scene is made.
+- The settings page (the call's second tab) has no Figma frame: it is made from the system's colours and type, with three tokens and two parts of its own (above). It wants a design.
+- The user's own pet model (a GLB) is not on the settings page yet.

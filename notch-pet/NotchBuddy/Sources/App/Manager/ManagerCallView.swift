@@ -245,10 +245,10 @@ private enum PaneTab: Int, CaseIterable {
 }
 
 /// The chat pane on the right: near white, its picked tab growing out of its top, the chat (or
-/// the call's settings) inside it.
+/// the app's settings) inside it.
 private struct CallPane: View {
     @ObservedObject var call: ManagerCall
-    @State private var tab: PaneTab = .chat
+    @State private var tab: PaneTab = ManagerCall.shared.opensOnSettings ? .about : .chat
 
     var body: some View {
         let pane = CallLayout.pane, count = PaneTab.allCases.count
@@ -259,6 +259,9 @@ private struct CallPane: View {
             ForEach(PaneTab.allCases, id: \.self) { each in
                 Button {
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { tab = each }
+                    // Reading the settings is not silence: he stays on the line for longer.
+                    call.onSettings = each == .about
+                    call.stay()
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: each.symbol)
@@ -278,10 +281,10 @@ private struct CallPane: View {
             Group {
                 switch tab {
                 case .chat: CallChat(call: call)
-                case .about: CallAbout(call: call)
+                case .about: CallSettings(call: call)
                 }
             }
-            .frame(width: pane.width, height: pane.height - Cosy.Size.tabHeight)
+            .frame(width: pane.width, height: pane.height - Cosy.Size.tabHeight, alignment: .top)
             .clipShape(RoundedRectangle(cornerRadius: Cosy.Corner.pane, style: Cosy.Corner.callStyle))
             .offset(y: Cosy.Size.tabHeight)
         }
@@ -310,12 +313,18 @@ private struct CallChat: View {
 
     var body: some View {
         let lines = Array((call.call?.messages ?? []).suffix(Self.kept))
+        // A line is there in full from the first line's place down, and gone by the time
+        // it has lifted `fade` above it: see `ChatColumn`.
+        let top = Cosy.Space.paneTop, fade = ChatColumn.lift / 2, space = "chat"
         VStack(spacing: Self.gap) {
-            ChatColumn(top: Cosy.Space.paneTop, spacing: Cosy.Space.lineGap,
+            ChatColumn(top: top, spacing: Cosy.Space.lineGap,
                        kept: call.replies.isEmpty ? answersRoom : 0) {
                 ForEach(lines) { line in
                     CallLine(message: line)
-                        .transition(.asymmetric(insertion: .offset(y: 10).combined(with: .opacity), removal: .opacity))
+                        .visualEffect { content, place in
+                            content.opacity(Double(min(1, max(0, 1 - (top - place.frame(in: .named(space)).minY) / fade))))
+                        }
+                        .transition(.asymmetric(insertion: .offset(y: 10).combined(with: .opacity), removal: .identity))
                 }
                 if call.typing {
                     TypingDots()
@@ -323,6 +332,7 @@ private struct CallChat: View {
                         .transition(.opacity)
                 }
             }
+            .coordinateSpace(.named(space))
             .clipped()
             if !call.replies.isEmpty {
                 CosyChoices(replies: call.replies, choose: { call.choose($0) }, card: false)
@@ -341,14 +351,21 @@ private struct CallChat: View {
 
 /// The chat's lines from the top down, the first `top` below the pane's edge, as long as they
 /// fit. Once they do not, the newest stay at the bottom and only the lines that fit whole are
-/// shown: no line is ever cut or faded at the top. `kept` at the bottom is not for lines.
+/// shown: no line is ever cut at the pane's edge. `kept` at the bottom is not for lines.
 ///
-/// A line that no longer fits waits just above the pane, out of sight, so it slides up and
-/// out with the others as they move up. (It used to wait far above, and shot off.)
+/// A line that no longer fits lifts `lift` from the first line's place and stays there,
+/// still inside the pane, and `CallChat` fades it to nothing over the first half of that
+/// lift. So the oldest line goes out whole where it stands as the rest move up into its
+/// place. (It used to slide up and out through the pane's top edge. The user, 12 Dec 2026:
+/// "it's going out of the white panel. It's going on top and fading away, which is why it
+/// feels so weird.")
 private struct ChatColumn: Layout {
     let top: CGFloat
     let spacing: CGFloat
     var kept: CGFloat = 0
+    /// How far a line that no longer fits lifts as it goes. Less than `top`, so it never
+    /// reaches the pane's edge.
+    static let lift: CGFloat = 12
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 300
@@ -368,11 +385,10 @@ private struct ChatColumn: Layout {
         }
         if shown == 0, !heights.isEmpty { shown = 1; used = heights.last! }
         let first = heights.count - shown
-        // Older lines wait out of sight just above the pane, the newest of them nearest.
-        var above = bounds.minY
-        for place in stride(from: first - 1, through: 0, by: -1) {
-            above -= heights[place] + spacing
-            subviews[place].place(at: CGPoint(x: bounds.minX, y: above), proposal: ProposedViewSize(width: bounds.width, height: heights[place]))
+        // Older lines have lifted a little from the first line's place and faded there.
+        for place in 0..<first {
+            subviews[place].place(at: CGPoint(x: bounds.minX, y: bounds.minY + top - Self.lift),
+                                  proposal: ProposedViewSize(width: bounds.width, height: heights[place]))
         }
         var y = bounds.minY + top
         for place in first..<heights.count {
@@ -449,38 +465,162 @@ private struct TypingDots: View {
     }
 }
 
-/// The second tab: what this call is, read only. Nothing here can be changed: he set it all.
-private struct CallAbout: View {
+/// The second tab: the app's settings. The user (12 Dec 2026): "This screen for the
+/// settings is where the configurations should be ... It's an actual settings page for you
+/// to configure this app." Today's hours, the banned sites, and what macOS lets him see.
+/// Every change is kept as it is made: there is nothing to save. (It used to list made-up
+/// facts about the call, "Muted by the host" and so on, with nothing to change.)
+private struct CallSettings: View {
     @ObservedObject var call: ManagerCall
+    @ObservedObject private var host = ManagerHost.shared
+    @State private var adding = ""
+    @State private var sights: [ManagerHost.Sight] = []
+    @FocusState private var typing: Bool
+    /// A picture cannot draw a scrolling view, so there the rows are drawn bare.
+    @Environment(\.islandPicture) private var picture
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            VStack(alignment: .leading, spacing: 9) {
-                fact("Meeting", call.call?.topic ?? Lines.ringing)
-                fact("Length", Call.clock(call.call?.length(at: timeline.date) ?? 0))
-                fact("Answering", "Auto-answer on")
-                fact("Notes", "He is taking them")
-                fact("Your mic", "Muted by the host")
-                fact("Your camera", "Off")
+        Group {
+            if picture {
+                rows.fixedSize(horizontal: false, vertical: true)
+            } else {
+                ScrollView(.vertical, showsIndicators: false) { rows }
             }
-            .padding(.horizontal, Cosy.Space.yourSide)
-            .padding(.top, Cosy.Space.paneTop)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .task { sights = await host.sights() }
     }
 
-    private func fact(_ name: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: Cosy.Space.settingGap) {
+            setting("Working today") {
+                Text(today)
+                    .font(Cosy.Words.line)
+                    .foregroundColor(Cosy.Colour.ink)
+                CosyFlow {
+                    ForEach(Hours.choices(now: Date()), id: \.title) { hours in
+                        Button(hours.title) {
+                            host.work(until: hours.ends)
+                            call.stay()
+                        }
+                        .buttonStyle(CosyChipStyle())
+                    }
+                }
+            }
+            setting("Banned") {
+                CosyFlow {
+                    ForEach(host.blockList, id: \.self) { entry in
+                        Button {
+                            host.unblock(entry)
+                            call.stay()
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(entry)
+                                Image(systemName: "xmark")
+                                    .font(Cosy.Words.icon(8))
+                                    .foregroundColor(Cosy.Colour.muted)
+                            }
+                        }
+                        .buttonStyle(CosyChipStyle())
+                        .help("Take \(entry) off the list")
+                    }
+                }
+                HStack(spacing: Cosy.Space.chipGap) {
+                    Group {
+                        if picture {
+                            // A picture cannot draw a box to type in: its words stand in.
+                            Text(Self.addHint)
+                                .foregroundColor(Cosy.Colour.muted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            TextField(Self.addHint, text: $adding)
+                                .textFieldStyle(.plain)
+                                .foregroundColor(Cosy.Colour.ink)
+                                .focused($typing)
+                                .onSubmit(add)
+                                .onChange(of: adding) { _, _ in call.stay() }
+                        }
+                    }
+                    .font(Cosy.Words.small)
+                    .padding(Cosy.Space.chipPad)
+                    .background(Capsule().fill(Cosy.Colour.field))
+                    .contentShape(Capsule())
+                    .simultaneousGesture(TapGesture().onEnded {
+                        NotificationCenter.default.post(name: .islandTakeKeys, object: nil)
+                        typing = true
+                    })
+                    Button("Add", action: add)
+                        .buttonStyle(CosyChipStyle(strong: true))
+                        .disabled(BlockList.tidy(adding) == nil)
+                }
+            }
+            setting("He can see") {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(sights) { sight in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(sight.name)
+                                .foregroundColor(Cosy.Colour.ink)
+                            Spacer(minLength: 8)
+                            Text(sight.state)
+                                .foregroundColor(sight.canAsk ? Cosy.Colour.mark : Cosy.Colour.accentPicked)
+                        }
+                        .font(Cosy.Words.small)
+                    }
+                }
+                if sights.contains(where: \.canAsk) {
+                    Button("Ask macOS") {
+                        host.letHimSee()
+                        call.stay()
+                        // macOS waits for your click on each: look again a few times.
+                        Task { @MainActor in
+                            for _ in 0..<6 {
+                                try? await Task.sleep(for: .seconds(2.5))
+                                sights = await host.sights()
+                            }
+                        }
+                    }
+                    .buttonStyle(CosyChipStyle())
+                }
+            }
+        }
+        .padding(.horizontal, Cosy.Space.paneSide)
+        .padding(.vertical, Cosy.Space.paneTop)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private static let addHint = "Add a site, like x.com"
+
+    /// "Watching until 6 pm", or that he is not.
+    private var today: String {
+        guard let day = host.day, day.isOn(at: Date()) else { return "Not watching" }
+        return "Watching until " + Hours.clock(day.ends)
+    }
+
+    private func add() {
+        guard host.block(adding) else { return }
+        adding = ""
+        call.stay()
+    }
+
+    private func setting<Content: View>(_ name: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Cosy.Space.settingName) {
             Text(name)
                 .font(Cosy.Words.small)
                 .foregroundColor(Cosy.Colour.tab)
-                .frame(width: 92, alignment: .leading)
-            Text(value)
-                .font(Cosy.Words.line)
-                .foregroundColor(Cosy.Colour.ink)
-                .lineLimit(1)
-                .truncationMode(.tail)
+            content()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct IslandPictureKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True while the island is being drawn into a picture (`IslandRenderer`).
+    var islandPicture: Bool {
+        get { self[IslandPictureKey.self] }
+        set { self[IslandPictureKey.self] = newValue }
     }
 }
 

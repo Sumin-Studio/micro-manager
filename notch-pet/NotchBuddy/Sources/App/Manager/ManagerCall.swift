@@ -29,9 +29,10 @@ enum CallLayout {
     /// The chat pane, from the top of its tabs to its bottom: the pane's body starts
     /// `Cosy.Size.tabHeight` down.
     static let pane = CGRect(x: 204, y: 8, width: callSize.width - 204 - Cosy.Space.inset, height: callSize.height - 8 - Cosy.Space.inset)
-    /// Where each tab starts, from the pane's left: right-aligned, 6 apart.
+    /// Where each tab starts, from the pane's left: right-aligned, 6 apart, the last one
+    /// level with the pane's right side, so that picked it runs straight down into it.
     static func tabX(_ place: Int, of count: Int) -> CGFloat {
-        pane.width - Cosy.Space.inset - CGFloat(count - place) * Cosy.Size.tabWidth - CGFloat(count - 1 - place) * 6
+        pane.width - CGFloat(count - place) * Cosy.Size.tabWidth - CGFloat(count - 1 - place) * 6
     }
 
     /// The cat in his picture: big, his head and shoulders filling it, as a face on a call.
@@ -43,6 +44,15 @@ enum CallLayout {
         switch view {
         case .incoming: return ringCorner
         case .call:     return callCorner
+        default:        return nil
+        }
+    }
+
+    /// How big the island is for a call view. nil for any other view.
+    static func size(for view: IslandView) -> CGSize? {
+        switch view {
+        case .incoming: return ringSize
+        case .call:     return callSize
         default:        return nil
         }
     }
@@ -85,7 +95,10 @@ final class ManagerCall: ObservableObject {
     /// Ringing, or on the call. Not once it is over.
     var isOn: Bool { call.map { $0.phase != .over } ?? false }
     /// The island stays open from the first ring until "Call ended" has been seen.
-    var holdsTheIsland: Bool { call != nil }
+    var holdsTheIsland: Bool { call != nil && !folding }
+    /// The call is over and the island is folding away. The call is kept until it has, so
+    /// the island folds with the chat still in it, not emptied first.
+    private var folding = false
 
     /// He hangs up by himself when nothing has been said on the call for this long. A guess
     /// stops at a telling-off, so without this a call about one would never end. It is longer
@@ -97,6 +110,13 @@ final class ManagerCall: ObservableObject {
     static let quietWhileAsking: TimeInterval = 150
     /// Set by whoever is asking. Back to false when the call is over.
     var asking = false
+    /// Pictures only (`IslandRenderer`): the pane opens on its settings tab.
+    var opensOnSettings = false
+    /// The settings tab is showing. He waits longer before hanging up for quiet: you are
+    /// reading, or typing a site in. Back to false when the call is over.
+    var onSettings = false
+    /// How long he waits with the settings showing and nothing pressed.
+    static let quietOnSettings: TimeInterval = 300
 
     /// You hung up on him in this stretch off task. His next call starts with "We got cut off."
     private var cutOff = false
@@ -122,6 +142,7 @@ final class ManagerCall: ObservableObject {
         turn += 1
         let mine = turn
         call = Call(topic: topic, at: Date())
+        folding = false
         replies = []
         typing = false
         outbox = []
@@ -228,6 +249,13 @@ final class ManagerCall: ObservableObject {
         call?.note(Lines.onlyHostCanUnmute, at: Date())
     }
 
+    /// You are doing something on the call that is not an answer (the settings page): he
+    /// does not hang up for quiet while you are.
+    func stay() {
+        guard call?.phase == .live else { return }
+        keepAwake()
+    }
+
     // MARK: Hanging up
 
     /// He hangs up `seconds` after his last line has gone out. `gone` runs once the island
@@ -235,7 +263,7 @@ final class ManagerCall: ObservableObject {
     func hangUp(after seconds: TimeInterval, then gone: (@MainActor @Sendable () -> Void)? = nil) {
         if let gone {
             // Over already, "Call ended" still showing: it waits for the island to fold.
-            guard call != nil else { return gone() }
+            guard call != nil, !folding else { return gone() }
             whenGone.append(gone)
         }
         guard isOn else { return }
@@ -266,6 +294,7 @@ final class ManagerCall: ObservableObject {
         onSound("hangup")
         onOver()
         asking = false
+        onSettings = false
         replies = []
         typing = false
         outbox = []
@@ -276,12 +305,20 @@ final class ManagerCall: ObservableObject {
         let mine = turn
         after(call?.answered == nil ? 0.9 : 1.6) { [weak self] in
             guard let self, self.turn == mine else { return }
-            self.call = nil
+            self.folding = true
             NotificationCenter.default.post(name: .islandCollapse, object: nil)
             let gone = self.whenGone
             self.whenGone = []
-            // The fold takes a moment.
-            self.after(0.3) { gone.forEach { $0() } }
+            // The fold takes a moment, on the real clock even in a sped-up practice run.
+            DispatchQueue.main.asyncAfter(deadline: .now() + IslandWindowController.foldTime + 0.08) {
+                MainActor.assumeIsolated {
+                    if self.turn == mine {
+                        self.call = nil
+                        self.folding = false
+                    }
+                    gone.forEach { $0() }
+                }
+            }
         }
     }
 
@@ -311,8 +348,10 @@ final class ManagerCall: ObservableObject {
         turn += 1
         whenGone = []
         asking = false
+        onSettings = false
         onOver()
         call = nil
+        folding = false
         replies = []
         typing = false
     }
@@ -323,7 +362,7 @@ final class ManagerCall: ObservableObject {
     private func keepAwake() {
         quietTurn += 1
         let mine = quietTurn, which = turn
-        after(asking ? Self.quietWhileAsking : Self.quietFor) { [weak self] in
+        after(onSettings ? Self.quietOnSettings : asking ? Self.quietWhileAsking : Self.quietFor) { [weak self] in
             guard let self, self.turn == which, self.quietTurn == mine,
                   self.call?.phase == .live, !self.talking else { return }
             self.hangUp()
