@@ -42,7 +42,7 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     private var morphScale: SCNVector3 { SCNVector3(1 + 0.12 * morph, 1 - 0.18 * morph, 1 + 0.12 * morph) }
 
     // What was last sent to the scene, so a frame with nothing new costs nothing.
-    private var framed: (size: CGSize, overhang: CGFloat) = (.zero, -1)
+    private var framed: (size: CGSize, overhang: CGFloat, room: CGFloat) = (.zero, -1, -1)
     private var looked: (yaw: Float, pitch: Float) = (9, 9)
     private var headed: (yaw: Float, pitch: Float) = (9, 9)
     private var leaned: (across: CGFloat, up: CGFloat) = (9, 9)
@@ -197,7 +197,7 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         stage.light(new)
         pace(new)
         // Sized, placed, looking and leaning again on the next frame.
-        framed = (.zero, -1)
+        framed = (.zero, -1, -1)
         looked = (9, 9)
         headed = (9, 9)
         leaned = (9, 9)
@@ -519,14 +519,19 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
 
     /// The island's view is taller than what shows of it (room above for the hearts), so
     /// he sits lower than its middle, where the placeholder's body is.
+    ///
+    /// With `room` the view is bigger than his square by that much on every side. He is
+    /// framed by the square, so he is the same size and in the same place, and whatever
+    /// reaches past the square is drawn in the room round it instead of being cut off.
     private func frameCamera() {
         let size = view.bounds.size
-        guard size != framed.size || particleOverhang != framed.overhang else { return }
-        framed = (size, particleOverhang)
+        guard size != framed.size || particleOverhang != framed.overhang || room != framed.room else { return }
+        framed = (size, particleOverhang, room)
+        let square = max(1, size.width - 2 * room)
         // Lifting him moves the camera down by that much of his own size.
         let share = CGFloat(tuning.size)
-        stage.frame(viewSize: size, share: share,
-                    lower: particleOverhang / 2 + size.width * 0.018 - CGFloat(tuning.lift) * size.width * share)
+        stage.frame(viewSize: size, share: share * square / size.width,
+                    lower: particleOverhang / 2 + square * 0.018 - CGFloat(tuning.lift) * square * share)
     }
 
     /// Hosts overlay the native view and skip this; a plain canvas (the hub scene, the share

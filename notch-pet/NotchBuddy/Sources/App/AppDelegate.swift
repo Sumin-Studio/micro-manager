@@ -25,6 +25,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             EffectPictures.drawThenQuit(in: folder)
             return
         }
+        // For makers: play him through the desk's moves in the desk's own 3D view, into
+        // pictures, and quit, to check that nothing of him is cut off.
+        if let folder = UserDefaults.standard.string(forKey: "deskPictures"), !folder.isEmpty {
+            NSApp.setActivationPolicy(.prohibited)
+            DeskPictures.drawThenQuit(in: folder)
+            return
+        }
         // For makers: take a model as "Upload your own" would, into a folder, and quit.
         if let model = UserDefaults.standard.string(forKey: "petTry"), !model.isEmpty,
            let folder = UserDefaults.standard.string(forKey: "petFolder"), !folder.isEmpty {

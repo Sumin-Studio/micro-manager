@@ -56,6 +56,10 @@ protocol AvatarRenderer: AnyObject {
     var isMini: Bool { get set }
     var bodyColor: CGColor? { get set }
     var particleOverhang: CGFloat { get set }
+    /// Points of extra view on every side of his square, so an arm, an ear or a puff of
+    /// smoke that goes past it is still drawn. He stays the size the square makes him.
+    /// Only the 3D view uses it: the 2D ones draw in the square itself.
+    var room: CGFloat { get set }
     /// Outfits and the wardrobe only make sense for Mochi.
     var supportsOutfits: Bool { get }
 
@@ -134,6 +138,7 @@ class AvatarRendererBase {
     var isMini: Bool = false
     var bodyColor: CGColor? = nil
     var particleOverhang: CGFloat = 0
+    var room: CGFloat = 0
     var lookX: CGFloat = 0
     var lookY: CGFloat = 0
     var supportsOutfits: Bool { false }

@@ -21,6 +21,8 @@ final class LegacyMochiAvatar: AvatarRenderer {
         get { engine.particleOverhang }
         set { engine.particleOverhang = newValue }
     }
+    /// Mochi draws in his square; the room round it is not his.
+    var room: CGFloat = 0
     var supportsOutfits: Bool { true }
     var lookX: CGFloat {
         get { engine.lookX }
