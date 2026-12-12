@@ -70,13 +70,13 @@ English." Before that, three of the big words were things he said, in Japanese (
 
 | Moment | When | Big word | Under it | Then he speaks |
 |---|---|---|---|---|
-| `suspicious` | he first notices something off task | ジーッ… (a stare) | | no: the side-eye says it |
+| `suspicious` | he first notices something off task: two seconds on a banned site | ジーッ… (a stare) | | no: the side-eye says it |
 | `scold` | he catches you | えっ！？ (a gasp) | What are you doing!? | yes |
-| `march` | he sets off to come and look | ゴゴゴゴ (a rumble), down either side of him | | yes |
+| `march` | he sets off to come and look, from his spot or as he lands from the notch. It goes with him as he runs | ゴゴゴゴ (a rumble), down either side of him | | yes |
 | `count` | the last three seconds before he closes it | 3, 2, 1 | | no: the bubble is counting |
 | `shut` | he closes it, on the frame his arms come down | バンッ！ (Bang!) | | no |
 | `thump` | you poke him and he thumps the desk back | ドンッ (Thud) | | no |
-| `relief` | you are back on task after a telling-off | ニコッ (a smile) | Back on task! | yes |
+| `relief` | you leave the site after he has set off for it | ニコッ (a smile) | Back on task! | no: he says nothing |
 | `session` | a focus session starts | シャキーン (snapping to attention) | Focus time! | yes |
 | `review` | a focus session ends | パチパチ (clapping) | Good work! | yes |
 

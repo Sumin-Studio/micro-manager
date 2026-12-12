@@ -11,6 +11,10 @@ public struct Ladder: Equatable, Sendable {
     public var doubt: TimeInterval = 10
     /// Only for a guess, which he cannot close: he tells you off, and that is all.
     public var scold: TimeInterval = 30
+    /// He has seen you on a banned site: a look, and nothing said. It takes no time from
+    /// the wait below. The user (12 Dec 2026) missed "the suspicious effects" once the
+    /// side-eye step had gone, so the look is back without the step.
+    public var notice: TimeInterval = 2
     /// Caught. This long on a banned site and he comes over to the window. Long enough
     /// that a tab going past is not being caught.
     public var march: TimeInterval = 5
@@ -52,6 +56,7 @@ public struct Ladder: Equatable, Sendable {
         guard speed > 0 else { return self }
         var ladder = self
         ladder.doubt /= speed
+        ladder.notice /= speed
         ladder.scold /= speed
         ladder.march /= speed
         ladder.countdown /= speed
@@ -358,7 +363,8 @@ public struct Manager: Sendable {
         } else if off >= ladder.march {
             rung = .marching
         } else {
-            rung = .watching
+            // Not caught yet, but seen: a look. No event, so nothing is said or counted.
+            rung = off >= ladder.notice ? .suspicious : .watching
         }
 
         if session != nil {

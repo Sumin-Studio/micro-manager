@@ -16,6 +16,9 @@ open class CharacterView: NSView {
         /// The manager's calm visits: walking the floor, looking at your window, arms
         /// crossed after a close, "I'm watching you", holding up the report card.
         case stroll, watch, wait, point, present
+        /// The manager's: he has seen something he does not like. The side-eye, standing
+        /// where he is, with nothing said.
+        case suspect
         /// What he stood on has gone from under him (a full-screen app took the Dock away):
         /// a surprised look for a moment, before he drops.
         case startle

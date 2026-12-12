@@ -114,7 +114,8 @@ private struct CallRinging: View {
                 }
                 Spacer(minLength: 4)
                 if !missed {
-                    // Saying no is allowed. It makes no difference.
+                    // Saying no is allowed. It makes no difference, except on a ring
+                    // that can be refused (`ManagerCall.canRefuse`).
                     Button { call.decline() } label: {
                         RingsOut(call: call)
                     }
@@ -142,7 +143,7 @@ private struct RingsOut: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm)) { timeline in
             let rang = call.call?.rang ?? timeline.date
-            let left = 1 - timeline.date.timeIntervalSince(rang) / (Call.ringsFor / max(call.speed, 1))
+            let left = 1 - timeline.date.timeIntervalSince(rang) / (call.ringsFor / max(call.speed, 1))
             CosyGlassKnob(symbol: "phone.down.fill", ring: calm ? 1 : left)
         }
         .frame(width: Cosy.Size.button, height: Cosy.Size.button)
@@ -485,7 +486,10 @@ private struct CallSettings: View {
     var body: some View {
         Group {
             if picture {
+                // `-islandPicturesDown 300` on a picture launch draws the page as if it
+                // had been scrolled that far, to check what is under the fold.
                 rows.fixedSize(horizontal: false, vertical: true)
+                    .offset(y: -UserDefaults.standard.double(forKey: "islandPicturesDown"))
             } else {
                 ScrollView(.vertical, showsIndicators: false) { rows }
             }
@@ -621,6 +625,21 @@ private struct CallSettings: View {
                         }
                     }
                     .buttonStyle(CosyChipStyle())
+                }
+            }
+            // The scenes the user films. Each is the real thing, and starts once this
+            // call has folded away.
+            setting("Run-through") {
+                Text("Each one is real. A click on him stops it.")
+                    .font(Cosy.Words.small)
+                    .foregroundColor(Cosy.Colour.muted)
+                CosyFlow {
+                    Button("All of it") { host.play(.morningRing, all: true) }
+                        .buttonStyle(CosyChipStyle(strong: true))
+                    ForEach(RunThrough.Scene.allCases, id: \.self) { scene in
+                        Button(scene.title) { host.play(scene) }
+                            .buttonStyle(CosyChipStyle())
+                    }
                 }
             }
         }

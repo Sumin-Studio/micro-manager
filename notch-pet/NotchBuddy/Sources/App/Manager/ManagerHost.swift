@@ -134,6 +134,22 @@ final class ManagerHost: ObservableObject {
     private var wasOut = false
     /// Browsers he has already said he cannot see into.
     private var saidBlind: Set<String> = []
+    /// The scene of the run-through that is on (see "The run-through"). nil: none.
+    private var run: RunThrough?
+    /// The scene's moment has happened: it is over once he next sits down at his spot.
+    private var sceneDone = false
+    /// Goes up with each scene, so an old scene's waits do nothing.
+    private var runTurn = 0
+    /// What happens once the call that is on has folded away, in place of him going back
+    /// to where he was. Used once.
+    private var afterTheCall: (@MainActor @Sendable () -> Void)?
+    /// How he looks on the call that is on. nil: as himself. Cross, on the run-through's
+    /// telling-off. Back to nil when the call is over.
+    private var callLook: BotState?
+    /// The scene where you keep hanging up on him: which ring is on.
+    private var ignored = RunThrough.Ignored()
+    /// The smoke scene: he has sat down and his smoke is being timed.
+    private var smoking = false
 
     // MARK: Settings
 
@@ -300,7 +316,14 @@ final class ManagerHost: ObservableObject {
         refresh()
         if mood != was {
             out("manager: \(mood)")
-            if mood == .suspicious { sound("suspicious"); effect(.suspicious) }
+            if mood == .suspicious {
+                // He has seen it. The stare, and nothing said. The user (12 Dec 2026) missed
+                // "the suspicious effects" once caught meant closed: the look is back, and
+                // it takes no time from the five seconds (`Ladder.notice`).
+                sound("suspicious")
+                effect(.suspicious)
+                if livesOnDesk, DeskPetHost.shared.isResting { DeskPetHost.shared.strike(.suspect, saying: nil) }
+            }
         }
 
         for event in verdict.events { handle(event) }
@@ -399,6 +422,8 @@ final class ManagerHost: ObservableObject {
                     lastLine = line
                     out("manager says: \(line)")
                     voice(line)
+                    // The rumble goes with him as he runs. (From the notch it starts as he lands.)
+                    effect(.march)
                 }
                 Task { @MainActor in
                     // For a tab he goes to the close button on the tab itself.
@@ -438,8 +463,10 @@ final class ManagerHost: ObservableObject {
         case .backOnTask:
             onHisWay = false
             if livesOnDesk {
-                // You left it. He says nothing and goes back to his spot.
+                // You left it. He says nothing and goes back to his spot. If he had set
+                // off for it, the smile plays by him: no words of his own.
                 sound("relief")
+                if spoke { effect(.relief) }
                 settle()
                 call.stretchOver()
                 spoke = false
@@ -520,8 +547,15 @@ final class ManagerHost: ObservableObject {
         } else if livesOnDesk {
             // In his office he sits in the notch, small, and watches. The user (12 Dec
             // 2026): the notch "should be shown permanently with him, kind of looking.
-            // It's almost like him observing". On a call the call has him.
-            look = inOffice && whereabouts.place == .notch && !call.isOn ? .watching : nil
+            // It's almost like him observing". He has seen you on a banned site: the
+            // side-eye, before he comes down for it. On a call the call has him.
+            if call.isOn {
+                look = callLook
+            } else if inOffice, whereabouts.place == .notch {
+                look = mood == .suspicious ? .suspicious : .watching
+            } else {
+                look = nil
+            }
         } else {
             look = notchLook
         }
@@ -975,6 +1009,7 @@ final class ManagerHost: ObservableObject {
         guard livesOnDesk else { return }
         office.sat(now: Date())
         armOffice()
+        satInAScene()
     }
 
     private func armOffice() {
@@ -990,8 +1025,9 @@ final class ManagerHost: ObservableObject {
 
     private func officeDue() {
         officeTimer = nil
+        // In the run-through he stays out, where he can be filmed.
         let calm = whereabouts.place == .desk && DeskPetHost.shared.isResting && offence == nil && mood <= .watching
-            && !call.isOn && !setup.isOn && !closingNow && !tidying
+            && !call.isOn && !setup.isOn && !closingNow && !tidying && run == nil
         if office.due(now: Date(), calm: calm) { goToTheOffice() } else { armOffice() }
     }
 
@@ -1043,7 +1079,8 @@ final class ManagerHost: ObservableObject {
 
     /// A round is due: a calm session, you at the Mac, him in the notch with nothing on.
     private func maybeWalkTheFloor(seen: Seen?) {
-        guard walksTheFloor, session != nil else { return }
+        // Not in the middle of the run-through: a stroll would walk through a scene.
+        guard walksTheFloor, session != nil, run == nil else { return }
         // Resting at his spot, or up in the notch (his office) with the desk empty.
         let upstairs = whereabouts.place == .notch && DeskPetHost.shared.state == .hidden
         let free = ((livesOnDesk && DeskPetHost.shared.isResting) || upstairs) && !call.holdsTheIsland && !closingNow
@@ -1098,6 +1135,8 @@ final class ManagerHost: ObservableObject {
     private func close(_ offence: Offence) async {
         closingNow = true
         onHisWay = false
+        // The run-through's tab scene is over once he is back at his spot after this.
+        if run?.scene == .closeATab { sceneDone = true }
         defer { closingNow = false }
         // The slam comes first, so it is seen. While his arms go up the screen round him
         // dims. The bang and the tab going land together, as his arms come down: on the
@@ -1442,9 +1481,15 @@ final class ManagerHost: ObservableObject {
     private func callOver() {
         setup.stop()
         menu = []
+        callLook = nil
         guard livesOnDesk else { return }
         call.hangUp(after: 0, then: { [weak self] in
             guard let self else { return }
+            // A scene of the run-through goes on from here.
+            if let next = self.afterTheCall {
+                self.afterTheCall = nil
+                return next()
+            }
             guard self.inOffice else { return self.backToTheDesk() }
             guard self.whereabouts.place == .notch, !self.call.isOn else { return }
             out("manager: in the office")
@@ -1481,6 +1526,7 @@ final class ManagerHost: ObservableObject {
     /// up is still a call, so that pick takes him up to ring.
     func askOnTheDesk() {
         guard livesOnDesk, !call.isOn, !setup.isOn, !closingNow, !tidying else { return }
+        stopTheRun()
         // A second click puts the list away.
         if !menu.isEmpty, whereabouts.place == .desk {
             menu = []
@@ -1512,6 +1558,7 @@ final class ManagerHost: ObservableObject {
         guard livesOnDesk, !call.isOn, !setup.isOn, !closingNow else { return }
         // Cross, he is busy with you already.
         guard mood < .suspicious else { return }
+        stopTheRun()
         if !practice, DayPlan.isOwed(day, now: Date()) { return ringToSetUp() }
         upForACall { [weak self] in
             guard let self, !self.call.isOn, self.whereabouts.ring() else { return }
@@ -1662,6 +1709,197 @@ final class ManagerHost: ObservableObject {
         Task { @MainActor in
             guard await BrowserTabs.access(to: browser) == .notAsked else { return }
             say(Lines.cannotSeeTabs(in: browser.name), for: 8, pose: .watch)
+        }
+    }
+
+    // MARK: The run-through
+
+    /// A scene of the run-through, started from the settings page: that one scene, or
+    /// with `all` every scene from it on. The user (12 Dec 2026): "I need to almost have
+    /// a concept run, a content run-through that I can run through ... Can record it
+    /// happening without having to fake it". So every scene is the real thing, started by
+    /// his click here and by nothing else: the setup call saves what he answers, a real
+    /// tab is shut, real files on the Desktop are filed. (A practice run still closes
+    /// and saves nothing, as always.) A click on him or on the notch stops the run.
+    func play(_ scene: RunThrough.Scene, all: Bool = false) {
+        guard livesOnDesk, !closingNow, !tidying else { return }
+        run = RunThrough(from: scene, all: all)
+        out("manager run-through: \(all ? "every scene from" : "one scene,") \(scene.title)")
+        begin(scene)
+    }
+
+    /// The run is called off. What he is in the middle of carries on as it would anyway.
+    private func stopTheRun() {
+        guard run != nil else { return }
+        run = nil
+        runTurn += 1
+        sceneDone = false
+        afterTheCall = nil
+        out("manager run-through: stopped")
+    }
+
+    /// Gets ready for `scene`: the call that is on (the settings page is on one) folds
+    /// away first, then a short pause, then it starts.
+    private func begin(_ scene: RunThrough.Scene) {
+        runTurn += 1
+        let mine = runTurn
+        sceneDone = false
+        smoking = false
+        afterTheCall = nil
+        // The run-through has him out on the desk between scenes, not in his office.
+        inOffice = false
+        menu = []
+        let start: @MainActor @Sendable () -> Void = { [weak self] in
+            self?.afterABeat(RunThrough.pause, mine) { $0.start(scene) }
+        }
+        if call.holdsTheIsland {
+            afterTheCall = start
+            call.hangUp(after: 0)
+        } else {
+            start()
+        }
+        // A scene that never ends by itself is given up on, so a whole run cannot hang.
+        afterABeat(scene.longest, mine) { host in
+            out("manager run-through: gave up on \(scene.title)")
+            host.sceneOver()
+        }
+    }
+
+    private func start(_ scene: RunThrough.Scene) {
+        out("manager run-through: \(scene.title)")
+        let mine = runTurn
+        switch scene {
+        case .morningRing:
+            // The setup call, as at the start of a day. Answered or hung up on, the scene
+            // is over when he is next sat at his spot.
+            sceneDone = true
+            ringToSetUp()
+        case .closeATab:
+            // He has to be on duty to catch anything. With no hours on, he is given one.
+            if session == nil { work(until: Date().addingTimeInterval(3600)) }
+            // He waits at his spot. Open a banned site and the rest is his: the look, the
+            // run over, 3, 2, 1, shut. `close` marks the scene done.
+            if whereabouts.place == .notch { backToTheDesk() }
+        case .theCall:
+            sceneDone = true
+            upForACall { [weak self] in self?.ringToTellYouOff(mine) }
+        case .ignored:
+            ignored = RunThrough.Ignored()
+            sceneDone = true
+            upForACall { [weak self] in self?.ringToBeHungUpOn(mine) }
+        case .tidy:
+            if whereabouts.place == .notch { tidyTheDesktop() } else { tidyOnTheDesk() }
+            // The scene is over when the tidy is: every file carried, and what he did said.
+            Task { @MainActor in
+                var began = false
+                while runTurn == mine {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if tidying { began = true } else if began { break }
+                }
+                guard runTurn == mine else { return }
+                sceneDone = true
+                settle()
+            }
+        case .smoke:
+            // Down to his spot, where standing idle is having a smoke. `satInAScene` has
+            // him speak after a while.
+            if whereabouts.place == .notch { backToTheDesk() } else { settle() }
+        }
+    }
+
+    /// The scene on now is over: the next one of a whole run starts, or the run is done.
+    private func sceneOver() {
+        guard var going = run else { return }
+        runTurn += 1
+        sceneDone = false
+        afterTheCall = nil
+        guard let next = going.over() else {
+            run = nil
+            out("manager run-through: over")
+            return
+        }
+        run = going
+        begin(next)
+    }
+
+    /// He has sat down at his spot while a scene is on.
+    private func satInAScene() {
+        guard let scene = run?.scene else { return }
+        if sceneDone { return sceneOver() }
+        guard scene == .smoke, !smoking else { return }
+        smoking = true
+        // "Smoking on the corner and then telling me to get back to work."
+        afterABeat(RunThrough.smokesFor, runTurn) { host in
+            guard host.whereabouts.place == .desk, DeskPetHost.shared.isResting else { return host.sceneOver() }
+            host.sceneDone = true
+            host.say(Lines.backToWork(), for: 4, pose: .point)
+            host.effect(.session, onTheMarkOf: "point")
+        }
+    }
+
+    /// "They'll call me, and then it'll [berate] me for taking too long." He rings, and
+    /// once it is picked up (it picks itself up, as his calls do) he says his few lines,
+    /// cross, one after another, and hangs up.
+    private func ringToTellYouOff(_ mine: Int) {
+        guard runTurn == mine, !call.isOn, whereabouts.ring() else { return }
+        bubble.hide()
+        call.ring(about: Lines.lateTopic) { [weak self] in
+            guard let self, self.runTurn == mine else { return }
+            self.callLook = .scolding
+            self.refresh()
+            self.sound("scold")
+            // The effect has the screen for a moment, then he speaks. (`effect` gives its
+            // wait already sped up for a practice run, and `afterABeat` speeds it up again.)
+            let wait = self.effect(.scold) * self.speed
+            for (place, line) in Lines.late.enumerated() {
+                self.afterABeat(wait + Double(place) * RunThrough.betweenLines, mine) { host in
+                    guard host.call.isOn else { return }
+                    host.say(line, thenLeave: place == Lines.late.count - 1 ? 2 : nil)
+                }
+            }
+        }
+    }
+
+    /// "He keeps calling, we keep hanging up, and eventually he jumps out and he starts
+    /// stamping his feet." A ring that can be hung up on (`ManagerCall.canRefuse`).
+    private func ringToBeHungUpOn(_ mine: Int) {
+        guard runTurn == mine, !call.isOn, whereabouts.ring() else { return }
+        bubble.hide()
+        // Hung up on, or left to ring out: `callOver` comes here once the island has folded.
+        afterTheCall = { [weak self] in
+            guard let self, self.runTurn == mine else { return }
+            self.hungUpOn(mine)
+        }
+        call.ring(about: Lines.ignoredTopic(ignored.ring), canRefuse: true) { [weak self] in
+            // You picked up after all. One word, and he hangs up.
+            guard let self, self.runTurn == mine else { return }
+            self.afterTheCall = nil
+            self.say(Lines.pickedUp(), thenLeave: 1.6)
+        }
+    }
+
+    private func hungUpOn(_ mine: Int) {
+        switch ignored.hungUpOn() {
+        case .ringsAgain:
+            afterABeat(RunThrough.Ignored.beat, mine) { $0.ringToBeHungUpOn(mine) }
+        case .comesOut:
+            // He has had enough. A rumble from the notch, then out he drops, stamping.
+            sound("march")
+            afterABeat(effect(.march) * speed, mine) { host in
+                host.sound("scold")
+                host.comeDown(to: host.landingSpot, saying: Lines.hungUpOnMe(), walking: .march, stand: .scold,
+                              landing: { [weak host] in host?.effect(.scold) },
+                              then: { [weak host] in host?.settle(after: 5) })
+            }
+        }
+    }
+
+    /// Runs `next` in `seconds` (a practice run is sped up), unless the scene has moved on.
+    private func afterABeat(_ seconds: TimeInterval, _ mine: Int, _ next: @escaping @MainActor (ManagerHost) -> Void) {
+        Task { @MainActor in
+            if seconds > 0 { try? await Task.sleep(for: .milliseconds(Int(seconds / speed * 1000))) }
+            guard runTurn == mine, run != nil else { return }
+            next(self)
         }
     }
 
@@ -1940,6 +2178,13 @@ final class ManagerHost: ObservableObject {
         case "/callme":
             // /callme calls him, as a click on the notch does.
             callMe()
+        case "/scene":
+            // /scene?name=smoke plays one scene of the run-through, as its chip on the
+            // settings page does (morning, tab, call, hangup, tidy, smoke). &all=1 goes on
+            // through the scenes after it.
+            let scenes: [String: RunThrough.Scene] = ["morning": .morningRing, "tab": .closeATab, "call": .theCall,
+                                                      "hangup": .ignored, "tidy": .tidy, "smoke": .smoke]
+            if let scene = scenes[value("name") ?? ""] { play(scene, all: value("all") == "1") }
         case "/click":
             // /click: a click on him out on the desk. He asks what you need right there.
             askOnTheDesk()

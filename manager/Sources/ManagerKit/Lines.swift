@@ -276,6 +276,38 @@ public enum Lines {
     public static let neverMind = "Fine."
     public static let accessOnIt = "Say yes to macOS."
 
+    // MARK: The run-through
+    //
+    // The scenes the user films (`RunThrough`). Two of them are calls where he is cross,
+    // which a call never is in a real day: they are here because the user asked for those
+    // scenes ("They'll call me, and then it'll [berate] me for taking too long", and "he
+    // keeps calling, we keep hanging up, and eventually he jumps out").
+
+    /// What the call is about, while it rings.
+    public static let lateTopic = "Quick sync re: the deadline"
+    /// He tells you off for taking too long, one line after another, and hangs up.
+    public static let late = ["Still not done.", "You said an hour.", "That was this morning.", "Hurry up."]
+    /// What each ring is about, in the scene where you keep hanging up: crosser each time.
+    public static func ignoredTopic(_ ring: Int) -> String {
+        switch ring {
+        case ...1: return "Quick sync"
+        case 2:    return "Quick sync. Again."
+        default:   return "Pick up."
+        }
+    }
+    /// You picked up after all.
+    public static func pickedUp(pick: Int? = nil) -> String {
+        one(of: ["Finally.", "About time."], pick)
+    }
+    /// Out of the notch and stamping, after the last hang-up.
+    public static func hungUpOnMe(pick: Int? = nil) -> String {
+        one(of: ["You hung up on me.", "Pick up when I call.", "Three times. Three."], pick)
+    }
+    /// The end of his smoke.
+    public static func backToWork(pick: Int? = nil) -> String {
+        one(of: ["Back to work.", "Break's over."], pick)
+    }
+
     // MARK: Back to the office
 
     /// A quiet minute at his spot, and he says this in his box on the desk, then jumps up

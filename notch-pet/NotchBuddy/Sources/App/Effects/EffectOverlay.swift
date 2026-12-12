@@ -59,8 +59,26 @@ final class EffectOverlay {
         play.saying = saying
         play.effect = effect
         panel.orderFrontRegardless()
+        followHim()
         hide(after: effect.seconds + 0.05)
         return effect.talk
+    }
+
+    /// Out on the desk an effect goes where he goes while it plays: he may be running to
+    /// your window with it (the rumble of the walk over).
+    private var following: Timer?
+    private func followHim() {
+        following?.invalidate()
+        following = nil
+        guard DeskPetHost.shared.whereHeIs != nil else { return }
+        let clock = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let panel = self.panel, let desk = DeskPetHost.shared.whereHeIs else { return }
+                self.play.focus = CGPoint(x: desk.midX - panel.frame.minX, y: panel.frame.maxY - desk.midY)
+            }
+        }
+        RunLoop.main.add(clock, forMode: .common)
+        following = clock
     }
 
     /// He is winding up for the moment's hit: the screen round him dims until `show` lands
@@ -127,6 +145,8 @@ final class EffectOverlay {
 
     func hide() {
         turn += 1
+        following?.invalidate()
+        following = nil
         play.winding = nil
         play.effect = nil
         panel?.orderOut(nil)

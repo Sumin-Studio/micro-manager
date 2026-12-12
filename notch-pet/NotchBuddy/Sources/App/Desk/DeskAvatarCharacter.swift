@@ -222,6 +222,9 @@ final class DeskAvatarCharacter: CharacterView {
         case .wait:
             model.walkingLeft = nil
             model.state = .waiting
+        case .suspect:
+            model.walkingLeft = nil
+            model.state = .suspicious
         case .point:
             model.walkingLeft = nil
             model.state = .watching

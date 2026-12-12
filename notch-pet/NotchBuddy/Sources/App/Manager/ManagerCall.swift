@@ -118,6 +118,13 @@ final class ManagerCall: ObservableObject {
     /// How long he waits with the settings showing and nothing pressed.
     static let quietOnSettings: TimeInterval = 300
 
+    /// The ring that is on can be said no to: the red button hangs up, and so does letting
+    /// it ring out. Only the run-through's scene where you keep hanging up on him rings
+    /// like this (`RunThrough.Ignored`). Everywhere else nobody says no to him.
+    private(set) var canRefuse = false
+    /// How long the ring that is on lasts, before the practice speed-up.
+    var ringsFor: TimeInterval { canRefuse ? RunThrough.Ignored.ringsFor : Call.ringsFor }
+
     /// You hung up on him in this stretch off task. His next call starts with "We got cut off."
     private var cutOff = false
     private var quietTurn = 0
@@ -134,7 +141,8 @@ final class ManagerCall: ObservableObject {
     // MARK: Ringing
 
     /// He rings about `topic`. `then` runs once it is picked up, or at once if he is already on the call.
-    func ring(about topic: String, then: @escaping @MainActor @Sendable () -> Void = {}) {
+    /// `canRefuse`: this ring can be hung up on, and then `then` never runs.
+    func ring(about topic: String, canRefuse: Bool = false, then: @escaping @MainActor @Sendable () -> Void = {}) {
         if isOn {
             if call?.phase == .ringing { whenPickedUp.append(then) } else { then() }
             return
@@ -142,6 +150,7 @@ final class ManagerCall: ObservableObject {
         turn += 1
         let mine = turn
         call = Call(topic: topic, at: Date())
+        self.canRefuse = canRefuse
         folding = false
         replies = []
         typing = false
@@ -158,10 +167,11 @@ final class ManagerCall: ObservableObject {
         out("manager call: ringing")
         onSound("ring")
         open(.incoming)
-        // Nobody says no to him: it rings out and he picks up for you.
-        after(Call.ringsFor) { [weak self] in
-            guard let self, self.turn == mine else { return }
-            self.pickUp(.rangOut)
+        // Nobody says no to him: it rings out and he picks up for you. (A ring that can
+        // be refused rings out as a missed call.)
+        after(ringsFor) { [weak self] in
+            guard let self, self.turn == mine, self.call?.phase == .ringing else { return }
+            if self.canRefuse { self.hangUp() } else { self.pickUp(.rangOut) }
         }
     }
 
@@ -186,7 +196,11 @@ final class ManagerCall: ObservableObject {
         }
     }
 
-    func decline() { pickUp(.declined) }
+    /// The red button while it rings. He picks up anyway, unless this ring can be refused.
+    func decline() {
+        guard canRefuse, call?.phase == .ringing else { return pickUp(.declined) }
+        hangUp(byYou: true)
+    }
 
     // MARK: Talking
 

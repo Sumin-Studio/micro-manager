@@ -92,8 +92,10 @@ private struct Run {
     var run = Run()
     run.manager.start(task: "Write the report", minutes: 25, now: run.now)
 
-    run.watch(reddit, for: 4)
-    #expect(run.last.mood == .watching)       // a tab going past is not being caught
+    run.watch(reddit, for: 2)
+    #expect(run.last.mood == .watching)       // a tab going past is not even looked at
+    run.watch(reddit, for: 2)
+    #expect(run.last.mood == .suspicious)     // he has seen it: a look, and nothing said
     #expect(run.events.isEmpty)
     run.watch(reddit, for: 2)
     #expect(run.last.mood == .marching)       // the one warning: he is on his way
@@ -115,6 +117,30 @@ private struct Run {
     #expect(run.last.mood == .watching)
     #expect(run.manager.session?.closed == 1)
     #expect(run.manager.session?.tellingsOff == 1)
+}
+
+/// The user (12 Dec 2026), after the ladder was cut down: "the little effects when it's
+/// marching, the suspicious effects, stuff like that. A lot of them seem to be gone." The
+/// look comes back as a look only: it takes no time from the five seconds and asks nothing.
+@Test func heGivesYouALookBeforeHeComesOverAndItCostsNoTime() {
+    var run = Run()
+    run.manager.start(task: "Write the report", minutes: 25, now: run.now)
+
+    run.watch(reddit, for: 3)
+    #expect(run.last.mood == .suspicious)
+    #expect(run.events.isEmpty)               // nothing to answer, nothing counted against you
+    #expect(run.manager.session?.tellingsOff == 0)
+    // You leave: he lets it go.
+    run.watch(work, for: 1)
+    #expect(run.last.mood == .watching)
+    #expect(run.names == ["back"])
+
+    // Still five seconds to the walk over, look or no look.
+    var caught = Run()
+    caught.manager.start(task: "Write the report", minutes: 25, now: caught.now)
+    caught.watch(reddit, for: 6)
+    #expect(caught.last.mood == .marching)
+    #expect(caught.names == ["march"])
 }
 
 /// The user's rule: he cannot close a tab from a call or his office. Until the app says he
@@ -163,7 +189,7 @@ private struct Run {
     run.manager.start(task: "Write the report", minutes: 25, now: run.now)
 
     run.watch(reddit, for: 4)
-    #expect(run.last.mood == .watching)
+    #expect(run.last.mood == .suspicious)   // seen, not caught
     run.watch(work, for: 5)
     run.watch(reddit, for: 2)
     #expect(run.last.mood == .marching)     // the first 3 seconds still count
@@ -171,7 +197,7 @@ private struct Run {
     run.watch(work, for: 21)
     #expect(run.names.last == "back")
     run.watch(reddit, for: 4)
-    #expect(run.last.mood == .watching)     // forgiven: the clock started again
+    #expect(run.last.mood == .suspicious)   // forgiven: the clock started again, so only a look
 }
 
 @Test func fiveMoreMinutesIsRationed() {
@@ -272,7 +298,7 @@ private struct Run {
     run.watch(reddit, for: 2)
     run.now.addTimeInterval(3600)           // the lid was shut for an hour
     run.watch(reddit, for: 1)
-    #expect(run.last.mood == .watching)     // 1 + 3 seconds, not an hour
+    #expect(run.last.mood == .suspicious)   // 1 + 3 seconds, not an hour: a look, not caught
     #expect(run.events.isEmpty)
 }
 
