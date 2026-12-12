@@ -8,6 +8,8 @@ Two parts are the user's and can run alongside everything else: the UI design (s
 
 The user tried the first installed build and said the flow was wrong: old UI, and a focus session nobody asked for. What it is now, in their words: a very simple tool. He rings to set the day up (working hours, banned sites, remembered), then lives on the desk and smokes, watches for those hours, tells you off, closes the tab, and tidies files when asked on a call. That is built on the `mvp` branch: see "The day" in `CLAUDE.md` and "How it works" in `README.md`. The fork's UI is switched off (`Features.classic`), not yet deleted.
 
+Later the same day the user asked what decides between a call and the screen, and settled it: "it's a pet that lives on your screen, so calls should be really for setting things up." So he no longer calls when you drift. He asks, tells you off and closes the tab out on the desk. After three quiet minutes at his spot he says on a short call that he is going back to the office, and leaves the screen (`Office` in ManagerKit). In the office nothing of him is drawn. That, and stopping the notch copy of him from drawing while he is on the desk, is the fix for the idle processor use (it was a fifth of a core: two 3D views, both always drawing). The hang-up button is red now, and his breath of smoke comes out in front of his face.
+
 Not done yet: typing an answer on the call (there is no design for a typing box), so a site outside the six kinds cannot be banned from the call. Deleting the switched-off code. Seeing the new flow on a real notch.
 
 Everything below is the history up to that point. Where it says "focus session" or "hub", read it as how things were.

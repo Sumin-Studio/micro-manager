@@ -3,8 +3,10 @@ import Foundation
 /// Where he is. He is in one place at a time: in the notch (on a call with you, or not),
 /// or out on the desk. Never on a call and walking about the screen at once.
 ///
-/// He calls when he notices and wonders what you are doing. When he gets cross he leaves
-/// the call, drops out of the notch onto the desk, and springs back up into it when he is done.
+/// He is a pet who lives on your screen. A call is for setting the day up, for when you
+/// call him, and for saying he is off to his office (see `Office`). Everything else, the
+/// telling-off and the close too, he does out on the desk. The notch with no call on is
+/// his office: he is out of sight there.
 public struct Whereabouts: Equatable, Sendable {
     public enum Place: String, Sendable {
         /// In the notch, not on a call.
@@ -133,3 +135,48 @@ public struct Rounds: Sendable {
         return true
     }
 }
+
+/// His office: the notch, with him out of sight. He lives on your screen while something
+/// is going on. After a few quiet minutes at his spot he says he is going back to the
+/// office and leaves, so that he is not on the screen all the time (the user, 12 Dec 2026:
+/// "if nothing happens in a while, maybe after a few minutes ... 'Hey, I'm going back to
+/// the office'"). Nothing of him is drawn while he is there. He comes back down when you
+/// drift, on his rounds, and after a call. This says when he goes.
+public struct Office: Sendable {
+    /// How long he sits at his spot with nothing happening before he goes, in real seconds.
+    public static let quietFor: TimeInterval = 3 * 60
+    /// Due while something is going on, he asks again this much later.
+    public static let retry: TimeInterval = 30
+
+    /// 1 is real time. Practice runs set this higher.
+    public var speed: Double
+    /// When he goes, if nothing happens before then. Nil: he is not sitting at his spot.
+    public private(set) var leavesAt: Date?
+
+    public init(speed: Double = 1) {
+        self.speed = max(speed, 1)
+    }
+
+    /// He has just sat down at his spot with nothing to do.
+    public mutating func sat(now: Date) {
+        leavesAt = now.addingTimeInterval(Self.quietFor / speed)
+    }
+
+    /// Something happened on the desk, or he left his spot: the wait is off until he sits again.
+    public mutating func stirred() {
+        leavesAt = nil
+    }
+
+    /// True once, when he has sat long enough and all is quiet (`calm`). Not calm, he asks
+    /// again a little later.
+    public mutating func due(now: Date, calm: Bool) -> Bool {
+        guard let at = leavesAt, now >= at else { return false }
+        guard calm else {
+            leavesAt = now.addingTimeInterval(Self.retry / speed)
+            return false
+        }
+        leavesAt = nil
+        return true
+    }
+}
+

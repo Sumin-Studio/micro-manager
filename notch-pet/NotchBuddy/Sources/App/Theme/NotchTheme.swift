@@ -156,6 +156,12 @@ enum Cosy {
         static let accentBottom = hex(0x30A697)
         static let accentEdge   = hex(0x205E57, 0.38)
         static let accentInk    = hex(0x125049)        // accent/ink: its icon, pressed in
+        // The same glossy button in red, for hanging up. Not in the Figma: the user asked
+        // for the hang-up not to be green (12 Dec 2026). A soft coral red from the `mark` family.
+        static let stopTop      = hex(0xF08F78)
+        static let stopBottom   = hex(0xD55C49)
+        static let stopEdge     = hex(0x6E2B20, 0.38)
+        static let stopInk      = hex(0x6A2419)        // its icon, pressed in
         static let accentPicked = hex(0x2A9D90)        // accent/picked
     }
 
@@ -170,7 +176,7 @@ enum Cosy {
         static let knobDrop   = CosyShadow(colour: hex(0x3D3024, 0.18), blur: 1.7, y: 0.65)
         static let knobLight  = CosyShadow(colour: hex(0xFFFFFF, 0.88), blur: 1.15, y: 1.05)   // inner: lit along its top
         static let knobGlow   = CosyShadow(colour: hex(0xFFFAEB, 0.28), blur: 0.8, y: -0.55)   // inner: a warm edge at its foot
-        // The glossy teal button ("Hang up", 18:317): it reads as a soft dome set into the glass.
+        // The glossy button ("Hang up", 18:317), teal or red: it reads as a soft dome set into the glass.
         static let accentLight = CosyShadow(colour: hex(0xFFFFFF, 0.58), blur: 2.9, y: 3)      // inner: light along its top
         static let accentRim   = CosyShadow(colour: hex(0x000000, 0.85), blur: 4)              // inner: dark all round its edge, over the light
         static let accentDrop  = CosyShadow(colour: hex(0x000000, 0.15), blur: 5.5, y: 4)      // its shadow on the glass
@@ -453,38 +459,51 @@ struct CosyGlassButton: View {
     }
 }
 
-/// The glossy teal ("Hang up" in Figma), in any shape: a teal dome set into the glass. Built as
-/// Figma stacks it, bottom to top: its shadow on the glass, a line of light on the glass just
-/// under it, the teal from light to deep, light along its top inside, dark all round its inside
-/// edge over that, and a faint dark line on its edge.
+/// What a glossy button is for, which is its colour: teal to pick up, red to hang up.
+enum CosyTone {
+    case go, stop
+
+    var top: Color { self == .go ? Cosy.Colour.accentTop : Cosy.Colour.stopTop }
+    var bottom: Color { self == .go ? Cosy.Colour.accentBottom : Cosy.Colour.stopBottom }
+    var edge: Color { self == .go ? Cosy.Colour.accentEdge : Cosy.Colour.stopEdge }
+    var ink: Color { self == .go ? Cosy.Colour.accentInk : Cosy.Colour.stopInk }
+}
+
+/// The glossy button's face ("Hang up" in Figma), in any shape: a dome of colour set into the
+/// glass. Built as Figma stacks it, bottom to top: its shadow on the glass, a line of light on
+/// the glass just under it, the colour from light to deep, light along its top inside, dark all
+/// round its inside edge over that, and a faint dark line on its edge. Teal as Figma has it,
+/// or the same in red.
 struct CosyAccentFace<S: InsettableShape>: View {
     let shape: S
+    var tone = CosyTone.go
 
     var body: some View {
         ZStack {
             CosyDrop(shape: shape, shadow: Cosy.Effect.accentDrop)
             CosyDrop(shape: shape, shadow: Cosy.Effect.accentLip)
             shape
-                .fill(LinearGradient(colors: [Cosy.Colour.accentTop, Cosy.Colour.accentBottom], startPoint: .top, endPoint: .bottom)
+                .fill(LinearGradient(colors: [tone.top, tone.bottom], startPoint: .top, endPoint: .bottom)
                     .inner(Cosy.Effect.accentLight)
                     .inner(Cosy.Effect.accentRim))
-            shape.strokeBorder(Cosy.Colour.accentEdge, lineWidth: Cosy.Line.accent)
+            shape.strokeBorder(tone.edge, lineWidth: Cosy.Line.accent)
         }
     }
 }
 
-/// The one glossy round button: the hang-up, and the pick up while it rings. Its icon is deep
-/// teal with a shadow inside its top, so it looks pressed in.
+/// The one glossy round button: the pick up while it rings (teal), and the hang-up (red).
+/// Its icon is a deep shade of its colour with a shadow inside its top, so it looks pressed in.
 struct CosyAccentKnob: View {
     let symbol: String
+    var tone = CosyTone.go
 
     var body: some View {
         let size = Cosy.Size.button
         ZStack {
-            CosyAccentFace(shape: Circle())
+            CosyAccentFace(shape: Circle(), tone: tone)
             Image(systemName: symbol)
                 .font(Cosy.Words.icon(Cosy.Words.callIcon))
-                .foregroundStyle(Cosy.Colour.accentInk.inner(Cosy.Effect.accentPress))
+                .foregroundStyle(tone.ink.inner(Cosy.Effect.accentPress))
         }
         .frame(width: size, height: size)
         .contentShape(Circle())
@@ -494,10 +513,11 @@ struct CosyAccentKnob: View {
 struct CosyAccentButton: View {
     let symbol: String
     let help: String
+    var tone = CosyTone.go
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { CosyAccentKnob(symbol: symbol) }
+        Button(action: action) { CosyAccentKnob(symbol: symbol, tone: tone) }
             .buttonStyle(CosyPressStyle())
             .help(help)
     }

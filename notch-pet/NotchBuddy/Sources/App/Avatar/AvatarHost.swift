@@ -79,7 +79,10 @@ struct AvatarHost: View {
         .onChange(of: registry.generation) { _, _ in
             box.sync()
             box.renderer.setState(state.effectiveState, force: true)
+            box.renderer.setShowing(!pausedNow)
         }
+        // A copy of him nobody can see stops drawing (the 3D view would go on by itself).
+        .onChange(of: pausedNow, initial: true) { _, hidden in r.setShowing(!hidden) }
         .onChange(of: state.effectiveState) { _, newState in r.setState(newState) }
         .onChange(of: state.view) { oldView, newView in
             if state.mode == .expanded && newView == .upload {

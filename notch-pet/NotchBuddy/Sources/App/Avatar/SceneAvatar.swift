@@ -65,11 +65,25 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         v.allowsCameraControl = false
         v.antialiasingMode = .multisampling4X
         v.autoenablesDefaultLighting = false
-        v.isPlaying = true
-        v.rendersContinuously = true
+        v.isPlaying = showing
+        v.rendersContinuously = showing
         v.preferredFramesPerSecond = 60
         return v
     }()
+
+    /// Whether anybody can see this copy of him. A SceneKit view left playing draws 60 times
+    /// a second whether or not it is on screen: with one copy in the notch and one on the
+    /// desk, both always drawing, he cost a fifth of a processor core just standing there.
+    /// So a copy that is not shown is stopped, and in his office nothing of him is drawn.
+    private var showing = true
+
+    func setShowing(_ on: Bool) {
+        guard on != showing else { return }
+        showing = on
+        guard built else { return }
+        view.isPlaying = on
+        view.rendersContinuously = on
+    }
 
     // MARK: Scene
 

@@ -107,6 +107,9 @@ protocol AvatarRenderer: AnyObject {
     /// still calls `update` every frame so inputs reach it. Called on every body pass:
     /// it must return the same cached view, never a new one.
     func makeNativeView() -> NSView?
+    /// Whether anybody can see this copy of him right now. A renderer with a view of its own
+    /// (SceneKit) stops drawing while nobody can: the host says so each time it changes.
+    func setShowing(_ on: Bool)
     /// Where his paws are, in the native view's own points (y up): the space between them,
     /// as wide as it looks now and as tall as the gap is when he faces you. The desk puts
     /// a file he carries there. nil: no native view, or a model without paws.
@@ -121,6 +124,7 @@ extension AvatarRenderer {
     func triggerEmote(_ emote: BotEmote, silent: Bool) { triggerEmote(emote, duration: 1.8, silent: silent) }
     func setOutfit(_ outfit: Outfit) { setOutfit(outfit, animated: true) }
     func holdSpot() -> CGRect? { nil }
+    func setShowing(_ on: Bool) {}
 }
 
 /// No-op defaults for inputs a renderer may not care about.

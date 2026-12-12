@@ -302,6 +302,21 @@ public enum Lines {
     public static let neverMind = "Then back to work. Both of us."
     public static let accessOnIt = "Say yes when macOS asks. I'll wait."
 
+    // MARK: Back to the office
+
+    /// A few quiet minutes at his spot, and he goes up into the notch and says this on a
+    /// short call before he leaves the screen.
+    public static let officeTopic = "Heading back"
+
+    public static func backToTheOffice(pick: Int? = nil) -> String {
+        one(of: [
+            "All quiet. I'm going back to the office.",
+            "You seem fine. I'll be in the office. Call me if you need me.",
+            "Nothing for me here. Back to the office. I can still see you.",
+            "Good. Keep it up. I'm off to the office.",
+        ], pick)
+    }
+
     /// The call you ask for from the Manager page, to see what it looks like.
     public static let testCallTopic = "Line check"
     public static func testCall(pick: Int? = nil) -> String {

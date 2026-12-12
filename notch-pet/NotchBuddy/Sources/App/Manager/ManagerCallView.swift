@@ -4,7 +4,7 @@ import SwiftUI
 // His call, drawn in the island in the cosy system (Simon's Figma "Island", 11 Dec 2026): the
 // island goes frosted cream glass; his picture on the left with big round corners, his yellow
 // name tag leaning on its corner and the call's buttons under it (your mic and camera in pale
-// glass, the hang-up in glossy teal); and on the right the chat pane, near white, with its
+// glass, the hang-up in glossy red); and on the right the chat pane, near white, with its
 // picked tab growing out of its top beside the notch. In the chat his lines are yellow bubbles
 // with the corner nearest him square, yours are plain words on the right, and your answers are
 // a cream card with a coral pointer, as under the notch.
@@ -196,7 +196,7 @@ private struct CallWindow: View {
     }
 }
 
-/// Under his picture: your mic and camera in pale glass, and the hang-up in teal.
+/// Under his picture: your mic and camera in pale glass, and the hang-up in glossy red.
 private struct CallControls: View {
     @ObservedObject var call: ManagerCall
 
@@ -208,7 +208,7 @@ private struct CallControls: View {
             // Your camera stays off: there is no picture of you.
             CosyGlassKnob(symbol: "video.slash.fill")
                 .help("Camera off")
-            CosyAccentButton(symbol: "phone.down.fill", help: "Hang up on him") { call.leave() }
+            CosyAccentButton(symbol: "phone.down.fill", help: "Hang up on him", tone: .stop) { call.leave() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .disabled(call.call?.phase != .live)

@@ -23,6 +23,9 @@ The feel: frosted cream glass, near-white panes, warm brown words, yellow for hi
 | `accentTop`, `accentBottom` | #5FC7B5 to #30A697 | The teal button |
 | `accentEdge` | #205E57 at 38% | The teal button's edge line |
 | `accentInk` | #125049 | The teal button's icon |
+| `stopTop`, `stopBottom` | #F08F78 to #D55C49 | The red button (the hang-up). Not in the Figma: the user asked for the hang-up not to be green (12 Dec 2026), so this is the teal button's build in a soft coral red |
+| `stopEdge` | #6E2B20 at 38% | The red button's edge line |
+| `stopInk` | #6A2419 | The red button's icon |
 | `accentPicked` | #2A9D90 | The picked tab's icon, the ring while it rings, the line round his picture while he talks |
 
 ## Shadows (`Cosy.Effect`)
@@ -90,7 +93,7 @@ How each is drawn:
 | `CosyNameTag` | His name on the yellow tag, leaning back. On his picture's corner and his bubble's. |
 | `CosyGlassFace`, `CosyAccentFace` | The pale glass and the glossy teal, in any shape. |
 | `CosyGlassKnob`, `CosyGlassButton` | A round glass button (your mic, your camera, the decline with its ring running out). |
-| `CosyAccentKnob`, `CosyAccentButton` | The round teal button (hang up, pick up). |
+| `CosyAccentKnob`, `CosyAccentButton` | The round glossy button: teal to pick up, red (`tone: .stop`) to hang up. Same shadows on both. |
 | `CosyPressStyle` | Brighter under the mouse, sinks when pressed. |
 | `CosyTabPaneShape` | The chat pane with its picked tab growing out of the top, one shape. The tab glides to the one picked. |
 | `CosyLineShape` | One of his chat lines: round but for the corner nearest him. |

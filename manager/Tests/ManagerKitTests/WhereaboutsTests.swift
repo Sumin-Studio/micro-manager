@@ -131,3 +131,56 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
         #expect(!Lines.backUpstairs(pick: pick).isEmpty)
     }
 }
+
+// MARK: The office
+
+@Test func heDoesNotLeaveUntilHeHasSatDown() {
+    var office = Office()
+    do { let ok = office.due(now: at(100_000), calm: true); #expect(!ok) }
+    #expect(office.leavesAt == nil)
+}
+
+@Test func afterAFewQuietMinutesHeGoesBackToTheOffice() {
+    var office = Office()
+    office.sat(now: start)
+    #expect(office.leavesAt == at(Office.quietFor))
+    do { let ok = office.due(now: at(Office.quietFor - 1), calm: true); #expect(!ok) }
+    do { let ok = office.due(now: at(Office.quietFor), calm: true); #expect(ok) }
+    // Once only, until he has sat down again.
+    do { let ok = office.due(now: at(Office.quietFor + 1), calm: true); #expect(!ok) }
+    #expect(office.leavesAt == nil)
+}
+
+@Test func anythingHappeningStartsTheWaitAgain() {
+    var office = Office()
+    office.sat(now: start)
+    office.stirred()
+    #expect(office.leavesAt == nil)
+    do { let ok = office.due(now: at(Office.quietFor), calm: true); #expect(!ok) }
+    office.sat(now: at(100))
+    do { let ok = office.due(now: at(Office.quietFor), calm: true); #expect(!ok) }
+    do { let ok = office.due(now: at(100 + Office.quietFor), calm: true); #expect(ok) }
+}
+
+@Test func heStaysWhileSomethingIsGoingOn() {
+    var office = Office()
+    office.sat(now: start)
+    do { let ok = office.due(now: at(Office.quietFor), calm: false); #expect(!ok) }
+    // He asks again a little later.
+    #expect(office.leavesAt == at(Office.quietFor + Office.retry))
+    do { let ok = office.due(now: at(Office.quietFor + Office.retry), calm: true); #expect(ok) }
+}
+
+@Test func aPracticeRunLeavesSooner() {
+    var office = Office(speed: 6)
+    office.sat(now: start)
+    #expect(office.leavesAt == at(Office.quietFor / 6))
+}
+
+@Test func heSaysHeIsGoingBackToTheOffice() {
+    for pick in 0..<4 {
+        #expect(Lines.backToTheOffice(pick: pick).lowercased().contains("office"))
+    }
+    #expect(!Lines.officeTopic.isEmpty)
+}
+

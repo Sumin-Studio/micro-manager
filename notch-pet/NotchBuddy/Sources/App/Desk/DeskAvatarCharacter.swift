@@ -44,8 +44,11 @@ struct DeskAvatarView: View {
         .onChange(of: registry.generation) { _, _ in
             model.box.sync()
             model.box.renderer.setState(model.state, force: true)
+            model.box.renderer.setShowing(model.showing)
             model.objectWillChange.send()
         }
+        // Off the screen (in his office, or on a call) he is not drawn at all.
+        .onChange(of: model.showing, initial: true) { _, on in model.box.renderer.setShowing(on) }
         .onChange(of: model.state) { _, newState in model.box.renderer.setState(newState) }
         .onAppear { renderer.setState(model.state, force: true) }
     }

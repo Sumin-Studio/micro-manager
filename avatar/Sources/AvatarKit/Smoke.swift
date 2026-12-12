@@ -25,6 +25,9 @@ final class Smoke {
     /// Where the stream leaves: a little nearer the viewer than the lit end, so that his
     /// fingers, which are right behind it, do not hide the first of it.
     private let sway = SCNNode()
+    /// Where his breath leaves: in front of his lips, clear of the fur on his cheeks, so
+    /// that it is seen in front of his face and never from behind his head.
+    private let lips = SCNNode()
     /// Slow, soft random pushes, so the stream breaks into curls and wisps as it rises.
     private let curl = SCNNode()
     private let rising = SCNParticleSystem()
@@ -65,6 +68,7 @@ final class Smoke {
             parent.addChildNode(node)
         }
         stream.addChildNode(sway)
+        breath.addChildNode(lips)
         sway.addParticleSystem(rising)
         curl.physicsField = SCNPhysicsField.noiseField(smoothness: 0.3, animationSpeed: 0.6)
         parent.addChildNode(curl)
@@ -115,17 +119,18 @@ final class Smoke {
     /// True while one of `smokeClips` plays, even when the stream is held for a drag.
     private var smoking: Bool { clip.map { tuning.smokeClips.contains($0) } ?? false }
 
-    /// A breath out: smoke from the corner of his mouth, out to his left (the viewer's
-    /// right), slowing, billowing up and fading. It shows only once it is clear of his
-    /// face: smoke over his light fur reads as a smudge. Each is a copy of `blown`
+    /// A breath out: smoke from his lips, toward the viewer and a little to his left,
+    /// slowing, billowing up past his ear and fading. It is seen from his lips on, in
+    /// front of his face: the user saw the one before, which was hidden until it was
+    /// clear of his face, as coming from behind his head. Each is a copy of `blown`
     /// that runs once; the one before, long gone by then, is taken off first.
     private func puff() {
         guard hasMouth, tuning.smokePuff > 0, smoking, let once = blown.copy() as? SCNParticleSystem else { return }
         once.loops = false
         once.emissionDuration = 1
         once.birthRate = 380 * CGFloat(tuning.smokePuff)
-        breath.removeAllParticleSystems()
-        breath.addParticleSystem(once)
+        lips.removeAllParticleSystems()
+        lips.addParticleSystem(once)
     }
 
     /// His size in the scene, so the app squashing or growing him grows the smoke too.
@@ -142,6 +147,7 @@ final class Smoke {
         let size = CGFloat(tuning.smokeSize) * unit
         let colour = Self.colour(tuning.smokeColour)
         sway.position = SCNVector3(0, 0, 0.1 * unit)
+        lips.position = SCNVector3(0, 0, 0.06 * unit)
         curl.physicsField?.strength = CGFloat(tuning.smokeCurl) * 0.2 * unit
 
         rising.particleColor = colour
@@ -166,22 +172,25 @@ final class Smoke {
         blown.particleColor = colour
         blown.particleLifeSpan = CGFloat(tuning.smokeLife) * 0.75
         blown.particleLifeSpanVariation = CGFloat(tuning.smokeLife) * 0.15
-        // Out to his left (the viewer's right), a little down and toward the viewer, fast at
-        // first; it slows, billows and rises. Many small faint puffs, so it has soft swirls
-        // in it rather than one round cloud.
-        blown.emittingDirection = SCNVector3(1, -0.15, 0.4)
-        blown.spreadingAngle = 9
-        blown.particleVelocity = rise * 4.5
-        blown.particleVelocityVariation = rise * 1.4
+        // Toward the viewer more than anything, and out to his left (the viewer's right), a
+        // little down, fast at first; it slows, billows and rises. It has to come forward:
+        // blown mostly sideways it went through the fur on his cheek and was seen coming
+        // out from behind his head (the user saw that). Many small faint puffs, so it has
+        // soft swirls in it rather than one round cloud.
+        blown.emittingDirection = SCNVector3(0.75, -0.12, 1)
+        blown.spreadingAngle = 18
+        blown.particleVelocity = rise * 2.6
+        blown.particleVelocityVariation = rise * 1.5
         blown.dampingFactor = 1
-        blown.acceleration = SCNVector3(CGFloat(tuning.smokeDrift) * unit, rise * 0.7, 0)
-        blown.particleSize = size * 2
-        blown.particleSizeVariation = size * 0.5
+        blown.acceleration = SCNVector3(CGFloat(tuning.smokeDrift) * unit, rise * 1.1, 0)
+        blown.particleSize = size * 2.6
+        blown.particleSizeVariation = size * 0.6
         blown.propertyControllers = [
-            .size: Self.over([1, 3, 6], at: [0, 0.35, 1]),
-            // Unseen at first, while it is still over his face.
-            // Thinning early, so it is gone before it can settle into one round cloud.
-            .opacity: Self.over([0, 0, 0.16, 0.06, 0].map { $0 * tuning.smokeOpacity }, at: [0, 0.12, 0.24, 0.5, 1]),
+            .size: Self.over([1, 3.5, 6.5], at: [0, 0.3, 1]),
+            // Seen from his lips on, faint at first, so it reads as his breath and not as a
+            // cloud that turns up beside him. Thinning early, so it is gone before it can
+            // settle into one round cloud.
+            .opacity: Self.over([0, 0.26, 0.075, 0.03, 0].map { $0 * tuning.smokeOpacity }, at: [0, 0.04, 0.2, 0.45, 1]),
         ]
     }
 

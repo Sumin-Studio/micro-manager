@@ -80,7 +80,14 @@ final class ManagerHost: ObservableObject {
     /// In the notch (on a call or not), or out on the desk. One place at a time.
     private var whereabouts = Whereabouts()
     /// Goes up each time something new happens on the desk, so an old wait does nothing.
-    private var deskTurn = 0
+    /// Anything new also starts his wait for the office over.
+    private var deskTurn = 0 {
+        didSet {
+            office.stirred()
+            officeTimer?.invalidate()
+            officeTimer = nil
+        }
+    }
     /// What he said on his way down or back up. He says it once he gets there.
     private var held: Held?
     private struct Held {
@@ -101,14 +108,22 @@ final class ManagerHost: ObservableObject {
     private var rounds = Rounds()
     private var saidCannotReach = false
     private let bubble = ManagerBubble()
-    /// While he tells you off he is on a call with you, in the notch. See ManagerCall.
+    /// His call in the notch: for setting the day up, for when you call him, and for saying
+    /// he is off to the office. See ManagerCall.
     private let call = ManagerCall.shared
     /// The call he sets the day up on. See SetupCall.
     private let setup = SetupCall()
     /// Today's hours, set on the setup call. nil until there has been one.
     @Published private(set) var day: DayPlan?
-    /// He lives on the desk, and only goes up into the notch for a call.
+    /// He lives on your screen, not in the notch: he tells you off out on the desk, and
+    /// only goes up into the notch for a call or to go back to his office.
     private var livesOnDesk: Bool { !Features.classic }
+    /// When he goes back to the office: a few quiet minutes after he sat down at his spot.
+    private var office = Office()
+    private var officeTimer: Timer?
+    /// He is in his office (the notch, out of sight), or was before the call that is on.
+    /// A call that ends leaves him there. Coming down for anything takes him out of it.
+    private var inOffice = false
     /// What the picks under his words mean, on a call you asked for.
     private enum Asked { case tidy, setUp, access, nothing }
     private var menu: [Asked] = []
@@ -198,6 +213,7 @@ final class ManagerHost: ObservableObject {
         }
         call.speed = speed
         rounds = Rounds(speed: speed)
+        office = Office(speed: speed)
         // An answer pressed under his words on the desk.
         DeskPetHost.shared.onChoice = { [weak self] place in
             guard let self, place < self.deskButtons.count else { return }
@@ -319,11 +335,15 @@ final class ManagerHost: ObservableObject {
     private func handle(_ event: Event) {
         switch event {
         case .doubt(let offence):
-            // He has noticed, and he wonders. From the notch he calls to check in; out on
-            // the desk he just asks.
+            // He has noticed, and he wonders. He asks out on the desk: from his office he
+            // drops out of the notch to do it. (The fork's way: from the notch he calls.)
             spoke = true
             let line = Lines.checkIn(offence, task: session?.task ?? "")
             let buttons = answers(for: offence)
+            if livesOnDesk {
+                onScreen(line, buttons: buttons, pose: .watch)
+                break
+            }
             onTheCall(about: offence) { [weak self] in
                 guard let self, self.offence != nil else { return }
                 self.say(line, buttons: buttons, pose: .watch)
@@ -339,6 +359,20 @@ final class ManagerHost: ObservableObject {
             case .scrolling:  line = Lines.scoldScrolling(offence, minutes: max(1, manager.scrolledMinutes), task: task)
             }
             let buttons = answers(for: offence)
+            if livesOnDesk {
+                // Out on the desk. He starts, the effect has the screen for a moment, then he speaks.
+                if whereabouts.inNotch {
+                    onScreen(line, buttons: buttons, pose: .scold, landing: { [weak self] in
+                        self?.sound("scold")
+                        _ = self?.effect(.scold)
+                    })
+                } else {
+                    sound("scold")
+                    NotificationCenter.default.post(name: .avatarClip, object: "notice")
+                    say(line, buttons: buttons, after: effect(.scold))
+                }
+                break
+            }
             // On the call (he rings back if you hung up), or out on the desk if he is there.
             // He starts, the effect has the screen for a moment, then he speaks.
             onTheCall(about: offence) { [weak self] in
@@ -359,7 +393,7 @@ final class ManagerHost: ObservableObject {
                 deskButtons = buttons
                 Task { _ = await DeskPetHost.shared.move(to: target, as: .march, then: .scold, saying: line,
                                                         choices: buttons.map(\.title)) }
-            } else if call.isOn {
+            } else if call.isOn, !livesOnDesk {
                 // He says so on the call, leaves it, and drops out of the notch.
                 call.ring(about: Lines.callTopic(offence)) { [weak self] in
                     guard let self, self.offence != nil else { return }
@@ -379,7 +413,7 @@ final class ManagerHost: ObservableObject {
                 sound("relief")
                 say(Lines.backOnTask(), for: 2.5, after: effect(.relief), thenLeave: 1.4, pose: .idle)
             } else {
-                call.hangUp(after: 0)
+                if !livesOnDesk { call.hangUp(after: 0) }
                 goBackUp()
             }
             call.stretchOver()
@@ -414,32 +448,24 @@ final class ManagerHost: ObservableObject {
     /// He is on a call with you about `offence`, ringing first if he is not. `then` runs once
     /// you are on. What he says goes in the call's chat in place of the bubble.
     /// Out on the desk there is no call: `then` runs at once, and he says it there.
-    ///
-    /// He lives on the desk, and the user's rule is that "he calls when he notices you
-    /// drifting". So resting at his spot he springs up into the notch first and calls from
-    /// there. Anywhere else on the desk (by your window, cross, or on a stroll) he is past
-    /// calling and says it where he stands.
+    /// Only the fork's way of living in the notch uses this now: see `onScreen`.
     private func onTheCall(about offence: Offence, then: @escaping @MainActor @Sendable () -> Void = {}) {
-        if livesOnDesk, whereabouts.place == .desk, DeskPetHost.shared.isResting {
-            goBackUp(forACall: true, then: { [weak self] in
-                guard let self else { return }
-                // You went back to work while he was on his way up. He has said so under
-                // the notch (the held line), and goes back to his spot once it has been read.
-                guard self.offence != nil else {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5 / self.speed) {
-                        MainActor.assumeIsolated { self.backToTheDesk() }
-                    }
-                    return
-                }
-                guard self.whereabouts.ring() else { return then() }
-                if !self.call.isOn { self.bubble.hide() }
-                self.call.ring(about: Lines.callTopic(offence), then: then)
-            })
-            return
-        }
         guard whereabouts.ring() else { return then() }
         if !call.isOn { bubble.hide() }
         call.ring(about: Lines.callTopic(offence), then: then)
+    }
+
+    /// He says it out on the desk, where you can see him, never on a call. The user
+    /// (12 Dec 2026): "it's a pet that lives on your screen, so calls should be really for
+    /// setting things up". From his office, or from a call that is on, he drops out of the
+    /// notch and says it under it. Already out, he says it where he stands.
+    private func onScreen(_ line: String, buttons: [BubbleButton] = [], pose: CharacterView.Pose,
+                          landing: (@MainActor @Sendable () -> Void)? = nil) {
+        if whereabouts.inNotch {
+            comeDown(to: landingSpot, saying: line, buttons: buttons, walking: .walk, stand: pose, landing: landing)
+        } else {
+            say(line, buttons: buttons, pose: pose)
+        }
     }
 
     /// Copy the rules' state out for the views, and show his mood in the notch.
@@ -451,7 +477,8 @@ final class ManagerHost: ObservableObject {
 
         let look: BotState?
         // Out on the desk he is not in the notch at all: the bare notch, until he is back.
-        if whereabouts.out {
+        // And in his office he is out of sight: the closed notch never shows him now.
+        if whereabouts.out || livesOnDesk {
             look = nil
         } else {
             look = notchLook
@@ -591,8 +618,19 @@ final class ManagerHost: ObservableObject {
         whereabouts.inNotch ? (call.isOn ? .call : .bubble) : whereabouts.words
     }
 
-    private func speak(_ said: Held, aloud: String? = nil) {
+    /// `staying`: the desk would not have him just now, so it goes in the bubble under the notch.
+    private func speak(_ said: Held, aloud: String? = nil, staying: Bool = false) {
         lastLine = said.line
+        // In his office with something to say: he comes down and says it on the desk, then
+        // goes to his spot once it has been read (a line with answers waits for yours).
+        if livesOnDesk, !staying, wordsGo == .bubble {
+            comeDown(to: landingSpot, saying: said.line, buttons: said.buttons, walking: .walk, stand: said.pose,
+                     then: { [weak self] in
+                         guard said.buttons.isEmpty else { return }
+                         self?.settle(after: said.thenLeave ?? said.seconds ?? 4)
+                     })
+            return
+        }
         switch wordsGo {
         case .call:
             out("manager says: \(said.line)")
@@ -746,6 +784,7 @@ final class ManagerHost: ObservableObject {
                           landing: (@MainActor @Sendable () -> Void)? = nil,
                           then: (@MainActor @Sendable () -> Void)? = nil) {
         guard whereabouts.goDown() else { return }
+        inOffice = false
         deskTurn += 1
         onMark = nil
         let mine = deskTurn
@@ -793,7 +832,7 @@ final class ManagerHost: ObservableObject {
             // The desk would not have him (a tidy is on): he stays in the notch and says it there.
             whereabouts.stayed()
             refresh()
-            if let first { speak(first) }
+            if let first { speak(first, staying: true) }
             return
         }
         guard there, deskTurn == mine else { return }
@@ -804,10 +843,11 @@ final class ManagerHost: ObservableObject {
     /// Anything new on the desk before then calls it off.
     ///
     /// He lives on the desk, so "back up" is back to his spot there (`settle`). Only a call
-    /// takes him up into the notch (`forACall`), and `then` runs once he is in it.
-    private func goBackUp(after seconds: TimeInterval = 0, forACall: Bool = false,
+    /// or going back to his office takes him up into the notch (`intoTheNotch`), and `then`
+    /// runs once he is in it.
+    private func goBackUp(after seconds: TimeInterval = 0, intoTheNotch: Bool = false,
                           then: (@MainActor @Sendable () -> Void)? = nil) {
-        if livesOnDesk, !forACall { return settle(after: seconds) }
+        if livesOnDesk, !intoTheNotch { return settle(after: seconds) }
         guard whereabouts.out, whereabouts.place != .goingUp else { return }
         deskTurn += 1
         let mine = deskTurn
@@ -856,7 +896,59 @@ final class ManagerHost: ObservableObject {
             guard await DeskPetHost.shared.goHome() else { return }
             out("manager: at his spot")
             if session != nil { rounds.reset(now: Date()) }
+            sat()
         }
+    }
+
+    // MARK: The office
+
+    /// He has sat down at his spot with nothing on. A few quiet minutes of that and he
+    /// goes back to the office (`Office`).
+    private func sat() {
+        guard livesOnDesk else { return }
+        office.sat(now: Date())
+        armOffice()
+    }
+
+    private func armOffice() {
+        officeTimer?.invalidate()
+        officeTimer = nil
+        guard let at = office.leavesAt else { return }
+        let clock = Timer(fire: at, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.officeDue() }
+        }
+        RunLoop.main.add(clock, forMode: .common)
+        officeTimer = clock
+    }
+
+    private func officeDue() {
+        officeTimer = nil
+        let calm = whereabouts.place == .desk && DeskPetHost.shared.isResting && offence == nil && mood <= .watching
+            && !call.isOn && !setup.isOn && !closingNow && !tidying
+        if office.due(now: Date(), calm: calm) { goToTheOffice() } else { armOffice() }
+    }
+
+    /// Nothing has happened for a few minutes. He springs up into the notch, says on a short
+    /// call that he is going back to the office, and is gone from the screen: nothing of
+    /// him is drawn until he comes back down. The user (12 Dec 2026): "if nothing happens
+    /// in a while ... go jump into the call, and we're like, 'Hey, I'm going back to the
+    /// office' ... it's on the screen all the time. That way, maybe we can use that to
+    /// reduce the CPU".
+    private func goToTheOffice() {
+        guard livesOnDesk, whereabouts.place == .desk, DeskPetHost.shared.isResting else { return }
+        out("manager: going back to the office")
+        goBackUp(intoTheNotch: true, then: { [weak self] in
+            // You drifted while he was on his way up: he is on his way back down with it.
+            guard let self, self.whereabouts.place == .notch, !self.call.isOn, self.offence == nil else { return }
+            self.inOffice = true
+            guard self.whereabouts.ring() else { return }
+            self.bubble.hide()
+            self.call.ring(about: Lines.officeTopic) { [weak self] in
+                self?.say(Lines.backToTheOffice(), thenLeave: 3)
+            }
+            // He is the one talking: nothing rings and there is nothing to pick up.
+            self.call.pickUp(.you)
+        })
     }
 
     /// The end of a session: he comes down with the report card, or says it where he is.
@@ -884,9 +976,9 @@ final class ManagerHost: ObservableObject {
     /// A round is due: a calm session, you at the Mac, him in the notch with nothing on.
     private func maybeWalkTheFloor(seen: Seen?) {
         guard walksTheFloor, session != nil else { return }
-        let free = livesOnDesk
-            ? DeskPetHost.shared.isResting && !call.holdsTheIsland && !closingNow
-            : whereabouts.place == .notch && !call.holdsTheIsland && !closingNow && DeskPetHost.shared.state == .hidden
+        // Resting at his spot, or up in the notch (his office) with the desk empty.
+        let upstairs = whereabouts.place == .notch && DeskPetHost.shared.state == .hidden
+        let free = ((livesOnDesk && DeskPetHost.shared.isResting) || upstairs) && !call.holdsTheIsland && !closingNow
         guard rounds.due(now: Date(), calm: mood == .watching && offence == nil && free, here: (seen?.idle ?? 0) < 60) else { return }
         walkTheFloor()
     }
@@ -1248,13 +1340,27 @@ final class ManagerHost: ObservableObject {
         rounds.reset(now: Date())
     }
 
-    /// A call ended, however it ended. Nothing of an unfinished setup is saved, and once
-    /// the island has folded he goes back down to the desk, where he lives.
+    /// A call ended, however it ended. Nothing of an unfinished setup is saved. Once the
+    /// island has folded he goes back to where he was: down to the desk, or, if he was in
+    /// his office (or has just said he is going there), nowhere. Then the notch is bare.
     private func callOver() {
         setup.stop()
         menu = []
         guard livesOnDesk else { return }
-        call.hangUp(after: 0, then: { [weak self] in self?.backToTheDesk() })
+        call.hangUp(after: 0, then: { [weak self] in
+            guard let self else { return }
+            guard self.inOffice else { return self.backToTheDesk() }
+            guard self.whereabouts.place == .notch, !self.call.isOn else { return }
+            out("manager: in the office")
+            NotificationCenter.default.post(name: .islandRest, object: nil)
+            // Once more when the fold has finished, in case it had not.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.inOffice, self.whereabouts.place == .notch, !self.call.isOn else { return }
+                    NotificationCenter.default.post(name: .islandRest, object: nil)
+                }
+            }
+        })
     }
 
     /// From the notch down to his spot on the desk, with nothing to say.
@@ -1271,7 +1377,7 @@ final class ManagerHost: ObservableObject {
             begin()
         case .desk:
             guard DeskPetHost.shared.state == .visiting else { return }
-            goBackUp(forACall: true, then: begin)
+            goBackUp(intoTheNotch: true, then: begin)
         case .call, .goingDown, .goingUp:
             break
         }
@@ -1337,6 +1443,8 @@ final class ManagerHost: ObservableObject {
             Task { @MainActor in
                 out("manager: tidying the Desktop, as asked")
                 _ = await DeskPetHost.shared.tidyFromDesk(Self.tidyInstruction)
+                // Done, and back at his spot: the wait for the office starts.
+                self.settle()
             }
         })
     }
@@ -1613,6 +1721,9 @@ final class ManagerHost: ObservableObject {
         case "/floor":
             // /floor: he walks the floor now, as he does now and then in a calm session.
             walkTheFloor()
+        case "/office":
+            // /office: he goes back to the office now, as he does after a few quiet minutes at his spot.
+            goToTheOffice()
         case "/duty":
             setOnDuty(value("on") == "yes")
         case "/claude":
