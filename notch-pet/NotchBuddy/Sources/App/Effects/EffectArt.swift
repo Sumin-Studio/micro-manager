@@ -185,9 +185,9 @@ enum EffectArt {
     /// and nothing of a hit.
     ///
     /// Everything in an effect is a share of one height: its words, how far it spreads, the
-    /// spark, the shake. That height comes from him, `scale` times the room he takes, so the
-    /// effect is as big as he is and stays round him, wherever he is. It is never taller
-    /// than the screen.
+    /// spark, the shake. That height comes from him, `scale` times half his own height
+    /// (`body`), so the effect is small next to him and stays against him, wherever he is.
+    /// It is never taller than the screen.
     static func draw(_ e: Effect, time t: Double, saying: String? = nil, calm: Bool, scale: Double,
                      around focus: CGPoint, body: CGFloat, context: GraphicsContext, size: CGSize) {
         guard t >= 0, t < e.seconds, size.width > 1, size.height > 1 else { return }
@@ -224,11 +224,26 @@ enum EffectArt {
                   with: .color(e.paper.color.opacity(0.55 * grown)))
     }
 
-    /// The height everything in an effect is a share of: so many times the room he takes,
-    /// and never more than the screen.
+    /// The height everything in an effect is a share of: so many times half his height
+    /// (`body`), never more than the screen, and never less than `least`: in the notch
+    /// he is a few points tall, and words that small could not be read.
     static func unit(body: CGFloat, scale: Double, in size: CGSize) -> CGFloat {
-        min(size.height, max(body, 1) * CGFloat(scale))
+        min(size.height, max(max(body, 1) * CGFloat(scale), least))
     }
+    /// The unit for him at his smallest, in the notch.
+    static let least: CGFloat = 170
+
+    /// How near the words sit. The user (12 Dec 2026): "It should be a lot closer to the
+    /// actual model itself. It's very detached and very far away. They're almost like
+    /// little micro reactions." So a word over him starts at the tips of his ears and a
+    /// word under him at his feet (`tuckOver` and `tuckUnder`, shares of half his
+    /// height: he stands a little low in his view, so his feet are further from its
+    /// middle than his ears), and letters down his sides stand at his flanks (`flank`:
+    /// he is narrower than he is tall). Set against pictures of the real cat
+    /// (`EffectPictures`).
+    static let tuckOver = 0.95
+    static let tuckUnder = 1.12
+    static let flank = 0.62
 
     private static func smooth(_ x: Double) -> Double {
         let held = min(max(x, 0), 1)
@@ -281,7 +296,7 @@ enum EffectArt {
         let centre = e.place == .middle ? CGPoint(x: W / 2, y: screen / 2) : focus
         var middle = CGPoint(x: W / 2, y: screen / 2 - under / 2)
         var clear = CGSize(width: half.width * 1.15, height: half.height + under + em * 0.2)
-        let column = max(body * 2.4, em * 1.5)
+        let column = body * flank + em * 0.6
         // Down either side the letters sit as close as they do in a word.
         let drop = em * max(0.5, 1.1 + 2 * e.puff - e.close)
         var top = focus.y + em * 0.3
@@ -289,7 +304,7 @@ enum EffectArt {
         case .middle:
             break
         case .byHim:
-            let gap = body + em * 0.3
+            let gap = body * (below ? tuckUnder : tuckOver) + em * 0.1
             middle = CGPoint(x: focus.x, y: below ? focus.y + gap + half.height : focus.y - gap - under - half.height)
             // Kept on the screen.
             let edge = em * 0.25
@@ -346,7 +361,7 @@ enum EffectArt {
                                  .init(color: e.paper.color.opacity(e.wash), location: 0.7)]),
                 center: centre, startRadius: 0, endRadius: reach))
         }
-        if e.tone { back.fill(tone(around: centre, reach: reach), with: .color(e.tint(e.dotColour).opacity(0.9))) }
+        if e.tone { back.fill(tone(around: centre, within: heart, reach: reach), with: .color(e.tint(e.dotColour).opacity(0.9))) }
         // Behind his words, colour: a ground in one of the bulges' colours and fat rays in
         // the other, fanning out from him. This is what says what kind of moment it is. It
         // is whole behind the words and fades away to nothing at its edges, so that on a
@@ -784,17 +799,20 @@ enum EffectArt {
         return path
     }
 
-    /// Halftone: a ring of dots round him that grow with distance.
-    private static func tone(around centre: CGPoint, reach: Double) -> Path {
+    /// Halftone: a ring of dots round him that grow with distance. They fill the whole
+    /// round area the fade is drawn in (`heart`, out to `reach`), so they never stop at a
+    /// straight edge: the user saw the top cut off flat when they only filled a square
+    /// round him.
+    private static func tone(around centre: CGPoint, within heart: CGPoint, reach: Double) -> Path {
         let gap = max(6, reach / 26)
         var dots = Path()
         var row = 0
-        var y = centre.y - reach
-        while y < centre.y + reach {
-            var x = centre.x - reach + (row % 2 == 0 ? 0 : gap / 2)
-            while x < centre.x + reach {
+        var y = heart.y - reach
+        while y < heart.y + reach {
+            var x = heart.x - reach + (row % 2 == 0 ? 0 : gap / 2)
+            while x < heart.x + reach {
                 let along = (hypot(x - centre.x, y - centre.y) / reach - 0.38) / 0.45
-                if along > 0 {
+                if along > 0, hypot(x - heart.x, y - heart.y) < reach {
                     let r = gap * 0.5 * min(1, along)
                     dots.addEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
                 }
@@ -816,16 +834,21 @@ struct EffectStill: View {
     var calm = false
     /// Where he is, as a share of the view. The notch is at the top, in the middle.
     var avatar = EffectStill.notch
-    /// His half-size, as a share of the view's height. `real` is about what he is on a
-    /// screen. `close` is close in on him, so that an effect his size fills the picture.
-    var room = EffectStill.real
+    /// Half his height, as a share of the view's height. `onDesk` and `inNotch` are what
+    /// he is on an 800 point screen. `close` is close in on him, so that an effect his
+    /// size fills the picture.
+    var room = EffectStill.onDesk
+    /// A picture of him to draw in place of the dot, in a square view of which he
+    /// fills the middle 0.6 (as on the desk).
+    var pet: NSImage? = nil
     /// How big the effect is next to him (see `EffectArt.unit`).
     var scale = EffectBook.plainScale
     /// The anger marks by his head, and how many: he has them while he is cross.
     var marks = AngerMarks()
     var cross = 0
 
-    static let real = 0.04
+    static let onDesk = 0.09
+    static let inNotch = 0.02
     static let close = 0.16
 
     static let notch = UnitPoint(x: 0.5, y: 0.035)
@@ -835,17 +858,22 @@ struct EffectStill: View {
         Canvas { context, size in
             let focus = CGPoint(x: avatar.x * size.width, y: avatar.y * size.height)
             let r = room * size.height
-            context.fill(Path(ellipseIn: CGRect(x: focus.x - r * 0.8, y: focus.y - r * 0.8, width: r * 1.6, height: r * 1.6)),
-                         with: .color(NotchTheme.effectInk.opacity(0.85)))
+            if let pet {
+                let side = r / 0.3
+                context.draw(Image(nsImage: pet), in: CGRect(x: focus.x - side / 2, y: focus.y - side / 2, width: side, height: side))
+            } else {
+                context.fill(Path(ellipseIn: CGRect(x: focus.x - r, y: focus.y - r, width: r * 2, height: r * 2)),
+                             with: .color(NotchTheme.effectInk.opacity(0.85)))
+            }
             if time < 0 {
                 // Before the hit: he has been winding up for this long.
                 if !calm { EffectArt.wind(effect, time: -time, scale: scale, around: focus, body: r, context: context, size: size) }
             } else {
                 EffectArt.draw(effect, time: time, saying: saying, calm: calm, scale: scale, around: focus, body: r, context: context, size: size)
             }
-            // The dot stands in for his body, which is 0.8 of the room he takes.
+            // The dot stands in for his body.
             AngerMarkArt.draw(marks, times: AngerMarkArt.times(count: cross, at: max(time, 0) + 0.5), calm: calm,
-                              body: focus, radius: r * 0.8, context: context)
+                              body: focus, radius: r, context: context)
         }
     }
 }

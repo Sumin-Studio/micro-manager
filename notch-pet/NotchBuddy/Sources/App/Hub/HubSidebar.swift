@@ -12,7 +12,7 @@ struct HubSidebar: View {
             HStack(spacing: 10) {
                 IdleAvatarView(colorHex: "#F5F6F8", active: visible)
                     .frame(width: 40, height: 40)
-                Text(verbatim: "Micro Manager")
+                Text(verbatim: "Meow-ager")
                     .font(.plex(size: 14, weight: .semibold))
                     .foregroundColor(NotchTheme.ink)
             }
@@ -22,7 +22,7 @@ struct HubSidebar: View {
             .padding(.bottom, 22)
 
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(HubPage.allCases) { page in
+                ForEach(HubPage.shown) { page in
                     HubSidebarItem(page: page, selected: router.page == page, namespace: pillSpace) {
                         withAnimation(.spring(response: 0.32, dampingFraction: 0.76)) { router.page = page }
                     }
@@ -33,8 +33,10 @@ struct HubSidebar: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HubStatusLine(label: "claude:", value: status.claude.word, color: status.claude.color)
-                HubStatusLine(label: "hooks:", value: status.hooksInstalled ? (status.hooksOutdated ? "outdated" : "installed") : "not installed",
-                              color: status.hooksInstalled ? (status.hooksOutdated ? NotchTheme.warn : NotchTheme.ok) : NotchTheme.muted)
+                if Features.agents {
+                    HubStatusLine(label: "hooks:", value: status.hooksInstalled ? (status.hooksOutdated ? "outdated" : "installed") : "not installed",
+                                  color: status.hooksInstalled ? (status.hooksOutdated ? NotchTheme.warn : NotchTheme.ok) : NotchTheme.muted)
+                }
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 16)

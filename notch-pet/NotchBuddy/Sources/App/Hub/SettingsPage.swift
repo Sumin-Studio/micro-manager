@@ -69,7 +69,7 @@ struct SettingsPage: View {
 
     private var loginStatus: String {
         switch SMAppService.mainApp.status {
-        case .enabled:         return "On: macOS starts Micro Manager when you log in."
+        case .enabled:         return "On: macOS starts Meow-ager when you log in."
         case .requiresApproval: return "Waiting for your approval in System Settings → General → Login Items."
         case .notFound:        return "Only works from /Applications."
         default:               return "Off."

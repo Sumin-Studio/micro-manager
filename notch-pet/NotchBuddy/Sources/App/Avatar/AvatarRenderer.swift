@@ -56,6 +56,10 @@ protocol AvatarRenderer: AnyObject {
     var isMini: Bool { get set }
     var bodyColor: CGColor? { get set }
     var particleOverhang: CGFloat { get set }
+    /// Points of extra view on every side of his square, so an arm, an ear or a puff of
+    /// smoke that goes past it is still drawn. He stays the size the square makes him.
+    /// Only the 3D view uses it: the 2D ones draw in the square itself.
+    var room: CGFloat { get set }
     /// Outfits and the wardrobe only make sense for Mochi.
     var supportsOutfits: Bool { get }
 
@@ -107,6 +111,13 @@ protocol AvatarRenderer: AnyObject {
     /// still calls `update` every frame so inputs reach it. Called on every body pass:
     /// it must return the same cached view, never a new one.
     func makeNativeView() -> NSView?
+    /// Whether anybody can see this copy of him right now. A renderer with a view of its own
+    /// (SceneKit) stops drawing while nobody can: the host says so each time it changes.
+    func setShowing(_ on: Bool)
+    /// Where his paws are, in the native view's own points (y up): the space between them,
+    /// as wide as it looks now and as tall as the gap is when he faces you. The desk puts
+    /// a file he carries there. nil: no native view, or a model without paws.
+    func holdSpot() -> CGRect?
 }
 
 // Defaults so a renderer only implements what it animates.
@@ -116,6 +127,8 @@ extension AvatarRenderer {
     func triggerEmote(_ emote: BotEmote, duration: Double) { triggerEmote(emote, duration: duration, silent: false) }
     func triggerEmote(_ emote: BotEmote, silent: Bool) { triggerEmote(emote, duration: 1.8, silent: silent) }
     func setOutfit(_ outfit: Outfit) { setOutfit(outfit, animated: true) }
+    func holdSpot() -> CGRect? { nil }
+    func setShowing(_ on: Bool) {}
 }
 
 /// No-op defaults for inputs a renderer may not care about.
@@ -125,6 +138,7 @@ class AvatarRendererBase {
     var isMini: Bool = false
     var bodyColor: CGColor? = nil
     var particleOverhang: CGFloat = 0
+    var room: CGFloat = 0
     var lookX: CGFloat = 0
     var lookY: CGFloat = 0
     var supportsOutfits: Bool { false }
@@ -191,7 +205,8 @@ final class AvatarRegistry: ObservableObject {
 
     private init() {
         let raw = UserDefaults.standard.string(forKey: Self.defaultsKey) ?? ""
-        kind = AvatarKind(rawValue: raw) ?? .placeholder
+        // A new user gets the 3D cat built into the app. A choice made before stays.
+        kind = AvatarKind(rawValue: raw) ?? .scene
         watch = ModelWatch { [weak self] in self?.reload() }
     }
 

@@ -12,14 +12,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // For makers: draw the island into pictures and quit. Nothing else starts on this
+        // launch: no menu bar item, no island, no pet, nothing read or watched.
+        if let folder = UserDefaults.standard.string(forKey: "islandPictures"), !folder.isEmpty {
+            NSApp.setActivationPolicy(.prohibited)
+            IslandRenderer.picturesThenQuit(in: folder, only: UserDefaults.standard.string(forKey: "islandPicturesOnly"))
+            return
+        }
+        // For makers: draw every effect round the real cat into pictures and quit.
+        if let folder = UserDefaults.standard.string(forKey: "effectPictures"), !folder.isEmpty {
+            NSApp.setActivationPolicy(.prohibited)
+            EffectPictures.drawThenQuit(in: folder)
+            return
+        }
+        // For makers: play him through the desk's moves in the desk's own 3D view, into
+        // pictures, and quit, to check that nothing of him is cut off.
+        if let folder = UserDefaults.standard.string(forKey: "deskPictures"), !folder.isEmpty {
+            NSApp.setActivationPolicy(.prohibited)
+            DeskPictures.drawThenQuit(in: folder)
+            return
+        }
+        // For makers: take a model as "Upload your own" would, into a folder, and quit.
+        if let model = UserDefaults.standard.string(forKey: "petTry"), !model.isEmpty,
+           let folder = UserDefaults.standard.string(forKey: "petFolder"), !folder.isEmpty {
+            NSApp.setActivationPolicy(.prohibited)
+            PetPicker.tryOutThenQuit(model, in: folder)
+            return
+        }
         // Ignore SIGPIPE — prevents crash when nb-hook closes socket before we write response
         signal(SIGPIPE, SIG_IGN)
         // Warm up Keychain cache on main thread BEFORE any poller or view touches it
         _ = KeychainStore.shared
-        // In the Dock like a regular app, or only in the menu bar.
-        NSApp.setActivationPolicy(HubController.showInDock ? .regular : .accessory)
+        // He is a pet on the desk and a call in the notch, with no window of his own: only
+        // the menu bar. The fork's app could also sit in the Dock.
+        NSApp.setActivationPolicy(Features.classic && HubController.showInDock ? .regular : .accessory)
         setupMenuBarItem()
         setupIsland()
+        // The rest of launch is the fork's: its text services, the Mac's vitals, its window.
+        guard Features.classic else { return }
         TextServicesProvider.install()   // Notch Pet: right-click → Services → Fix spelling…
         MachineVitals.shared.start()
         // Opened by hand (Finder, Dock, Spotlight): the Coucou window shows. Not at login.
@@ -44,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // notchpet://text/fixSpelling?text=…&source=com.apple.TextEdit
         for url in urls where Self.isOurs(url) && url.host == "render" { IslandRenderer.handle(url: url) }
         // notchpet://screen grabs the front window and opens the chat with it attached.
-        for url in urls where Self.isOurs(url) && url.host == "screen" {
+        for url in urls where Features.classic && Self.isOurs(url) && url.host == "screen" {
             Task { @MainActor in
                 var tries = 0
                 while self.islandController == nil && tries < 40 { try? await Task.sleep(for: .milliseconds(100)); tries += 1 }
@@ -100,7 +130,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 } else if practice, asked.contains("behind") {
                     // ?behind=1 opens the real window at the back, without coming to the front.
                     HubController.shared.show(page, quietly: true)
-                } else {
+                } else if Features.classic {
+                    // The hub is the fork's window. Outside a practice run nothing opens it.
                     HubController.shared.show(page)
                 }
             }
@@ -127,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let state = BotState(rawValue: url.lastPathComponent) else { continue }
             Task { @MainActor in AvatarStatePlayer.play(state) }
         }
-        for url in urls where Self.isOurs(url) && url.host == "chat" {
+        for url in urls where Features.classic && Self.isOurs(url) && url.host == "chat" {
             let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "text" }?.value ?? ""
             Task { @MainActor in
                 var tries = 0
@@ -141,7 +172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         let schemeURLs = urls.filter { Self.isOurs($0) && $0.host != "render" && $0.host != "chat" && $0.host != "screen" && $0.host != "desk" && $0.host != "hub" && $0.host != "avatar" && $0.host != "manager" }
-        if !schemeURLs.isEmpty {
+        if Features.classic, !schemeURLs.isEmpty {
             Task { @MainActor in
                 // At cold launch this runs before the island exists: wait for it.
                 var tries = 0
@@ -150,7 +181,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         let files = urls.filter { $0.isFileURL }
-        guard !files.isEmpty else { return }
+        // A file dropped on the app opens the fork's upload panel.
+        guard Features.classic, !files.isEmpty else { return }
         Task { @MainActor in
             let state = AppState.shared
             state.fileDragOver = true
@@ -166,6 +198,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        // Opened again while it is running (Finder, Spotlight): you are calling him.
+        guard Features.classic else {
+            ManagerHost.shared.callMe()
+            return false
+        }
         // A click on the Dock icon: the Coucou window.
         HubController.shared.show()
         return true
@@ -179,7 +216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.target = self
             menu.addItem(item)
         }
-        add("Open Micro Manager", #selector(openIsland))
+        add("Open Meow-ager", #selector(openIsland))
         add(NSLocalizedString("Settings…", comment: ""), #selector(openSettings))
         return menu
     }
@@ -189,16 +226,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupMenuBarItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         guard let button = statusItem?.button else { return }
-        button.image = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Micro Manager")
-        button.image?.size = NSSize(width: 24, height: 18)
-        button.image?.accessibilityDescription = "Micro Manager"
+        // The fork's menu bar drawing went with its artwork. Until there is one of ours, the
+        // system's cat, at the size macOS gives a menu bar symbol.
+        if let drawn = NSImage(named: "MenuBarIcon") {
+            drawn.size = NSSize(width: 24, height: 18)
+            button.image = drawn
+        } else {
+            button.image = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: "Meow-ager")
+                ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Meow-ager")
+        }
+        button.image?.accessibilityDescription = "Meow-ager"
         button.image?.isTemplate = true
 
         let menu = NSMenu()
-        menu.addItem(withTitle: "Open Micro Manager", action: #selector(openIsland), keyEquivalent: "")
+        guard Features.classic else {
+            // All there is: call him, set the day up again, quit. The rest is on the call.
+            menu.addItem(withTitle: "Call Meow-ager", action: #selector(callHim), keyEquivalent: "")
+            menu.addItem(withTitle: "Set up today…", action: #selector(setUpToday), keyEquivalent: "")
+            menu.addItem(.separator())
+            menu.addItem(withTitle: NSLocalizedString("Quit", comment: ""), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            statusItem?.menu = menu
+            return
+        }
+        menu.addItem(withTitle: "Open Meow-ager", action: #selector(openIsland), keyEquivalent: "")
+        menu.addItem(withTitle: "Focus session…", action: #selector(openManager), keyEquivalent: "")
         menu.addItem(withTitle: "Tidy the Desktop…", action: #selector(tidyDesktop), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Micro Manager Hub…", action: #selector(openHub), keyEquivalent: "")
+        menu.addItem(withTitle: "Meow-ager Hub…", action: #selector(openHub), keyEquivalent: "")
         menu.addItem(withTitle: NSLocalizedString("Settings…", comment: ""), action: #selector(openSettings), keyEquivalent: ",")
         menu.addItem(.separator())
         menu.addItem(withTitle: NSLocalizedString("Quit", comment: ""), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -207,6 +261,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: - Actions
+
+    /// He goes up into the notch and asks what you need.
+    @objc private func callHim() {
+        ManagerHost.shared.callMe()
+    }
+
+    /// The setup call again: today's hours and what to keep you off.
+    @objc private func setUpToday() {
+        ManagerHost.shared.ringToSetUp()
+    }
+
+    /// The Manager page, where a focus session is started and ended.
+    @objc private func openManager() {
+        HubController.shared.show(.manager)
+    }
 
     @objc private func openIsland() {
         islandController?.fsm.openedExternally()
@@ -223,6 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettingsFromNotification(_ notification: Notification) {
+        guard Features.classic else { return }
         if let section = notification.object as? String {
             UserDefaults.standard.set(section, forKey: "settingsSection")
         }
@@ -230,6 +300,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func openSettings() {
+        // Settings are pages of the fork's window.
+        guard Features.classic else { return }
         // The island floats above every window; fold it away so it can't cover Settings.
         if AppState.shared.mode == .expanded { islandController?.collapse() }
         // Everything in one place: Settings are the notch's pages of the Coucou window.
@@ -242,19 +314,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupIsland() {
         islandController = IslandWindowController()
         islandController?.showWindow(nil)
-        islandController?.fsm.launch()
-        HookServer.shared.start()
+        // The fork opens its home panel with a hello at launch. He rings instead (ManagerHost).
+        if Features.classic { islandController?.fsm.launch() }
+        if Features.agents { HookServer.shared.start() }
         NotificationCenter.default.addObserver(self, selector: #selector(openSettingsFromNotification(_:)),
                                                name: .openFullSettings, object: nil)
         // After the greeting ends, fly Mochi back to the desktop if it was there at last quit
         NotificationCenter.default.addObserver(forName: .greetComplete, object: nil, queue: .main) { _ in
             DesktopMochiController.shared.launchFlyIfNeeded()
         }
-        MailController.shared.start()
-        ClaudeDesktopChatWatcher.shared.start()
+        if Features.classic {
+            MailController.shared.start()
+            ClaudeDesktopChatWatcher.shared.start()
+        }
         // Micro Manager: the same character, out by the Dock when he is called.
         DeskPetHost.shared.start()
-        // The manager: he watches only once you start a focus session or put him on duty.
+        // The manager: he rings to set the day up, then lives on the desk and watches for
+        // the hours you gave him.
         ManagerHost.shared.start()
     }
 }

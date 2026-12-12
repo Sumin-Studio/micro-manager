@@ -21,6 +21,8 @@ final class LegacyMochiAvatar: AvatarRenderer {
         get { engine.particleOverhang }
         set { engine.particleOverhang = newValue }
     }
+    /// Mochi draws in his square; the room round it is not his.
+    var room: CGFloat = 0
     var supportsOutfits: Bool { true }
     var lookX: CGFloat {
         get { engine.lookX }
@@ -123,7 +125,8 @@ private extension BotState {
     /// Mochi was drawn before the desk and manager states existed.
     var nearestForMochi: BotState {
         switch self {
-        case .walking, .carrying: return .working
+        case .walking, .carrying, .strolling: return .working
+        case .waiting:            return .searching
         case .watching:           return .idle
         case .suspicious:         return .searching
         case .scolding, .marching, .closing: return .error

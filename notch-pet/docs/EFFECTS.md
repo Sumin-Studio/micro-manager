@@ -7,11 +7,30 @@ how to change it.
 **It is his size, and it stays round him.** The words belong next to the mascot while he
 walks about and does his thing: they do not appear over the screen. So an effect takes
 its size from him and not from the screen. Everything in it (the words, how far it
-spreads, the spark, the shake) is a share of one height, and that height is 6 times the
-room he takes, which is 2.7 times his own size ("All of them", at the top of His
-effects). The bang's letters come out about half as tall as he is, 41 points when he is
-out on the desk. The burst, the flash and the impact frames are held to him and his
-words together, so a hit is a burst round him and not the whole screen going white.
+spreads, the spark, the shake) is a share of one height, and that height is 4 times half
+his own height, which is twice his size ("All of them", at the top of His effects). The
+bang's letters come out about a fifth as tall as he is, 32 points when he is out on the
+desk at 144 points tall. In the notch, where he is a few points tall, the height is held
+at 170 points so the words can still be read (`EffectArt.least`). The burst, the flash
+and the impact frames are held to him and his words together, so a hit is a burst round
+him and not the whole screen going white.
+
+**They are little reactions, against him.** The user, seeing them on his 240 point cat
+(12 Dec 2026): "the big text [is] just a bit too big, especially when it's marching
+menacingly. That one is way too big, and they're next to the head. It should be a lot
+closer to the actual model itself. It's very detached and very far away. They're almost
+like little micro reactions." Before that the height was 9 times half his height, a word
+by him started half a body away from him, and the rumble's letters stood two and a half
+bodies out on either side. Now a word over him starts at the tips of his ears, a word
+under him at his feet, and the rumble's letters stand at his flanks (`EffectArt.tuckOver`,
+`tuckUnder`, `flank`). `EffectOverlay` measures him, not his view: half his height on the
+desk and in his call picture.
+
+To check: `MicroManager.app/Contents/MacOS/MicroManager -effectPictures /a/folder` draws
+every effect round the real cat at his desk size into three sheets and quits, with
+nothing on screen: `effects-low.png` (he is low, so the words go over him),
+`effects-high.png` (he is high, by a tab, so they go under him) and `effects-notch.png`.
+`-effectPicturesScale 6` tries another size.
 The user asked for this after seeing them on screen: "they're quite big ... these words
 should be around the mascot ... It's actually anchored to the app itself."
 
@@ -20,20 +39,27 @@ gave as the reference (a poster of a burger with ダブル and バーガー on i
 [an article on impact frames](https://indieforgames.com/procedural-impact-frame-vfx-shader-particles/).
 What the picture shows, and what is copied here:
 
-- **The letters are big, heavy, sharp and blocky, and they lean.** One solid colour, white
-  or near it. No line round them, no fade, no shine.
+- **The letters are big, heavy and blocky, with soft corners, and they lean a little.** One
+  solid colour, cream. No line right on them, no fade, no shine.
 - **The colour is behind them.** Solid bulges, orange then red then orange, follow the
   word's shape, each reaching further out than the last. That is what gives it depth, and
   the colours say what kind of moment it is.
 - **Everything is a solid colour.**
 
-The colours themselves follow a second picture the user gave, for a Y2K look: a bright sky
-blue, cyan, lime, lemon, mint, pink, an orange red and a slate. They are drawn muted, not
-neon, and not pale either. At full strength the user called them "too neon and not washed
-out". With 45% white mixed in they were "too washed", and the pale colour fading away
-round white letters "looks like its glowing". So what takes the neon out is each colour's
-own grey ("Muted", 30% to begin with), which leaves it as dark as it was, with only a
-little white on top ("Paler", 10%).
+The colours follow a cosy village game the user gave as the look (11 Dec 2026: "our art
+style is more animal crossing so we gotta tone our colours down and try match their art
+style in terms of colours and line work"). Cream letters with one warm brown line
+round the whole word and nothing more on them: stacked colour outlines were "too many
+colours going on the text". The moment's colours (coral, peach, mustard, sage, leaf,
+teal, mist, rose, blush) are only on what is round the word. The words are small next to
+him, about his head's width: at first they were "way too big compared to the pet". Warm brown takes the place of black
+everywhere: the line, the shade, and the dark of an impact frame (cocoa, with cream
+spikes). It is inspired by that look and copies nothing of the game's. The colours are
+quiet already, so "Muted" and "Paler" start near 0.
+
+Before that the colours were a Y2K set (sky blue, cyan, lime, lemon, mint, pink, an orange
+red and a slate, muted). The user had found them "too neon" at full strength and "too
+washed" with white mixed in. That set is gone, but its colours can still be picked.
 
 Two posts on X were also given, and could not be opened (X wants a login). Every word,
 number and colour below is there to be changed.
@@ -63,13 +89,13 @@ English." Before that, three of the big words were things he said, in Japanese (
 
 | Moment | When | Big word | Under it | Then he speaks |
 |---|---|---|---|---|
-| `suspicious` | he first notices something off task | ジーッ… (a stare) | | no: the side-eye says it |
+| `suspicious` | he first notices something off task: two seconds on a banned site | ジーッ… (a stare) | | no: the side-eye says it |
 | `scold` | he catches you | えっ！？ (a gasp) | What are you doing!? | yes |
-| `march` | he sets off to come and look | ゴゴゴゴ (a rumble), down either side of him | | yes |
+| `march` | he sets off to come and look, from his spot or as he lands from the notch. It goes with him as he runs | ゴゴゴゴ (a rumble), down either side of him | | yes |
 | `count` | the last three seconds before he closes it | 3, 2, 1 | | no: the bubble is counting |
 | `shut` | he closes it, on the frame his arms come down | バンッ！ (Bang!) | | no |
 | `thump` | you poke him and he thumps the desk back | ドンッ (Thud) | | no |
-| `relief` | you are back on task after a telling-off | ニコッ (a smile) | Back on task! | yes |
+| `relief` | you leave the site after he has set off for it | ニコッ (a smile) | Back on task! | no: he says nothing |
 | `session` | a focus session starts | シャキーン (snapping to attention) | Focus time! | yes |
 | `review` | a focus session ends | パチパチ (clapping) | Good work! | yes |
 
@@ -316,8 +342,8 @@ into `count`. A time below 0 draws the dimming before a hit: `&at=-0.3` is three
 a second into the wind-up. The impact frames are at 0, 0.045 and 0.09.
 
 The picture is a 1280 by 800 screen with him about as big as he is on one, so it shows
-how big the effect is on a screen. `&scale=12` draws it with "All of them" at that many
-times the room he takes (6 is as it comes), for that one picture.
+how big the effect is on a screen. `&scale=8` draws it with "All of them" at that many
+times half his height (4 is as it comes), for that one picture.
 
 `&try=` draws the picture with some values put in, by the names the file has, and saves
 nothing. A colour goes in without its #:

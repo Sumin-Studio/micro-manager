@@ -56,13 +56,15 @@ struct StartPage: View {
                 note("Allow the browser you really use. Without one, he cannot tell one site from another in it, and cannot close a tab there.")
             }
 
-            group("He watches your agents", opens: .agents) {
-                HubRow(title: "Claude Code hooks",
-                       detail: "Claude Code tells the notch about its sessions through hooks in ~/.claude/settings.json. Nothing is written before you confirm, on the Agents page.") {
-                    HubStatusLine(label: "",
-                                  value: status.hooksInstalled ? (status.hooksOutdated ? "installed, outdated" : "installed") : "not installed",
-                                  color: status.hooksInstalled ? (status.hooksOutdated ? NotchTheme.warn : NotchTheme.ok) : NotchTheme.muted)
-                        .fixedSize()
+            if Features.agents {
+                group("He watches your agents", opens: .agents) {
+                    HubRow(title: "Claude Code hooks",
+                           detail: "Claude Code tells the notch about its sessions through hooks in ~/.claude/settings.json. Nothing is written before you confirm, on the Agents page.") {
+                        HubStatusLine(label: "",
+                                      value: status.hooksInstalled ? (status.hooksOutdated ? "installed, outdated" : "installed") : "not installed",
+                                      color: status.hooksInstalled ? (status.hooksOutdated ? NotchTheme.warn : NotchTheme.ok) : NotchTheme.muted)
+                            .fixedSize()
+                    }
                 }
             }
 

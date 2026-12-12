@@ -37,17 +37,17 @@ struct AvatarSettingsView: View {
                 GroupBox("3D model") {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text(modelPath.isEmpty ? "No model picked: using the fallback sphere" : modelPath)
+                            Text(modelPath.isEmpty ? "No model picked: using the cat built into the app" : modelPath)
                                 .font(.system(size: 11, design: .monospaced))
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer()
-                            Button("Choose USDZ…") { pickModel() }
+                            Button("Choose model…") { pickModel() }
                             if !modelPath.isEmpty {
                                 Button("Clear") { setModel(nil) }
                             }
                         }
-                        Text("Export from Blender with avatar/blender/export_avatar.py. It writes the model and its clip list side by side: pick the .usdz. He reads it again by himself when you export again. See docs/AVATAR.md.")
+                        Text("Export from Blender with avatar/blender/export_avatar.py. It writes the model and its clip list side by side: pick the .usdz. He reads it again by himself when you export again. Any other USDZ or GLB works too: with no clip list next to it, he plays the built-in animations on its bones, matched by their names. See docs/AVATAR.md.")
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -106,14 +106,15 @@ struct AvatarSettingsView: View {
     private var hint: String {
         switch registry.kind {
         case .placeholder: return "The stand-in character. Its motion vocabulary is what the 3D avatar inherits."
-        case .scene:       return "SceneKit. Loads a USDZ with animation clips named after the states; a lit sphere stands in until one is picked."
-        case .legacyMochi: return "Upstream Coucou's Mochi, for comparison only. Mochi is © Louis Raillé and is not shipped by Micro Manager."
+        case .scene:       return "The cat built into the app, or a USDZ you pick below, with animation clips named after the states."
+        case .legacyMochi: return "Upstream Coucou's Mochi, for comparison only. Mochi is © Louis Raillé and is not shipped by Meow-ager."
         }
     }
 
     private func pickModel() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [UTType.usdz, UTType(filenameExtension: "usdc") ?? .usdz, UTType(filenameExtension: "dae") ?? .usdz, UTType(filenameExtension: "obj") ?? .usdz]
+        // A GLB is read by AvatarKit itself: SceneKit cannot open one.
+        panel.allowedContentTypes = ["usdz", "glb", "usdc", "dae", "obj"].compactMap { UTType(filenameExtension: $0) }
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         if panel.runModal() == .OK, let url = panel.url { setModel(url.path) }
@@ -122,9 +123,25 @@ struct AvatarSettingsView: View {
     private func setModel(_ path: String?) {
         modelPath = path ?? ""
         UserDefaults.standard.set(path ?? "", forKey: SceneAvatar.modelPathKey)
+        if let path { Self.faceFront(URL(fileURLWithPath: path)) }
         // Rebuild every renderer so the new model loads.
         let k = registry.kind
         registry.kind = k
+    }
+}
+
+extension AvatarSettingsView {
+    /// A model somebody else made may face away from us. Its bones say so (the ones named
+    /// left are on its right), and then it is turned round once, as it is picked, in the
+    /// tuning file next to it. Never for a model that already has a tuning file: from
+    /// then on which way he faces is the Studio page's to say.
+    static func faceFront(_ model: URL) {
+        let file = SceneAvatar.tuningURL(for: model)
+        guard !FileManager.default.fileExists(atPath: file.path),
+              let read = try? SceneAvatar.read(model), let turn = read.suggestedFacing else { return }
+        var tuning = read.tuning
+        tuning.rig.faces = turn
+        try? tuning.write(to: file)
     }
 }
 
@@ -145,6 +162,12 @@ struct ModelReportView: View {
                 Spacer()
                 Button("Read again") { AvatarRegistry.shared.reload() }
                     .controlSize(.small)
+            }
+            if let borrowing = report.borrowing {
+                Text(borrowing)
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(report.notes, id: \.self) { note in
                 Text(note)

@@ -1,17 +1,30 @@
 import Foundation
 
 /// How long each step takes. All in seconds of being off task.
+///
+/// For a banned site or app it is short, because the user asked for short (12 Dec 2026):
+/// "If I get caught on X, 3, 2, 1, countdown, close ... It's giving me way too many
+/// warnings, way too much, and then gives us way too much time." So: caught, he comes over
+/// (that and his few words are the one warning), he counts 3, 2, 1, and it is shut.
 public struct Ladder: Equatable, Sendable {
-    /// He starts to doubt you: a side-eye.
+    /// Only for a guess, which he cannot close: a side-eye.
     public var doubt: TimeInterval = 10
-    /// He tells you off.
+    /// Only for a guess, which he cannot close: he tells you off, and that is all.
     public var scold: TimeInterval = 30
-    /// He comes over to the window.
-    public var march: TimeInterval = 60
-    /// He starts counting down.
-    public var countdown: TimeInterval = 75
-    /// He closes it.
-    public var close: TimeInterval = 85
+    /// He has seen you on a banned site: a look, and nothing said. It takes no time from
+    /// the wait below. The user (12 Dec 2026) missed "the suspicious effects" once the
+    /// side-eye step had gone, so the look is back without the step.
+    public var notice: TimeInterval = 2
+    /// Caught. This long on a banned site and he comes over to the window. Long enough
+    /// that a tab going past is not being caught.
+    public var march: TimeInterval = 5
+    /// He starts counting down. The app holds him at the walk until he is by the window,
+    /// so this is only the longest the walk can take before the count.
+    public var countdown: TimeInterval = 7
+    /// He closes it: three seconds after the count starts.
+    public var close: TimeInterval = 10
+    /// A close that did not work is tried again after this long, not at once.
+    public var retry: TimeInterval = 60
     /// This long back on task and the slate is clean.
     public var forgive: TimeInterval = 20
     /// Outside a focus session: how long on a blocked site before he says something, and again after.
@@ -31,8 +44,8 @@ public struct Ladder: Equatable, Sendable {
     /// A pause this long and the scrolling starts from nothing again.
     public var scrollPause: TimeInterval = 15
     /// The longest gap between two looks that still counts as time passing.
-    /// A longer one means the Mac was asleep.
-    public var longestGap: TimeInterval = 10
+    /// A longer one means the Mac was asleep. He looks every two seconds.
+    public var longestGap: TimeInterval = 3
     /// 1 is real time. Practice runs set this higher so a whole ladder takes seconds.
     public private(set) var speed: Double = 1
 
@@ -43,10 +56,12 @@ public struct Ladder: Equatable, Sendable {
         guard speed > 0 else { return self }
         var ladder = self
         ladder.doubt /= speed
+        ladder.notice /= speed
         ladder.scold /= speed
         ladder.march /= speed
         ladder.countdown /= speed
         ladder.close /= speed
+        ladder.retry /= speed
         ladder.forgive /= speed
         ladder.nag /= speed
         ladder.snooze /= speed
@@ -148,7 +163,7 @@ public struct Verdict: Equatable, Sendable {
 /// The manager's rules. Feed it what is in front every second or two with `look`,
 /// and do what the events say. It holds no window and asks macOS for nothing.
 ///
-/// In a focus session he climbs the ladder. For something on the block list it ends
+/// While he is watching (the hours set on the setup call) he climbs the ladder. For something on the block list it ends
 /// with closing the tab. For his own guesses (Claude's judgement, non-stop scrolling)
 /// it ends at telling you off.
 /// Outside one, and only if `onDuty`, he nags about a blocked site and does nothing else.
@@ -161,6 +176,10 @@ public struct Manager: Sendable {
     public var asksClaude = false
     /// Things you have told him are work, for good.
     public var alwaysFine: Set<String> = []
+    /// He is not out by your window: on a call, in the notch, or on his way down. The user's
+    /// rule is that he cannot close anything from there, so the ladder waits at the walk over
+    /// and the countdown starts in full once he is down. The app keeps this up to date.
+    public var outOfReach = false
 
     public private(set) var session: Session?
     public private(set) var mood = Mood.off
@@ -209,6 +228,20 @@ public struct Manager: Sendable {
         asked = []
         mood = .watching
     }
+
+    /// The day's watch: from now until `ends`, the end of the hours set on the setup call.
+    /// A practice run is sped up, and so is how long it lasts.
+    public mutating func start(until ends: Date, now: Date) {
+        let length = max(60, ends.timeIntervalSince(now)) / ladder.speed
+        session = Session(task: Self.work, started: now, ends: now.addingTimeInterval(length), snoozesLeft: ladder.snoozes)
+        wipe()
+        judgements = [:]
+        asked = []
+        mood = .watching
+    }
+
+    /// What a day's session is called in the day log. He never says it.
+    public static let work = "Work"
 
     @discardableResult
     public mutating func end(now: Date) -> Report? {
@@ -277,7 +310,7 @@ public struct Manager: Sendable {
         guard let found else {
             // On task. The clock stops, and after a while it is wiped.
             if before >= .suspicious { events.append(.backOnTask) }
-            if off > 0 {
+            if off != 0 {
                 on += gap
                 if on >= ladder.forgive { off = 0; on = 0; nagsGiven = 0 }
             }
@@ -312,27 +345,42 @@ public struct Manager: Sendable {
         } else if !found.canAct {
             // He cannot do anything about it, so he stops at telling you off.
             rung = off >= ladder.scold ? .scolding : off >= ladder.doubt ? .suspicious : .watching
+        } else if off >= ladder.march, outOfReach || before < .marching {
+            // Something he can close. No side-eye and no telling-off: he comes over.
+            // One step at a time, however long since the last look, so nothing is ever
+            // shut with no warning. And not by your window yet means no countdown and no
+            // close: the time waits at the countdown's start.
+            off = min(off, ladder.countdown - 0.001)
+            rung = .marching
+        } else if off >= ladder.countdown, before < .countdown {
+            // The count always starts from the top.
+            off = ladder.countdown
+            rung = .countdown
         } else if off >= ladder.close {
             rung = .closing
         } else if off >= ladder.countdown {
             rung = .countdown
         } else if off >= ladder.march {
             rung = .marching
-        } else if off >= ladder.scold {
-            rung = .scolding
-        } else if off >= ladder.doubt {
-            rung = .suspicious
         } else {
-            rung = .watching
+            // Not caught yet, but seen: a look. No event, so nothing is said or counted.
+            rung = off >= ladder.notice ? .suspicious : .watching
         }
 
         if session != nil {
-            if before < .suspicious && rung >= .suspicious { events.append(.doubt(found)) }
-            if before < .scolding && rung >= .scolding {
-                events.append(.scold(found))
-                session?.tellingsOff += 1
+            if found.canAct {
+                // The one warning: he is on his way. It counts as a telling-off in the report.
+                if before < .marching && rung >= .marching {
+                    events.append(.march(found))
+                    session?.tellingsOff += 1
+                }
+            } else {
+                if before < .suspicious && rung >= .suspicious { events.append(.doubt(found)) }
+                if before < .scolding && rung >= .scolding {
+                    events.append(.scold(found))
+                    session?.tellingsOff += 1
+                }
             }
-            if before < .marching && rung >= .marching { events.append(.march(found)) }
             if rung == .closing && !closing {
                 closing = true
                 events.append(.close(found))
@@ -340,7 +388,8 @@ public struct Manager: Sendable {
         }
 
         mood = rung
-        let closesIn = rung == .countdown ? max(1, Int(((ladder.close - off) * ladder.speed).rounded(.up))) : nil
+        // A hair off, so that three seconds left never reads as four.
+        let closesIn = rung == .countdown ? max(1, Int(((ladder.close - off) * ladder.speed - 0.001).rounded(.up))) : nil
         return Verdict(mood: rung, offence: found, closesIn: closesIn, events: events)
     }
 
@@ -457,10 +506,11 @@ public struct Manager: Sendable {
         mood = isWatching ? .watching : .off
     }
 
-    /// The app could not close it. He goes back to telling you off, and will try again.
+    /// The app could not close it. He leaves it for `retry`, then comes over again: the
+    /// clock goes back that far, so a close that cannot work is not a bang every ten seconds.
     public mutating func couldNotClose() {
         closing = false
-        off = ladder.scold
-        mood = isWatching ? .scolding : .off
+        off = -ladder.retry
+        mood = isWatching ? .watching : .off
     }
 }

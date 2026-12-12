@@ -13,10 +13,9 @@ final class Show {
     /// Stand-in folder icons by the Dock, for folders that are not on the Desktop.
     private var dropOffs: [String: NSView] = [:]
 
-    /// Walking speed in points per second. Slow on purpose.
-    private let speed: CGFloat = 520
-    /// How far above his middle a carried icon rides.
-    private let headGap: CGFloat = 50
+    /// How far above his middle a carried icon rides, and where he stands under a file:
+    /// 50 for a body 48 tall, more for a bigger one.
+    private var headGap: CGFloat { stage.sprite.bodyRect.height / 2 + 26 }
     /// Same size as a Desktop icon, so the pick-up lines up with the real one.
     private let iconSize: CGFloat = 64
 
@@ -35,8 +34,27 @@ final class Show {
                 x: newValue.x - stage.sprite.frame.width / 2,
                 y: newValue.y - stage.sprite.frame.height / 2
             ))
-            carried?.setFrameOrigin(NSPoint(x: newValue.x - iconSize / 2, y: newValue.y + headGap - iconSize / 2))
+            placeCarried()
         }
+    }
+
+    /// Where the carried picture goes now: in his paws if he has them, else on his head.
+    private func carriedFrame() -> NSRect {
+        let him = stage.sprite.frame
+        if let hold = stage.sprite.hold, hold.width > 1, hold.height > 1 {
+            // Sized by how far apart his paws are when he faces you, and not squeezed when
+            // he turns: walking, turned, his paws come in to the paper's edges. A little
+            // below them, so it covers his tummy, not his face, and stops at his feet.
+            let side = hold.height * 0.8
+            return NSRect(x: him.minX + hold.midX - side / 2, y: him.minY + hold.midY - 0.1 * side - side / 2,
+                          width: side, height: side)
+        }
+        return NSRect(x: him.midX - iconSize / 2, y: him.midY + headGap - iconSize / 2, width: iconSize, height: iconSize)
+    }
+
+    private func placeCarried() {
+        guard let carried else { return }
+        carried.frame = carriedFrame()
     }
 
     // MARK: The whole run
@@ -71,13 +89,13 @@ final class Show {
                 continue
             case .success(let entry):
                 report.moved.append(entry)
-                pickUp(picture)
-                await pause(0.3)
+                await pickUp(picture, from: fileSpot)
 
                 // Carry it to where it goes and drop it in.
                 let target = await dropPoint(for: entry, mover: mover)
                 stage.sprite.pose = .carry
-                await walk(to: clamp(NSPoint(x: target.x - 54, y: max(target.y - 4, stage.home.midY))))
+                await walk(to: clamp(NSPoint(x: target.x - (stage.sprite.bodyRect.width / 2 + 30),
+                                             y: max(target.y - 4, stage.home.midY))))
                 stage.sprite.pose = .drop
                 await drop(into: target)
             }
@@ -185,13 +203,14 @@ final class Show {
         let distance = hypot(target.x - start.x, target.y - start.y)
         guard distance > 1 else { return }
         stage.sprite.facesLeft = target.x < start.x
-        let duration = max(0.25, Double(distance / (speed ?? self.speed)))
+        let duration = max(0.25, Double(distance / (speed ?? stage.sprite.walkSpeed)))
         let hops = max(1, (distance / 48).rounded())
+        let height = stage.sprite.hopHeight
         let began = CACurrentMediaTime()
         while true {
             let t = min(1, (CACurrentMediaTime() - began) / duration)
-            let eased = t * t * (3 - 2 * t)
-            let hop = abs(sin(eased * hops * .pi)) * 7
+            let eased = Self.along(t, duration: duration)
+            let hop = height > 0 ? abs(sin(eased * hops * .pi)) * height : 0
             spot = NSPoint(
                 x: start.x + (target.x - start.x) * eased,
                 y: start.y + (target.y - start.y) * eased + hop
@@ -203,14 +222,146 @@ final class Show {
         spot = target
     }
 
+    /// How far along a walk he is at `t` (0 to 1) of its time: he speeds up and slows
+    /// down over 0.2 s at each end and goes at one steady pace between, so his steps
+    /// keep time with how fast he goes. (An ease over the whole walk ran half as fast
+    /// again in the middle.)
+    static func along(_ t: Double, duration: Double) -> Double {
+        let ramp = min(0.2 / max(duration, 0.01), 1.0 / 3)
+        let top = 1 / (1 - ramp)
+        if t <= ramp { return top * t * t / (2 * ramp) }
+        if t >= 1 - ramp { return 1 - top * (1 - t) * (1 - t) / (2 * ramp) }
+        return top * (t - ramp / 2)
+    }
+
     // MARK: The manager's walk
 
-    /// He marches out to a point and stays there.
+    /// He marches out to a point and stays there. With paws, he stands so that the paw he
+    /// bonks with comes down on the point (the close button); all of him stays on screen.
     func march(to target: NSPoint) async {
         stage.isAway = true
         stage.box.isHidden = true
         stage.sprite.pose = .march
-        await walk(to: clamp(target), speed: 760)
+        await walk(to: keepOnScreen(middle(forPawAt: target)), speed: stage.sprite.marchSpeed)
+    }
+
+    /// Where his middle goes so the paw he bonks with lands on a point.
+    private func middle(forPawAt point: NSPoint) -> NSPoint {
+        guard let paw = stage.sprite.slamSpot else { return clamp(point) }
+        let size = stage.sprite.frame.size
+        return NSPoint(x: point.x - (paw.x - size.width / 2), y: point.y - (paw.y - size.height / 2))
+    }
+
+    /// All of his body on the screen (the empty edge of his view may hang off it): for a
+    /// window at the very top, or off the side, or full screen, he stands as near its
+    /// button as he can get.
+    private func keepOnScreen(_ point: NSPoint) -> NSPoint {
+        let size = stage.sprite.frame.size
+        let body = stage.sprite.bodyRect
+        let screen = NSRect(origin: .zero, size: stage.window.frame.size)
+        let low = NSPoint(x: screen.minX + size.width / 2 - body.minX, y: screen.minY + size.height / 2 - body.minY)
+        let high = NSPoint(x: screen.maxX - (body.maxX - size.width / 2), y: screen.maxY - (body.maxY - size.height / 2))
+        return NSPoint(x: min(max(point.x, low.x), high.x), y: min(max(point.y, low.y), high.y))
+    }
+
+    /// He drops out of the notch: from `top` straight down to `bottom` (where the middle of
+    /// him lands), falling faster as he goes, in `seconds`. That is the time to the landing
+    /// mark in his `emerge` clip, so the clip lands as he does.
+    func drop(from top: NSPoint, to bottom: NSPoint, in seconds: Double) async {
+        walkTurn += 1
+        stage.isAway = true
+        stage.box.isHidden = true
+        spot = top
+        stage.sprite.pose = .emerge
+        let began = CACurrentMediaTime()
+        let duration = max(seconds, 0.1)
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / duration)
+            // Gravity: slow out of the notch, fast at the bottom.
+            let fallen = t * t
+            spot = NSPoint(x: top.x, y: top.y + (bottom.y - top.y) * fallen)
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+        spot = bottom
+    }
+
+    /// The Dock has gone from under him. He hangs there for `hang` seconds with a surprised
+    /// look, then falls straight down to `bottom` in `seconds` (the time to the landing mark
+    /// in his `emerge` clip, so the clip lands as he does). False if a walk took over.
+    func fall(to bottom: NSPoint, hang: Double, in seconds: Double) async -> Bool {
+        walkTurn += 1
+        let mine = walkTurn
+        stage.isAway = true
+        let top = spot
+        stage.sprite.pose = .startle
+        await pause(hang)
+        guard walkTurn == mine else { return false }
+        stage.sprite.pose = .emerge
+        let began = CACurrentMediaTime()
+        let duration = max(seconds, 0.1)
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / duration)
+            // Gravity: slow at first, fast at the bottom.
+            spot = NSPoint(x: top.x, y: top.y + (bottom.y - top.y) * t * t)
+            stage.placeBox()
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
+            if walkTurn != mine { return false }
+        }
+        spot = bottom
+        return true
+    }
+
+    /// The Dock is back: he hops up onto it, to `top`. False if a walk took over.
+    func hop(to top: NSPoint) async -> Bool {
+        walkTurn += 1
+        let mine = walkTurn
+        stage.isAway = true
+        let start = spot
+        let began = CACurrentMediaTime()
+        let duration = 0.3
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / duration)
+            // Up fast and over the edge, then down onto it.
+            let risen = 1 - (1 - t) * (1 - t)
+            spot = NSPoint(x: start.x + (top.x - start.x) * risen,
+                           y: start.y + (top.y - start.y) * risen + sin(t * .pi) * 16)
+            stage.placeBox()
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
+            if walkTurn != mine { return false }
+        }
+        spot = top
+        return true
+    }
+
+    /// He crouches for `crouch` seconds (the time to the take-off mark in his `retreat`
+    /// clip), then springs straight up to `top`, fast at first and slowing as he goes in.
+    func springUp(to top: NSPoint, crouch: Double, rise: Double) async {
+        walkTurn += 1
+        stage.box.isHidden = true
+        stage.sprite.pose = .retreat
+        await pause(crouch)
+        let start = spot
+        let began = CACurrentMediaTime()
+        let duration = max(rise, 0.1)
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / duration)
+            let risen = 1 - (1 - t) * (1 - t)
+            spot = NSPoint(x: start.x + (top.x - start.x) * risen, y: start.y + (top.y - start.y) * risen)
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+        spot = top
+    }
+
+    /// He walks over in `pose` (a march, an amble, a stroll) and stays there.
+    func go(to target: NSPoint, as pose: CharacterView.Pose, speed: CGFloat) async {
+        stage.isAway = true
+        stage.box.isHidden = true
+        stage.sprite.pose = pose
+        await walk(to: clamp(target), speed: speed)
     }
 
     /// He walks back to his spot on the Dock.
@@ -223,14 +374,29 @@ final class Show {
         stage.place()
     }
 
-    /// The file's picture appears on his head, right where the real icon was.
-    private func pickUp(_ picture: NSImage) {
-        let view = NSImageView(frame: NSRect(x: 0, y: 0, width: iconSize, height: iconSize))
+    /// The file's picture appears right where the real icon was, just over his head, and
+    /// comes down into his paws (or settles on his head, with no paws to hold it).
+    private func pickUp(_ picture: NSImage, from place: NSPoint) async {
+        let start = NSRect(x: place.x - iconSize / 2, y: place.y - iconSize / 2, width: iconSize, height: iconSize)
+        let view = NSImageView(frame: start)
         view.image = picture
         view.imageScaling = .scaleProportionallyUpOrDown
         content.addSubview(view, positioned: .above, relativeTo: stage.sprite)
+        let began = CACurrentMediaTime()
+        let duration = 0.3
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / duration)
+            let eased = t * t * (3 - 2 * t)
+            let end = carriedFrame()
+            view.frame = NSRect(x: start.minX + (end.minX - start.minX) * eased,
+                                y: start.minY + (end.minY - start.minY) * eased,
+                                width: start.width + (end.width - start.width) * eased,
+                                height: start.height + (end.height - start.height) * eased)
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
+        }
         carried = view
-        spot = spot  // puts the picture in place above him
+        placeCarried()
     }
 
     /// The carried picture falls into its folder and is gone.
@@ -238,12 +404,13 @@ final class Show {
         guard let view = carried else { return }
         carried = nil
         let start = NSPoint(x: view.frame.midX, y: view.frame.midY)
+        let held = max(view.frame.width, view.frame.height)
         let began = CACurrentMediaTime()
         let duration = 0.38
         while true {
             let t = min(1, (CACurrentMediaTime() - began) / duration)
             let eased = t * t
-            let size = iconSize * (1 - 0.7 * eased)
+            let size = held * (1 - 0.7 * eased)
             // A small arc up, then down into the folder.
             let arc = sin(t * .pi) * 14
             view.frame = NSRect(

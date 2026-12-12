@@ -13,10 +13,15 @@ public struct Rig: Codable, Equatable, Sendable {
     /// For one of the app's clips, the model's own clip to play: ["scold": "Angry_Loop"].
     /// A clip that is not listed is looked for under its own name.
     public var uses: [String: String] = [:]
+    /// Where smoke comes from, when the tuning turns it on: the bone at the lit end of
+    /// what he smokes, and the one at his mouth for a breath out. Nil: the ones called
+    /// cig_tip and smoke_mouth.
+    public var smokeFrom: String?
+    public var breathFrom: String?
 
     public init() {}
 
-    private enum Key: String, CodingKey { case eyeL, eyeR, head, faces, uses }
+    private enum Key: String, CodingKey { case eyeL, eyeR, head, faces, uses, smokeFrom, breathFrom }
 
     public init(from decoder: Decoder) throws {
         let box = try decoder.container(keyedBy: Key.self)
@@ -25,6 +30,8 @@ public struct Rig: Codable, Equatable, Sendable {
         head = try box.decodeIfPresent(String.self, forKey: .head)
         faces = try box.decodeIfPresent(Double.self, forKey: .faces) ?? 0
         uses = try box.decodeIfPresent([String: String].self, forKey: .uses) ?? [:]
+        smokeFrom = try box.decodeIfPresent(String.self, forKey: .smokeFrom)
+        breathFrom = try box.decodeIfPresent(String.self, forKey: .breathFrom)
     }
 
     public static let facesRange = -180.0...180.0
@@ -35,6 +42,8 @@ public struct Rig: Codable, Equatable, Sendable {
         held.eyeL = named(eyeL)
         held.eyeR = named(eyeR)
         held.head = named(head)
+        held.smokeFrom = named(smokeFrom)
+        held.breathFrom = named(breathFrom)
         held.faces = faces.isFinite ? min(max(faces, Self.facesRange.lowerBound), Self.facesRange.upperBound) : 0
         // A clip that uses its own name says nothing, so it is not kept.
         held.uses = uses.filter { !$0.value.isEmpty && $0.key != $0.value }
@@ -82,6 +91,20 @@ public struct Tuning: Codable, Equatable, Sendable {
     public var softLight = 350.0
     public var lightAcross = 28.65
     public var lightDown = 34.38
+    /// Light in two tones, the way a drawing is shaded: where he faces the main light (from
+    /// lightAcross and lightDown, as seen from the front of the screen, so it stays put as
+    /// he turns) his colours are as they are, and where he turns away they take on
+    /// `toonShadow`, with a clean line between. The app's two lights still apply under it.
+    public var toon = false
+    /// The colour white takes on in the shadow, as six hex digits ("DCCCC0"). Each of his
+    /// colours is multiplied by it there.
+    public var toonShadow = "DCCCC0"
+    /// Where the shadow starts: how far he has turned from the light, from -1 (only what
+    /// faces straight away is in shadow) through 0 (what is side on) to 1 (all but what
+    /// faces it straight on).
+    public var toonEdge = 0.0
+    /// How soft the line between the two is. 0.04 is crisp without jagged steps.
+    public var toonSoft = 0.04
     /// When something lands in a clip (a "hit" mark): how long he freezes, in seconds,
     /// how hard he shakes and how white he flashes, 0 to 1. A light one (a "tap" mark)
     /// gets this share of all three.
@@ -92,6 +115,30 @@ public struct Tuning: Codable, Equatable, Sendable {
     /// How many times a second he is drawn. 0 is as smooth as the screen. 12 is "on twos",
     /// the way hand-drawn animation moves, and 8 is "on threes".
     public var frames = 0.0
+    /// Real smoke (SceneKit's particles) from the lit end of what he smokes, for a model
+    /// that has a bone there (`cig_tip`, or the one the rig names). Off unless turned on.
+    /// It rises while one of `smokeClips` plays.
+    public var smoke = false
+    /// How many soft puffs leave the lit end each second.
+    public var smokeRate = 90.0
+    /// How fast it rises, in his own size each second (his longest side is 1).
+    public var smokeRise = 0.14
+    /// How big each puff is as it leaves, in his own size. It grows about six times as it goes.
+    public var smokeSize = 0.008
+    /// How thick it looks at its thickest, 0 to 1. Each puff thins to nothing as it goes.
+    public var smokeOpacity = 0.18
+    /// How many seconds each puff lasts.
+    public var smokeLife = 3.0
+    /// A draught: how much it drifts to the viewer's right each second (left below 0).
+    public var smokeDrift = -0.03
+    /// How much it curls and breaks up as it rises, 0 to 1. 0: a straight soft column.
+    public var smokeCurl = 0.3
+    /// Its colour, as six hex digits.
+    public var smokeColour = "D8D5D1"
+    /// The clips it rises in.
+    public var smokeClips = ["idle", "wait"]
+    /// How big the breath out is where a clip has a "puff" mark, 0 to 1. 0: none.
+    public var smokePuff = 0.6
     /// What the model's bones and clips are called, when the app cannot go by names.
     public var rig = Rig()
 
@@ -100,7 +147,10 @@ public struct Tuning: Codable, Equatable, Sendable {
     private enum Key: String, CodingKey {
         case version, speeds, fade, turn, turnQuick, size, lift, lookAcross, lookUp
         case headAcross, headUp, leanAcross, leanUp, blinks, blinkEvery, sweep, sweepTime
-        case light, softLight, lightAcross, lightDown, hitStop, hitShake, hitFlash, tapShare, frames, rig
+        case light, softLight, lightAcross, lightDown, toon, toonShadow, toonEdge, toonSoft
+        case hitStop, hitShake, hitFlash, tapShare, frames, rig
+        case smoke, smokeRate, smokeRise, smokeSize, smokeOpacity, smokeLife, smokeDrift, smokeCurl
+        case smokeColour, smokeClips, smokePuff
     }
 
     public init(from decoder: Decoder) throws {
@@ -130,11 +180,26 @@ public struct Tuning: Codable, Equatable, Sendable {
         softLight = try number(.softLight, plain.softLight)
         lightAcross = try number(.lightAcross, plain.lightAcross)
         lightDown = try number(.lightDown, plain.lightDown)
+        toon = try box.decodeIfPresent(Bool.self, forKey: .toon) ?? plain.toon
+        toonShadow = try box.decodeIfPresent(String.self, forKey: .toonShadow) ?? plain.toonShadow
+        toonEdge = try number(.toonEdge, plain.toonEdge)
+        toonSoft = try number(.toonSoft, plain.toonSoft)
         hitStop = try number(.hitStop, plain.hitStop)
         hitShake = try number(.hitShake, plain.hitShake)
         hitFlash = try number(.hitFlash, plain.hitFlash)
         tapShare = try number(.tapShare, plain.tapShare)
         frames = try number(.frames, plain.frames)
+        smoke = try box.decodeIfPresent(Bool.self, forKey: .smoke) ?? plain.smoke
+        smokeRate = try number(.smokeRate, plain.smokeRate)
+        smokeRise = try number(.smokeRise, plain.smokeRise)
+        smokeSize = try number(.smokeSize, plain.smokeSize)
+        smokeOpacity = try number(.smokeOpacity, plain.smokeOpacity)
+        smokeLife = try number(.smokeLife, plain.smokeLife)
+        smokeDrift = try number(.smokeDrift, plain.smokeDrift)
+        smokeCurl = try number(.smokeCurl, plain.smokeCurl)
+        smokeColour = try box.decodeIfPresent(String.self, forKey: .smokeColour) ?? plain.smokeColour
+        smokeClips = try box.decodeIfPresent([String].self, forKey: .smokeClips) ?? plain.smokeClips
+        smokePuff = try number(.smokePuff, plain.smokePuff)
         rig = try box.decodeIfPresent(Rig.self, forKey: .rig) ?? Rig()
         self = safe
     }
@@ -156,8 +221,15 @@ public struct Tuning: Codable, Equatable, Sendable {
     public static let softLightRange = 0.0...1500.0
     public static let lightAcrossRange = -90.0...90.0
     public static let lightDownRange = 0.0...90.0
+    public static let toonEdgeRange = -1.0...1.0
+    public static let toonSoftRange = 0.005...0.5
     public static let hitStopRange = 0.0...0.4
     public static let shareRange = 0.0...1.0
+    public static let smokeRateRange = 0.0...120.0
+    public static let smokeRiseRange = 0.0...1.0
+    public static let smokeSizeRange = 0.002...0.2
+    public static let smokeLifeRange = 0.3...6.0
+    public static let smokeDriftRange = -0.5...0.5
     /// The choices for how often he is drawn. 0 is as smooth as the screen.
     public static let frameChoices = [0.0, 24, 12, 8]
 
@@ -183,13 +255,33 @@ public struct Tuning: Codable, Equatable, Sendable {
         held.softLight = Self.hold(softLight, in: Self.softLightRange)
         held.lightAcross = Self.hold(lightAcross, in: Self.lightAcrossRange)
         held.lightDown = Self.hold(lightDown, in: Self.lightDownRange)
+        held.toonShadow = Self.colour(toonShadow) ?? Tuning().toonShadow
+        held.toonEdge = Self.hold(toonEdge, in: Self.toonEdgeRange)
+        held.toonSoft = Self.hold(toonSoft, in: Self.toonSoftRange)
         held.hitStop = Self.hold(hitStop, in: Self.hitStopRange)
         held.hitShake = Self.hold(hitShake, in: Self.shareRange)
         held.hitFlash = Self.hold(hitFlash, in: Self.shareRange)
         held.tapShare = Self.hold(tapShare, in: Self.shareRange)
         held.frames = frames.isFinite && frames >= 4 ? min(frames.rounded(), 60) : 0
+        held.smokeRate = Self.hold(smokeRate, in: Self.smokeRateRange)
+        held.smokeRise = Self.hold(smokeRise, in: Self.smokeRiseRange)
+        held.smokeSize = Self.hold(smokeSize, in: Self.smokeSizeRange)
+        held.smokeOpacity = Self.hold(smokeOpacity, in: Self.shareRange)
+        held.smokeLife = Self.hold(smokeLife, in: Self.smokeLifeRange)
+        held.smokeDrift = Self.hold(smokeDrift, in: Self.smokeDriftRange)
+        held.smokeCurl = Self.hold(smokeCurl, in: Self.shareRange)
+        held.smokeColour = Self.colour(smokeColour) ?? Tuning().smokeColour
+        held.smokeClips = smokeClips.filter { !$0.isEmpty }
+        held.smokePuff = Self.hold(smokePuff, in: Self.shareRange)
         held.rig = rig.safe
         return held
+    }
+
+    /// Six hex digits, upper case, with or without a "#" in front. Nil for anything else.
+    static func colour(_ text: String) -> String? {
+        let digits = text.hasPrefix("#") ? String(text.dropFirst()) : text
+        guard digits.count == 6, digits.allSatisfy(\.isHexDigit) else { return nil }
+        return digits.uppercased()
     }
 
     private static func hold(_ value: Double, in range: ClosedRange<Double>) -> Double {

@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import OctopusKit
 
 /// The `claude` command line as the app's brain: one-shot answers (`run`) and streamed,
 /// multi-turn chat (`stream`, `--output-format stream-json --resume`). Uses the Claude Code
@@ -36,7 +37,7 @@ final class ClaudeCLI {
         case notInstalled, failed(String)
         var errorDescription: String? {
             switch self {
-            case .notInstalled: return "No `claude` command on this Mac. Install Claude Code (npm i -g @anthropic-ai/claude-code) and run `claude /login` once."
+            case .notInstalled: return "No `claude` command on this Mac. Install Claude Code (brew install --cask claude-code) and run `claude /login` once."
             case .failed(let s): return s
             }
         }
@@ -47,44 +48,10 @@ final class ClaudeCLI {
 
     // MARK: Executable
 
-    /// Where `claude` usually lives; the app doesn't get the shell's PATH. `claudePath` in
-    /// UserDefaults wins. The Claude desktop app's native CLI is found too.
-    static func executable() -> String? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        var candidates = [
-            UserDefaults.standard.string(forKey: "claudePath") ?? "",
-            "\(home)/.claude/local/claude",
-            "\(home)/.local/bin/claude",
-            "/opt/homebrew/bin/claude",
-            "/usr/local/bin/claude",
-            "\(home)/.npm-global/bin/claude",
-            "\(home)/.bun/bin/claude",
-            "\(home)/.volta/bin/claude",
-        ]
-        if let nvm = try? FileManager.default.contentsOfDirectory(atPath: "\(home)/.nvm/versions/node") {
-            candidates += nvm.map { "\(home)/.nvm/versions/node/\($0)/bin/claude" }
-        }
-        let desktopRoot = "\(home)/Library/Application Support/Claude/claude-code"
-        if let versions = try? FileManager.default.contentsOfDirectory(atPath: desktopRoot) {
-            for v in versions.sorted(by: { $0.compare($1, options: .numeric) == .orderedDescending }) {
-                for h in (try? FileManager.default.contentsOfDirectory(atPath: "\(desktopRoot)/\(v)")) ?? [] {
-                    candidates.append("\(desktopRoot)/\(v)/\(h)/claude.app/Contents/MacOS/claude")
-                }
-            }
-        }
-        return candidates.first { !$0.isEmpty && FileManager.default.isExecutableFile(atPath: $0) && isMachO($0) }
-    }
+    /// Where `claude` is on this Mac. One list for the whole app: see `Brain.findClaude`.
+    static func executable() -> String? { Brain.findClaude() }
 
     static var isAvailable: Bool { executable() != nil }
-
-    /// Scripts (npm shims) and Mach-O binaries only; the desktop app also ships a Linux build.
-    private static func isMachO(_ path: String) -> Bool {
-        guard let h = FileHandle(forReadingAtPath: path) else { return false }
-        defer { try? h.close() }
-        let magic = ((try? h.read(upToCount: 4)) ?? Data()).map { $0 }
-        if magic.first == 0x23 { return true }
-        return magic == [0xCF, 0xFA, 0xED, 0xFE] || magic == [0xCA, 0xFE, 0xBA, 0xBE] || magic == [0xFE, 0xED, 0xFA, 0xCF]
-    }
 
     // MARK: Process
 

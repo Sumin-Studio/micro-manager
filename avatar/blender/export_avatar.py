@@ -48,12 +48,13 @@ Marking the frame where something lands:
 import datetime
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 
 import bpy
-from pxr import Usd, UsdGeom, UsdUtils
+from pxr import Gf, Usd, UsdGeom, UsdSkel, UsdUtils, Vt
 
 GAP = 2          # empty frames between two clips, so one can never bleed into the next
 TRACK = "__micromanager"
@@ -298,6 +299,59 @@ def write_every_frame(path, first, last):
     return count, UsdGeom.GetStageUpAxis(stage)
 
 
+def usd_name(name):
+    """A bone's name as Blender's USD export writes it: anything but letters, digits and
+    _ becomes _ (ear.L is ear_L)."""
+    safe = re.sub(r"[^A-Za-z0-9_]", "_", name)
+    return "_" + safe if safe[:1].isdigit() else safe
+
+
+def read_scales(first, last):
+    """Every bone's scale on every frame, as Blender has it, for `write_scales`."""
+    scene = bpy.context.scene
+    rigs = [o for o in scene.objects if o.type == "ARMATURE"]
+    seen = {}
+    for frame in range(first, last + 1):
+        scene.frame_set(frame)
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        for rig in rigs:
+            posed = rig.evaluated_get(depsgraph).pose
+            for bone in posed.bones:
+                seen.setdefault((rig.name, usd_name(bone.name)), {})[frame] = tuple(bone.scale)
+    return seen
+
+
+def write_scales(path, seen, first, last):
+    """Puts each bone's exact scale on every frame.
+
+    USD keeps a skeleton's scales in half floats, and Blender's export leaves a frame's
+    scale out while it has hardly changed. Filled in, a slow squash (his breathing) went in
+    steps: held for up to 11 frames, then a jump. It looked laggy. A half float near 1 is
+    good to 0.001, a tenth of a point at the desk's size, so written on every frame it is
+    smooth.
+    """
+    stage = Usd.Stage.Open(path)
+    fixed = 0
+    for prim in stage.Traverse():
+        if not prim.IsA(UsdSkel.Animation):
+            continue
+        animation = UsdSkel.Animation(prim)
+        joints = [str(j).split("/")[-1] for j in animation.GetJointsAttr().Get() or []]
+        by_name = {}
+        for (rig, name), frames in seen.items():
+            by_name.setdefault(name, []).append(frames)
+        columns = [by_name.get(j, [None])[0] if len(by_name.get(j, [])) == 1 else None for j in joints]
+        if not joints or any(c is None for c in columns):
+            log("Scales left as exported: the bones of %s are not all found." % prim.GetPath())
+            continue
+        attribute = animation.GetScalesAttr()
+        for frame in range(first, last + 1):
+            attribute.Set(Vt.Vec3hArray([Gf.Vec3h(*c[frame]) for c in columns]), Usd.TimeCode(frame))
+        fixed += 1
+    stage.GetRootLayer().Save()
+    return fixed
+
+
 # --- the export ---------------------------------------------------------------------
 
 def export(folder, name="avatar"):
@@ -346,6 +400,7 @@ def export(folder, name="avatar"):
             export_global_forward_selection="NEGATIVE_Z",
             export_global_up_selection="Y",
         )
+        scales = read_scales(0, end)
     finally:
         put_back(before, rest)
         scene.frame_start, scene.frame_end = was[0], was[1]
@@ -353,6 +408,7 @@ def export(folder, name="avatar"):
 
     try:
         channels, up = write_every_frame(draft, 0, end)
+        write_scales(draft, scales, 0, end)
         if os.path.exists(model):
             os.remove(model)
         if not UsdUtils.CreateNewUsdzPackage(draft, model):

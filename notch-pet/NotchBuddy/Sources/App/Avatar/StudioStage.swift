@@ -129,7 +129,7 @@ final class StudioStage: ObservableObject {
         stage.light(tuning)
         pace()
         do {
-            let read = try AvatarModel(contentsOf: url, exact: true, tuning: own(tuning))
+            let read = try SceneAvatar.read(url, exact: true, tuning: own(tuning))
             model = read
             coverage = read.coverage
             bones = read.boneNames

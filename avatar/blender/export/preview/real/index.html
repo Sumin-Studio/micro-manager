@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real cat office previews</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #121314; color: #e8e6e3; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  p.note { margin: 0 0 20px; color: #9a9894; }
+  .reel { display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 36px; }
+  .reel img.big { width: min(100%, 720px); height: auto; border-radius: 10px; display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+  .card { background: #1c1d1f; border-radius: 12px; padding: 12px; }
+  .card .row { display: flex; gap: 12px; align-items: flex-end; }
+  .card img.big { width: 100%; max-width: 240px; height: auto; border-radius: 8px; display: block; }
+  img.small { height: 80px; width: auto; border-radius: 4px; display: block; outline: 1px solid #333; }
+  .small-wrap { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #8a8884; }
+  .meta { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; }
+  .name { font-weight: 600; font-size: 16px; }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; }
+  .tag.loop { background: #1f3b2c; color: #8fe0ae; }
+  .tag.once { background: #3d2a17; color: #f5bd7a; }
+  .dur { color: #9a9894; font-size: 13px; margin-left: auto; }
+  h2 { font-size: 18px; margin: 0 0 6px; }
+  .look { margin-bottom: 40px; }
+  .look img { width: 100%; height: auto; border-radius: 10px; display: block; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Real cat office previews</h1>
+  <p class="note">Simon's Tripo cat on the Mixamo rig, with the blockout's clips. Full reel first, then every clip. The small copy beside each one is 80 px tall, about the desk size. Times are at 24 fps. <a href="viewer.html" style="color:#8fb4ff">Open the 3D viewer</a> to turn him round and play each clip.</p>
+
+  <section class="look">
+    <h2>Lighting check</h2>
+    <p class="note">The two-tone light from the top left of the screen. Top: no light (as before). Below: the light. Idle, walking turned right, walking turned left, scold, close. Where he faces the light his colours are as they were; where he turns away they go one shade darker. Which way he faces comes from simple shapes (a rounded box for his head and body, tubes for his arms and legs), so the bumps in the model do not show.</p>
+    <img src="light_check.png" alt="Five poses, no light above, the two-tone light below">
+    <p class="note">Walking and turning from side to side. Left: no light. Right: the light, which stays at the top left of the screen as he turns.</p>
+    <img src="light_walk.gif" alt="Walking and turning, no light and the light" style="max-width:660px">
+    <p class="note">Clean-up, both without light so only the texture changes. Top: before. Below: after. Left cuff cut straight; the small specks and ragged patches of shade on his cheek tufts are gone.</p>
+    <img src="cleanup_check.png" alt="Cuffs and cheeks before and after the clean-up" style="max-width:900px">
+  </section>
+
+  <section class="look">
+    <h2>Look check</h2>
+    <p class="note">Left: Simon's picture. Middle: the cat in the same T-pose. Right: his idle pose. Both drawn as the app draws him: flat colours from his texture, with the two-tone light.</p>
+    <img src="look_check.png" alt="Simon's picture, the cat in a T-pose, the cat idle">
+    <p class="note">His face in each expression: resting, notice (a gasp opens under the ω), scold (eyes narrowed), scold on a tap (mouth open under the ω), present (a squint), blink. The ω is always there. No brows.</p>
+    <img src="look_check_faces.png" alt="His face: resting, notice, scold, scold on a tap, present, blink">
+  </section>
+
+  <div class="reel">
+    <img class="big" src="reel.gif" alt="Full reel">
+    <div class="small-wrap"><img class="small" src="reel.gif" alt="Full reel, small">80 px</div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+{
+  const clips = [
+    ["idle", 192, true], ["walk", 24, true], ["stroll", 40, true], ["carry", 28, true],
+    ["wait", 192, true], ["watch", 48, true], ["suspicious", 48, true], ["notice", 20, false],
+    ["emerge", 20, false], ["point", 32, false], ["scold", 30, true], ["march", 20, true],
+    ["close", 24, true], ["present", 40, false], ["retreat", 15, false], ["blink", 6, false]
+  ];
+  document.getElementById("grid").innerHTML = clips.map(([n, f, loops]) => `
+    <div class="card">
+      <div class="row">
+        <img class="big" src="${n}.gif" alt="${n}">
+        <div class="small-wrap"><img class="small" src="${n}.gif" alt="${n}, small">80 px</div>
+      </div>
+      <div class="meta">
+        <span class="name">${n}</span>
+        <span class="tag ${loops ? "loop" : "once"}">${loops ? "loop" : "one-shot"}</span>
+        <span class="dur">${(f / 24).toFixed(2)} s · ${f} frames</span>
+      </div>
+    </div>`).join("");
+}
+</script>
+</body>
+</html>

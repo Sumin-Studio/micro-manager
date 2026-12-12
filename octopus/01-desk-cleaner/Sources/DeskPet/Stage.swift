@@ -18,8 +18,16 @@ final class Stage: NSObject, NSMenuDelegate {
     private(set) var dock: Dock?
     /// His spot on the Dock: the frame of his view when he is at home.
     private(set) var home = NSRect.zero
-    /// The line he stands on: the top of the Dock, in the window's coordinates.
+    /// The line he stands on: the top of the Dock, in the window's coordinates. With a
+    /// full-screen app in front there is no Dock, and it is the bottom of the screen.
     private(set) var floor: CGFloat = 0
+    /// Where the Dock's right end was when it was last there, so he stays under it when a
+    /// full-screen app takes the Dock away.
+    private var dockEnd: CGFloat?
+    /// The line moved while he was standing on it at home (a full-screen app came to the
+    /// front, or left). Called in place of putting him straight on the new line, with the
+    /// frame he had, so whoever runs him can drop him onto it.
+    var onFloorMoved: ((NSRect) -> Void)?
     /// The name in his right-click menu.
     private let appName: String
     /// True while he is out walking. His home spot still follows the Dock, but he is not pulled back to it.
@@ -30,6 +38,8 @@ final class Stage: NSObject, NSMenuDelegate {
 
     /// The right-click menu's "put it back".
     var onPutBack: (() -> Void)?
+    /// A click on him.
+    var onClick: (() -> Void)?
     /// How many files the last tidy moved. 0 means nothing to put back.
     var lastTidyCount: () -> Int = { 0 }
 
@@ -48,8 +58,9 @@ final class Stage: NSObject, NSMenuDelegate {
         window.backgroundColor = .clear
         window.hasShadow = false
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
-        // On every normal Space, but not over full-screen apps (no Dock there).
-        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        // On every Space, full-screen apps too. There is no Dock there, so he stands on the
+        // bottom of the screen (`place`).
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         window.ignoresMouseEvents = true
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
@@ -73,11 +84,19 @@ final class Stage: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit \(appName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         sprite.menu = menu
+        // A click on him. Clicks only reach the stage while the pointer is over him or his box.
+        sprite.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(clicked)))
 
         // Re-place when the screen or the Dock size changes.
         NotificationCenter.default.addObserver(
             self, selector: #selector(place),
             name: NSApplication.didChangeScreenParametersNotification, object: nil
+        )
+        // Going to another Space, or an app going full screen, takes the Dock away or
+        // brings it back. Looked at again a moment later, once the slide has finished.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(spaceChanged),
+            name: NSWorkspace.activeSpaceDidChangeNotification, object: nil
         )
         // The Dock also grows and shrinks as apps open and close, with no
         // notice from macOS. A slow check keeps him at the right end.
@@ -106,6 +125,8 @@ final class Stage: NSObject, NSMenuDelegate {
     )
 
     @objc private func putBack() { onPutBack?() }
+
+    @objc private func clicked() { onClick?() }
 
     @objc private func askToSeeTrash() { Dock.askToSeeTrash() }
 
@@ -148,10 +169,24 @@ final class Stage: NSObject, NSMenuDelegate {
 
     // MARK: Places
 
+    @objc private func spaceChanged() {
+        place()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            MainActor.assumeIsolated { self?.place() }
+        }
+    }
+
     /// Fit the window to the main screen and stand him on the Dock.
     @objc func place() {
         guard let screen = NSScreen.screens.first else { return }
-        let found = Dock.find(on: screen)
+        var found = Dock.find(on: screen)
+        if found.source != .corner { dockEnd = found.rightEnd }
+        // A full-screen app in front: nothing to stand on but the bottom of the screen,
+        // straight under where he stands on the Dock.
+        if Dock.isCovered(screen) {
+            found = Dock(top: screen.frame.minY, rightEnd: dockEnd ?? found.rightEnd, source: .gone)
+        }
+        let before = home
         if found != dock || window.frame != screen.frame {
             dock = found
             // The stage is always exactly the size of the screen.
@@ -168,7 +203,13 @@ final class Stage: NSObject, NSMenuDelegate {
                 height: size.height
             )
         }
-        if !isAway { sprite.frame = home }
+        if !isAway {
+            // At home with the line gone from under him, or back: he is dropped onto the
+            // new one, not just put there.
+            let moved = window.isVisible && before != .zero && before.size == home.size
+                && abs(before.minY - home.minY) > 1 && sprite.frame == before
+            if moved, let onFloorMoved { onFloorMoved(before) } else { sprite.frame = home }
+        }
         placeBox()
     }
 

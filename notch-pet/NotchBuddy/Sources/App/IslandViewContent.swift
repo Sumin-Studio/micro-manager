@@ -8,7 +8,10 @@ struct IslandViewContent: View {
 
     var body: some View {
         switch view {
-        case .overview:  OverviewView(state: state)
+        case .overview:
+            // The home is the fork's agents panel. With agent watching off there is no home:
+            // nothing opens the island except his call (see Features.classic).
+            if Features.agents { OverviewView(state: state) } else { Color.clear }
         case .empty:     EmptyStateView(state: state)
         case .approval:  ApprovalView(state: state)
         case .question:  QuestionView(state: state)
@@ -28,6 +31,7 @@ struct IslandViewContent: View {
         case .settings:  SettingsIslandView(state: state)
         case .greeting:  EmptyView()  // GreetingCanvasView overlaid in IslandRootView
         case .capture:   CaptureCardView()
+        case .incoming, .call: EmptyView()  // ManagerCallView, drawn in IslandRootView
         }
     }
 }
@@ -2635,7 +2639,7 @@ struct SettingsIslandView: View {
 
                 // Connection status
                 HStack(spacing: 14) {
-                    StatusBadge(label: "Claude Code", ok: claudeConnected)
+                    if Features.agents { StatusBadge(label: "Claude Code", ok: claudeConnected) }
                     StatusBadge(label: "API", ok: apiConnected)
                     Spacer()
                     Button("Settings…") {

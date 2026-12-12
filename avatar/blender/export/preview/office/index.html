@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cat office previews</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #121314; color: #e8e6e3; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  p.note { margin: 0 0 20px; color: #9a9894; }
+  .reel { display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 36px; }
+  .reel img.big { width: min(100%, 720px); height: auto; border-radius: 10px; display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+  .card { background: #1c1d1f; border-radius: 12px; padding: 12px; }
+  .card .row { display: flex; gap: 12px; align-items: flex-end; }
+  .card img.big { width: 100%; max-width: 240px; height: auto; border-radius: 8px; display: block; }
+  img.small { height: 80px; width: auto; border-radius: 4px; display: block; outline: 1px solid #333; }
+  .small-wrap { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #8a8884; }
+  .meta { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; }
+  .name { font-weight: 600; font-size: 16px; }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; }
+  .tag.loop { background: #1f3b2c; color: #8fe0ae; }
+  .tag.once { background: #3d2a17; color: #f5bd7a; }
+  .dur { color: #9a9894; font-size: 13px; margin-left: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cat office previews</h1>
+  <p class="note">Full reel first, then every clip. The small copy beside each one is 80 px tall, about the desk size. Times are at 24 fps.</p>
+
+  <div class="reel">
+    <img class="big" src="reel.gif" alt="Full reel">
+    <div class="small-wrap"><img class="small" src="reel.gif" alt="Full reel, small">80 px</div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+{
+  const clips = [
+    ["idle", 48, true], ["walk", 24, true], ["stroll", 40, true], ["carry", 28, true],
+    ["wait", 24, true], ["watch", 48, true], ["suspicious", 48, true], ["notice", 20, false],
+    ["emerge", 20, false], ["point", 32, false], ["scold", 30, true], ["march", 20, true],
+    ["close", 24, true], ["present", 40, false], ["retreat", 15, false]
+  ];
+  document.getElementById("grid").innerHTML = clips.map(([n, f, loops]) => `
+    <div class="card">
+      <div class="row">
+        <img class="big" src="${n}.gif" alt="${n}">
+        <div class="small-wrap"><img class="small" src="${n}.gif" alt="${n}, small">80 px</div>
+      </div>
+      <div class="meta">
+        <span class="name">${n}</span>
+        <span class="tag ${loops ? "loop" : "once"}">${loops ? "loop" : "one-shot"}</span>
+        <span class="dur">${(f / 24).toFixed(2)} s · ${f} frames</span>
+      </div>
+    </div>`).join("");
+}
+</script>
+</body>
+</html>

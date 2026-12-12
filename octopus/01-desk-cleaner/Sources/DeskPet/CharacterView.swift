@@ -11,6 +11,17 @@ open class CharacterView: NSView {
         case idle, listen, think, walk, grab, carry, drop, bow
         /// The manager's: coming over, telling you off, shutting the tab.
         case march, scold, close
+        /// The manager's: dropping out of the notch, springing back up into it.
+        case emerge, retreat
+        /// The manager's calm visits: walking the floor, looking at your window, arms
+        /// crossed after a close, "I'm watching you", holding up the report card.
+        case stroll, watch, wait, point, present
+        /// The manager's: he has seen something he does not like. The side-eye, standing
+        /// where he is, with nothing said.
+        case suspect
+        /// What he stood on has gone from under him (a full-screen app took the Dock away):
+        /// a surprised look for a moment, before he drops.
+        case startle
     }
 
     /// Size of the whole view on screen, in points.
@@ -24,6 +35,23 @@ open class CharacterView: NSView {
 
     /// He faces right. Walking left flips him.
     open var facesLeft = false
+
+    /// Where he holds a thing he carries, in this view's own points: the space between
+    /// his paws, as wide as he holds them apart and as tall as that gap is when he faces
+    /// you. nil: he has no paws to hold it with, so it rides on his head.
+    open var hold: NSRect? { nil }
+
+    /// How fast he walks and marches, in points a second, and how high he hops every 48
+    /// points of a walk. The stand-in scoots and hops; a character with legs can go at a
+    /// pace that suits his steps, with no hop on top of his own walk.
+    open var walkSpeed: CGFloat { 520 }
+    open var marchSpeed: CGFloat { 760 }
+    open var hopHeight: CGFloat { 7 }
+
+    /// Where his paw comes down when he bonks something, in this view's own points. The
+    /// manager sends him to a window's close button: he stands so his paw lands on it.
+    /// nil: his middle goes there.
+    open var slamSpot: NSPoint? { nil }
 
     /// True if the point (in this view's own coordinates) is on the character.
     /// Clicks anywhere else go through to whatever is underneath.

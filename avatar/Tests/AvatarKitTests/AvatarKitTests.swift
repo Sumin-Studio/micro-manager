@@ -13,9 +13,10 @@ private func fixture(_ name: String) -> URL {
 // MARK: The list
 
 @Test func theListHasEveryClipOnce() {
-    #expect(ClipList.names.count == 24)
-    #expect(Set(ClipList.names).count == 24)
-    #expect(ClipList.oneShots == ["gulp", "blink", "greet", "happy", "surprised", "annoyed", "listening", "box", "notice"])
+    #expect(ClipList.names.count == 30)
+    #expect(Set(ClipList.names).count == 30)
+    #expect(ClipList.oneShots == ["gulp", "blink", "greet", "happy", "surprised", "annoyed", "listening", "box", "notice",
+                                  "emerge", "retreat", "point", "present"])
     // Every stand-in is itself on the list, and is a loop.
     for entry in ClipList.all {
         if let other = entry.standIn { #expect(ClipList.entry(other)?.loops == true) }
@@ -30,6 +31,8 @@ private func fixture(_ name: String) -> URL {
     #expect(ClipList.resolve("carry", in: []) == nil)
     #expect(ClipList.resolve("suspicious", in: ["watch", "idle"]) == "watch")
     #expect(ClipList.resolve("close", in: ["alert", "idle"]) == "alert")
+    #expect(ClipList.resolve("stroll", in: ["walk", "idle"]) == "walk")
+    #expect(ClipList.resolve("wait", in: ["watch", "idle"]) == "watch")
     // A one-shot has no stand-in: it is skipped.
     #expect(ClipList.resolve("gulp", in: ["idle", "blink"]) == nil)
     #expect(ClipList.resolve("not on the list", in: ["idle"]) == nil)
@@ -38,14 +41,14 @@ private func fixture(_ name: String) -> URL {
 @Test func coverageSaysWhatIsThereAndWhatStandsIn() {
     let coverage = Coverage(available: ["idle", "walk", "blink", "wobble"])
     #expect(coverage.found == 3)
-    #expect(coverage.wanted == 24)
+    #expect(coverage.wanted == 30)
     #expect(coverage.unknown == ["wobble"])
     func status(_ name: String) -> Coverage.Status? { coverage.rows.first { $0.name == name }?.status }
     #expect(status("idle") == .found)
     #expect(status("march") == .standIn("walk"))
     #expect(status("scold") == .standIn("idle"))
     #expect(status("gulp") == .missing)
-    #expect(coverage.summary.hasPrefix("3 of 24 clips."))
+    #expect(coverage.summary.hasPrefix("3 of 30 clips."))
     #expect(coverage.summary.contains("Not on the list: wobble."))
     #expect(Coverage(available: []).rows.allSatisfy { $0.status == .missing })
 }
@@ -424,6 +427,31 @@ private func turned(_ a: SCNQuaternion, from b: SCNQuaternion) -> Bool {
     #expect(wild.headAcross == 45 && wild.blinkEvery == 1 && wild.rig.faces == 180 && wild.rig.head == nil)
 }
 
+@Test func theTwoToneLightComesBackFromTheFileAndIsHeldInside() throws {
+    let text = ##"{"toon":true,"toonShadow":"#dcccc0","toonEdge":0.2,"toonSoft":0.05,"lightAcross":-50}"##
+    let read = try JSONDecoder().decode(Tuning.self, from: Data(text.utf8))
+    #expect(read.toon && read.toonShadow == "DCCCC0" && read.toonEdge == 0.2 && read.toonSoft == 0.05)
+    #expect(read.lightAcross == -50)
+    // Left out: off, with the plain numbers. Nonsense by hand: held.
+    let plain = try JSONDecoder().decode(Tuning.self, from: Data("{}".utf8))
+    #expect(!plain.toon && plain.toonShadow == Tuning().toonShadow)
+    let wild = try JSONDecoder().decode(Tuning.self, from: Data(#"{"toonShadow":"grey","toonEdge":5,"toonSoft":0}"#.utf8))
+    #expect(wild.toonShadow == Tuning().toonShadow && wild.toonEdge == 1 && wild.toonSoft == 0.005)
+}
+
+@MainActor @Test func theTwoToneLightGoesOnEveryMaterialAndComesOffAgain() throws {
+    var tuning = Tuning()
+    tuning.toon = true
+    let shown = try Shown(tuning: tuning)
+    var materials: [SCNMaterial] = []
+    shown.model.node.enumerateHierarchy { node, _ in materials += node.geometry?.materials ?? [] }
+    #expect(!materials.isEmpty)
+    #expect(materials.allSatisfy { $0.shaderModifiers?[.fragment] != nil })
+    tuning.toon = false
+    shown.model.apply(tuning)
+    #expect(materials.allSatisfy { $0.shaderModifiers == nil })
+}
+
 @MainActor @Test func hisHeadFollowsOnTopOfTheLoopOnlyWhenAskedTo() throws {
     // Not asked to: the head is exactly where the clip has it, whatever it is told.
     let plain = try Shown()
@@ -637,4 +665,114 @@ private func blobWithMarks() throws -> URL {
     let held = Tuning.read(at: file)
     #expect(held.hitStop == 0.4 && held.hitShake == 0 && held.tapShare == 1 && held.frames == 0)
     #expect(held.hitFlash == Tuning().hitFlash)
+}
+
+// MARK: Smoke
+
+@Test func theSmokeNumbersComeBackFromTheFileAndAreHeld() throws {
+    #expect(!Tuning().smoke)
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("avatarkit-smoke-\(UUID().uuidString).json")
+    defer { try? FileManager.default.removeItem(at: file) }
+    var tuning = Tuning()
+    tuning.smoke = true
+    tuning.smokeRate = 40
+    tuning.smokeRise = 0.3
+    tuning.smokeSize = 0.01
+    tuning.smokeOpacity = 0.5
+    tuning.smokeLife = 2
+    tuning.smokeDrift = 0.1
+    tuning.smokeCurl = 0.6
+    tuning.smokeColour = "AABBCC"
+    tuning.smokeClips = ["idle"]
+    tuning.smokePuff = 0
+    tuning.rig.smokeFrom = "Tip"
+    tuning.rig.breathFrom = "Mouth"
+    try tuning.write(to: file)
+    #expect(Tuning.read(at: file) == tuning)
+
+    let text = #"{"smoke": true, "smokeRate": 999, "smokeSize": 0, "smokeOpacity": 3, "smokeLife": 100, "smokeDrift": -9, "smokeColour": "smoky", "smokeClips": ["", "walk"], "rig": {"smokeFrom": ""}}"#
+    try Data(text.utf8).write(to: file)
+    let held = Tuning.read(at: file)
+    #expect(held.smoke && held.smokeRate == 120 && held.smokeSize == 0.002 && held.smokeOpacity == 1)
+    #expect(held.smokeLife == 6 && held.smokeDrift == -0.5)
+    #expect(held.smokeColour == Tuning().smokeColour && held.smokeClips == ["walk"] && held.rig.smokeFrom == nil)
+    // Left out: the plain numbers.
+    #expect(held.smokeRise == Tuning().smokeRise && held.smokePuff == Tuning().smokePuff)
+}
+
+/// The blob has no cigarette, so its head stands in for the lit end.
+private func smoking() -> Tuning {
+    var tuning = Tuning()
+    tuning.smoke = true
+    tuning.rig.smokeFrom = "head"
+    tuning.rig.breathFrom = "eyeL"
+    return tuning
+}
+
+@MainActor @Test func smokeRisesOnlyInItsClipsAndIsHeldFromADragToThePuff() throws {
+    let model = try AvatarModel(contentsOf: fixture("blob.usdz"), tuning: smoking())
+    #expect(model.notes.isEmpty)
+    #expect(model.hasSmoke)
+    model.play("idle")
+    #expect(model.smokes)
+    model.play("walk")
+    #expect(!model.smokes)
+    model.play("idle")
+    #expect(model.smokes)
+
+    // The cigarette at his mouth: none rises until he breathes out.
+    model.smokeMark("drag")
+    #expect(!model.smokes)
+    model.smokeMark("tap")
+    #expect(!model.smokes)
+    model.smokeMark("puff")
+    #expect(model.smokes)
+    // A new clip forgets a drag that was never followed by its puff.
+    model.smokeMark("drag")
+    model.play("walk")
+    model.play("idle")
+    #expect(model.smokes)
+
+    // Off in the tuning: gone. On again: back.
+    model.apply(Tuning())
+    #expect(!model.smokes)
+    model.apply(smoking())
+    #expect(model.smokes)
+}
+
+@MainActor @Test func noSmokeWithoutTheTuningOrALitEnd() throws {
+    // Off unless the tuning says so.
+    var off = smoking()
+    off.smoke = false
+    let plain = try AvatarModel(contentsOf: fixture("blob.usdz"), tuning: off)
+    plain.play("idle")
+    #expect(!plain.smokes)
+
+    // On, but the blob has no cig_tip: nothing, and nothing to say, as nothing was named.
+    var on = Tuning()
+    on.smoke = true
+    let bare = try AvatarModel(contentsOf: fixture("blob.usdz"), tuning: on)
+    bare.play("idle")
+    #expect(!bare.smokes && !bare.hasSmoke)
+    #expect(bare.notes.isEmpty)
+
+    // A bone named that is not there is said, once.
+    var wrong = on
+    wrong.rig.smokeFrom = "Tip"
+    let lost = try AvatarModel(contentsOf: fixture("blob.usdz"), tuning: wrong)
+    lost.play("idle")
+    lost.apply(wrong)
+    #expect(!lost.smokes)
+    #expect(lost.notes.filter { $0.contains("“Tip”") }.count == 1)
+}
+
+@MainActor @Test func withNoStreamOnlyTheBreathIsLeft() throws {
+    var tuning = smoking()
+    tuning.smokeRate = 0
+    let model = try AvatarModel(contentsOf: fixture("blob.usdz"), tuning: tuning)
+    model.play("idle")
+    #expect(model.hasSmoke && !model.smokes)
+    model.smokeMark("drag")
+    model.smokeMark("puff")
+    #expect(!model.smokes)
 }

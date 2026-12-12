@@ -12,7 +12,7 @@ import SwiftUI
 /// model it shows a lit sphere that still reacts to every state.
 ///
 /// Model lookup order: the file picked on the Avatar page (`avatarModelPath`), then the
-/// model built into the app (`octopus.usdz`, or `avatar.usdz`), then the sphere.
+/// model built into the app (`cat.usdz`, or `avatar.usdz`), then the sphere.
 /// See docs/AVATAR.md.
 @MainActor
 final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
@@ -42,7 +42,7 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     private var morphScale: SCNVector3 { SCNVector3(1 + 0.12 * morph, 1 - 0.18 * morph, 1 + 0.12 * morph) }
 
     // What was last sent to the scene, so a frame with nothing new costs nothing.
-    private var framed: (size: CGSize, overhang: CGFloat) = (.zero, -1)
+    private var framed: (size: CGSize, overhang: CGFloat, room: CGFloat) = (.zero, -1, -1)
     private var looked: (yaw: Float, pitch: Float) = (9, 9)
     private var headed: (yaw: Float, pitch: Float) = (9, 9)
     private var leaned: (across: CGFloat, up: CGFloat) = (9, 9)
@@ -54,20 +54,54 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     /// How long after a clip starts its first big hit lands, for the model in use. The
     /// manager waits this long to shut a tab, so the tab goes as his arms come down.
     private(set) static var lands: [String: Double] = [:]
+    /// How long each clip of the model in use plays for, at its speed.
+    private(set) static var lengths: [String: Double] = [:]
 
     private lazy var view: SCNView = {
         let v = SCNView(frame: .zero)
-        v.scene = stage.scene
-        v.pointOfView = stage.camera
         v.backgroundColor = .clear
         v.allowsCameraControl = false
         v.antialiasingMode = .multisampling4X
         v.autoenablesDefaultLighting = false
-        v.isPlaying = true
-        v.rendersContinuously = true
         v.preferredFramesPerSecond = 60
+        put(showing, on: v)
         return v
     }()
+
+    /// Whether anybody can see this copy of him. A SceneKit view goes on drawing 60 times
+    /// a second whether or not it is on screen. With one copy in the notch and one on the
+    /// desk, both always drawing, he cost a fifth of a processor core just standing there.
+    /// So a copy that is not shown is stopped, and in his office nothing of him is drawn.
+    private var showing = true
+
+    func setShowing(_ on: Bool) {
+        guard on != showing else { return }
+        showing = on
+        guard built else { return }
+        // On the next turn, not now: this is called from inside SwiftUI's own update (the
+        // host's onChange), and that is no place to swap a scene. Whatever was asked for
+        // last by then is what happens.
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.put(self.showing, on: self.view)
+            }
+        }
+    }
+
+    /// Starts or stops a view. Stopping it means taking the scene off it. Nothing less
+    /// works: a view told to stop playing, even with its scene paused, draws every frame
+    /// for as long as the scene has a particle system in it, and his smoke is one (measured
+    /// with the real cat, off screen: 181 frames in 3 seconds stopped, none with the scene
+    /// off). And an empty view left playing still costs, so it is stopped as well. The
+    /// scene goes back on in one frame, with his clip where it would have been.
+    private func put(_ on: Bool, on view: SCNView) {
+        guard on != (view.scene != nil) else { return }
+        view.scene = on ? stage.scene : nil
+        if on { view.pointOfView = stage.camera }
+        view.isPlaying = on
+        view.rendersContinuously = on
+    }
 
     // MARK: Scene
 
@@ -76,8 +110,22 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
            FileManager.default.fileExists(atPath: path) {
             return URL(fileURLWithPath: path)
         }
-        return Bundle.main.url(forResource: "octopus", withExtension: "usdz")
+        return builtInModelURL()
+    }
+
+    /// The model built into the app: the cat. `avatar.usdz` is the older name for it.
+    static func builtInModelURL() -> URL? {
+        Bundle.main.url(forResource: "cat", withExtension: "usdz")
             ?? Bundle.main.url(forResource: "avatar", withExtension: "usdz")
+    }
+
+    /// Reads a model the way every part of the app must. A model somebody else made has
+    /// no clip list next to it, so it plays the built-in model's clips on its own bones,
+    /// matched by name (AvatarKit's Borrow). A nil tuning is read from next to the model.
+    static func read(_ url: URL, exact: Bool = false, tuning: Tuning? = nil) throws -> AvatarModel {
+        let lender = builtInModelURL()
+        return try AvatarModel(contentsOf: url, exact: exact, tuning: tuning,
+                               borrowing: lender, lenderTuning: lender.map { Self.tuning(for: $0) })
     }
 
     /// Where a model's tuning is kept: next to a model you picked. The built-in model's
@@ -109,24 +157,32 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
 
         if let url = Self.modelURL() {
             do {
-                let read = try AvatarModel(contentsOf: url, tuning: Self.tuning(for: url))
+                let read = try Self.read(url, tuning: Self.tuning(for: url))
                 model = read
                 turner.addChildNode(read.node)
                 stage.light(read.tuning)
                 pace(read.tuning)
                 read.onMark = { [weak self] clip, kind in self?.landed(clip, kind) }
                 var lands: [String: Double] = [:]
+                var lengths: [String: Double] = [:]
                 for clip in read.clipNames {
                     if let hit = read.marks(of: clip).first(where: { $0.kind == "hit" }) {
                         lands[clip] = hit.at / read.tuning.speed(of: clip)
                     }
+                    if let length = read.length(of: clip) { lengths[clip] = length / read.tuning.speed(of: clip) }
                 }
                 Self.lands = lands
+                Self.lengths = lengths
                 // A change in the Studio, or to the tuning file, shows at once.
                 tuningSink = AvatarRegistry.shared.tunings.sink { [weak self] new in
                     MainActor.assumeIsolated { self?.retune(new) }
                 }
-                Self.log("\(url.lastPathComponent), \(read.coverage.found) of \(read.coverage.wanted) clips")
+                var words = "\(url.lastPathComponent), \(read.coverage.found) of \(read.coverage.wanted) clips"
+                if let borrowed = read.borrowed {
+                    words += borrowed.noBones ? ", borrowed from \(borrowed.from), no bones so he moves in one piece"
+                        : ", borrowed from \(borrowed.from), \(borrowed.match.found.count) of \(Part.allCases.count) parts matched"
+                }
+                Self.log(words)
             } catch {
                 // The Avatar page says why in full. Here the sphere stands in.
                 Self.log("\(url.lastPathComponent) could not be used: \(error.localizedDescription)")
@@ -141,7 +197,7 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         stage.light(new)
         pace(new)
         // Sized, placed, looking and leaning again on the next frame.
-        framed = (.zero, -1)
+        framed = (.zero, -1, -1)
         looked = (9, 9)
         headed = (9, 9)
         leaned = (9, 9)
@@ -234,6 +290,8 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         case .scolding: return "scold"
         case .marching: return "march"
         case .closing: return "close"
+        case .strolling: return "stroll"
+        case .waiting: return "wait"
         }
     }
 
@@ -251,7 +309,7 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         case .thinking, .dizzy:    return PlaceholderAvatar.thinking
         case .approval, .question, .error, .ratelimit: return PlaceholderAvatar.alert
         case .scolding, .marching, .closing: return PlaceholderAvatar.alert
-        case .suspicious:          return PlaceholderAvatar.suspicious
+        case .suspicious, .waiting: return PlaceholderAvatar.suspicious
         case .finished:            return PlaceholderAvatar.happy
         default:                   return listening ? PlaceholderAvatar.listen : PlaceholderAvatar.amber
         }
@@ -314,9 +372,53 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     }
     func gulp() { once("gulp") { squash(sx: 1.14, sy: 0.82) } }
     /// One of the model's one-shot clips by name. "notice" is the start he gives when he
-    /// catches you: without a clip for it he jumps a little.
+    /// catches you: without a clip for it he jumps a little. Without "emerge" he is thin as he
+    /// drops out of the notch and flat as he lands; without "retreat" he crouches, then
+    /// stretches up as he springs.
     override func playClip(_ name: String) {
-        once(name) { if name == "notice" { hop(0.18); squash(sx: 0.9, sy: 1.14) } }
+        once(name) {
+            switch name {
+            case "notice":
+                hop(0.18); squash(sx: 0.9, sy: 1.14)
+            case "emerge":
+                squash(sx: 0.82, sy: 1.22)
+                later(Self.standInFall) { $0.squash(sx: 1.3, sy: 0.72) }
+            case "retreat":
+                squash(sx: 1.24, sy: 0.78)
+                later(Self.standInCrouch) { $0.squash(sx: 0.8, sy: 1.28) }
+            default:
+                break
+            }
+        }
+    }
+
+    /// The drop out of the notch and the crouch before he springs back up, for a model
+    /// with no `emerge` or `retreat` clip (and so no mark to time them by).
+    static let standInFall = 0.45
+    static let standInCrouch = 0.3
+
+    /// How long he falls, and how long he crouches, for the model in use: to the hit mark in
+    /// its clip, or the stand-in's time.
+    static var fall: Double { AvatarRegistry.shared.kind == .scene ? lands["emerge"] ?? standInFall : standInFall }
+    static var crouch: Double { AvatarRegistry.shared.kind == .scene ? lands["retreat"] ?? standInCrouch : standInCrouch }
+
+    /// The model in use has a hit mark in this clip, so a moment can wait for it.
+    static func marks(_ clip: String) -> Bool { AvatarRegistry.shared.kind == .scene && lands[clip] != nil }
+
+    /// After he lands, the rest of his `emerge` clip: he gets his balance back before he goes on.
+    static var settle: Double { rest(of: "emerge", after: fall) ?? 0.22 }
+    /// After he takes off, the rest of his `retreat` clip: he is gone into the notch as it ends.
+    static var rise: Double { rest(of: "retreat", after: crouch) ?? 0.32 }
+
+    private static func rest(of clip: String, after mark: Double) -> Double? {
+        guard AvatarRegistry.shared.kind == .scene, lands[clip] != nil, let length = lengths[clip] else { return nil }
+        return max(0.1, length - mark)
+    }
+
+    private func later(_ seconds: Double, _ work: @escaping @MainActor (SceneAvatar) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            MainActor.assumeIsolated { if let self { work(self) } }
+        }
     }
     override func blink() { model?.playOnce("blink") }
     override func squash() { squash(sx: 1.1, sy: 0.9) }
@@ -417,14 +519,19 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
 
     /// The island's view is taller than what shows of it (room above for the hearts), so
     /// he sits lower than its middle, where the placeholder's body is.
+    ///
+    /// With `room` the view is bigger than his square by that much on every side. He is
+    /// framed by the square, so he is the same size and in the same place, and whatever
+    /// reaches past the square is drawn in the room round it instead of being cut off.
     private func frameCamera() {
         let size = view.bounds.size
-        guard size != framed.size || particleOverhang != framed.overhang else { return }
-        framed = (size, particleOverhang)
+        guard size != framed.size || particleOverhang != framed.overhang || room != framed.room else { return }
+        framed = (size, particleOverhang, room)
+        let square = max(1, size.width - 2 * room)
         // Lifting him moves the camera down by that much of his own size.
         let share = CGFloat(tuning.size)
-        stage.frame(viewSize: size, share: share,
-                    lower: particleOverhang / 2 + size.width * 0.018 - CGFloat(tuning.lift) * size.width * share)
+        stage.frame(viewSize: size, share: share * square / size.width,
+                    lower: particleOverhang / 2 + square * 0.018 - CGFloat(tuning.lift) * square * share)
     }
 
     /// Hosts overlay the native view and skip this; a plain canvas (the hub scene, the share
@@ -447,5 +554,28 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
     override func makeNativeView() -> NSView? {
         buildIfNeeded()
         return view
+    }
+
+    /// His paws, found once per model: the middle of each paw (the bones as the model
+    /// names them). A model without them holds nothing.
+    private var paws: (model: ObjectIdentifier, left: SCNNode, right: SCNNode)?
+
+    func holdSpot() -> CGRect? {
+        guard let model, view.bounds.width > 1 else { return nil }
+        if paws?.model != ObjectIdentifier(model) {
+            guard let left = model.bone("LeftHandMiddle2"), let right = model.bone("RightHandMiddle2") else { return nil }
+            paws = (ObjectIdentifier(model), left, right)
+        }
+        guard let paws else { return nil }
+        let a = paws.left.presentation.worldPosition, b = paws.right.presentation.worldPosition
+        let seenA = view.projectPoint(a), seenB = view.projectPoint(b)
+        // How far apart they are when he faces you: the gap in the scene, laid across the screen.
+        let middle = SCNVector3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
+        let gap = CGFloat(simd_distance(simd_float3(a), simd_float3(b)))
+        let across = view.projectPoint(SCNVector3(middle.x + gap, middle.y, middle.z))
+        let seenMiddle = view.projectPoint(middle)
+        let facing = abs(across.x - seenMiddle.x)
+        let wide = abs(seenA.x - seenB.x)
+        return CGRect(x: seenMiddle.x - wide / 2, y: (seenA.y + seenB.y) / 2 - facing / 2, width: wide, height: facing)
     }
 }

@@ -336,7 +336,7 @@ enum HubClaudeStatus: Equatable {
     /// The one-line fix for Settings.
     var fix: String? {
         switch self {
-        case .notFound: return "Install Claude Code: npm i -g @anthropic-ai/claude-code"
+        case .notFound: return "Install Claude Code: brew install --cask claude-code"
         case .found:    return "Run `claude /login` once in a terminal."
         case .loggedIn: return nil
         }

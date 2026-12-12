@@ -66,6 +66,8 @@ session, play it from the hub (Avatar, click a state) or with a link:
 | `scolding` | telling you off | red, angry brows, a hop and a shake every 0.75 s, a `!` above him | `scold` |
 | `marching` | walking over to the window | red, angry brows, fast heavy steps, leans into the walk | `march` |
 | `closing` | shutting the tab | red, angry brows, slams flat every 0.95 s, a `×` above him | `close` |
+| `strolling` | walking the floor on the desk in a calm session | amber, an easy amble, small steps | `stroll` |
+| `waiting` | arms crossed by your window after a close | orange, held still, no blinking | `wait` |
 
 In `suspicious` and the three angry states his own colour shows even in the notch, where the
 pill's colour normally covers the state's colour.
@@ -91,6 +93,8 @@ Everything the 3D character has to be able to play. Loops run for as long as the
 | `scold` | yes | `scolding` | `alert` |
 | `march` | yes | `marching` | `walk` |
 | `close` | yes | `closing` | `alert` |
+| `stroll` | yes | `strolling` | `walk` |
+| `wait` | yes | `waiting` | `suspicious` |
 | `gulp` | no | a file is dropped on him | the app squashes him |
 | `blink` | no | every few seconds, and when asked | he does not blink |
 | `greet` | no | the app starts | the app hops him |
@@ -100,6 +104,10 @@ Everything the 3D character has to be able to play. Loops run for as long as the
 | `listening` | no | he starts listening | the app leans him forward |
 | `box` | no | turning into the box that swallows a file | nothing extra plays |
 | `notice` | no | the manager catches you, just before he speaks | the app gives him a small jump |
+| `emerge` | no | dropping out of the notch onto the desk. Made in place: the app moves him. A `hit` mark on the landing, and the fall takes that long | the app stretches him as he falls and squashes him as he lands |
+| `retreat` | no | springing back up into the notch. Made in place. A `hit` mark on the take-off: he crouches that long before he goes. It can end off-screen, as the app hides him at the end | the app squashes him in the crouch and stretches him as he goes |
+| `point` | no | "I'm watching you", at the start of a session. A `hit` mark on the point | the app winks him |
+| `present` | no | holding up the report card at the end of a session. The card is a prop on his arm, scaled to 0 when not in use. A `hit` mark when it is up | the app hops him |
 
 The same list is `ClipList` in `avatar/Sources/AvatarKit/ClipList.swift`. The Avatar page in
 the hub shows, for the model in use, which of these it has and what plays for the rest.
@@ -110,6 +118,34 @@ As soon as the model has a clip of exactly that name, the app's motion for it st
 the clip plays. So `celebrate` in the model replaces the hop, it is not added to it. Two
 things the app always does itself: the squash when he is poked, and the wider, flatter shape
 he holds while he is the box (the `box` clip plays once on top of that, as he turns into it).
+
+**His size on the desk.** A 160-point view, his body 96 of it (Simon chose 160 over 80 and
+120). Try another without saving it with a launch argument, `-deskSize 120`. The gap he
+leaves under a file and beside a folder grows with him, and so do his speeds.
+
+**How fast he walks, and the bounce.** 420 points a second walking and 610 marching at 160
+points, with no hop from the app: the bounce is in the walk clips, one per step, landing
+with each foot. Simon found the first pace (520 and 760, and the app hopping him 7 points
+about 11 times a second on top of the clip's own bob) too fast and bouncy, then 160 and 288
+with no hop and a soft bob too slow and flat. Of three side by side (the first, 320 and 460
+with 60% of the bounce, and the calm one) he picked between the first two: about 80% of
+the first speed and bounce. Try others
+with launch arguments, which are not saved: `-deskWalkSpeed`, `-deskMarchSpeed` (points a
+second at 160) and `-deskHop` (points; the app's hop every 48 points). The clips' bounce
+is `WALKS` in `make_cat_real.py` (build another with `--walk original` or `--walk calm`). He
+goes at one steady pace with 0.2 s to speed up and slow down (`Show.along`). His legs are
+short: for his feet not to glide at all he would go about 12 points a second, too slow to
+cross a screen.
+
+**Going to the close button.** When he marches to a window he is cross about, he goes to
+its red close button (Simon: the idea is that he hits it). With Accessibility allowed, the
+manager asks for the front window's close button (`ActivityWatcher.closeButton`); without,
+it guesses 20 points in and 16 down from the window's top left. For a browser tab he still
+bonks the window's button, and the tab is what goes. He stands so that his right paw, where
+it comes down at `close`'s `hit`, lands on the button (`DeskAvatarCharacter.slamSpot`: 0.30
+across and 0.35 up his view, measured from the model; `Show.march`). A window at the very
+top or off the side of the screen: he keeps his body on screen and stands as near as he
+can. A practice run has no window, so he goes to the middle of the screen.
 
 **Facing left and right.** In `walk`, `carry` and `march` the app turns the whole model about
 50 degrees toward where he is going, and back to face you when he stops. How far is "Turn
@@ -349,6 +385,59 @@ cd avatar && swift run avatar-check /path/to/export/avatar.usdz /folder/for/pict
 It prints the same list the Avatar page shows and draws four moments of every clip into
 `clips.png`.
 
+### A model somebody else made
+
+Any GLB or USDZ can be the pet, not only one made with our export: "Upload your own"
+on the call's Settings tab (`PetPicker`), which copies the file into
+`Application Support/NotchBuddy/Pets` and never writes next to yours. A
+model with no `.clips.json` next to it has no clips the app knows, so it borrows the
+built-in model's: every clip is played on the other model's own bones.
+
+- **A GLB is read by the app itself**, since SceneKit cannot open one (`GLB` in
+  `AvatarKit`). It takes the shapes, the bones and the pictures. Animation inside the
+  GLB is not read: the model borrows ours. Export it as one plain `.glb` with its
+  pictures inside and no compression (no Draco, no meshopt). FBX and VRM are not read:
+  export those as GLB first.
+
+- **Bones are matched by name.** `BoneMatch` reads the words in each bone's name and works
+  out which of 23 parts it is (root, hips, spine, chest, neck, head, two eyes, two ears,
+  three tail bones, and for each side an upper arm, a paw, a thigh, a shin and a foot).
+  It knows the names Mixamo, VRM, Unreal, 3ds Max Biped and plain Blender rigs use
+  ("mixamorig_LeftUpLeg", "J_Bip_L_UpperArm", "calf_l", "Arm.L.001"). Finger, twist and
+  helper bones are never picked. A four-legged animal's front legs take the arms' part.
+- **A turn is carried over as a turn in his own space**, so it does not matter which way
+  a bone's axes point or how it is rolled. An arm, a leg or a tail is first lined up with
+  ours: a model that stands with its arms straight out drops them the way ours does.
+- **Only his hips are moved**, by a share of his size. Every other bone only turns, so
+  the model keeps its own proportions.
+- **A part the model lacks** hands its turn to the next one down where that makes sense
+  (no neck: the head takes it). Otherwise it is left out, and nothing breaks.
+- **A model with no bone for his hips, or no bones at all, moves in one piece**: it hops,
+  leans and squashes about the middle of its feet. A clip that would move nothing it has
+  is left out, and the app's own motion plays for it.
+- **His eyes and head** are found by the same match, so the eyes follow the pointer.
+- **A model that faces away** is turned round once, as it is picked, when the bones named
+  left are on its right. After that which way he faces is the Studio page's to say.
+
+To see how many parts were matched and which had no bone, without the app, give
+`avatar-check` the built-in model to borrow from. It draws a picture of every clip:
+
+```bash
+cd avatar && swift run avatar-check /someone/elses.glb /folder/for/pictures --borrow blender/export/cat.usdz
+```
+
+To have the app itself take a model as "Upload your own" would, with nothing on screen
+and nothing saved (the log gets a `pet:` line with what it read):
+
+```bash
+MicroManager.app/Contents/MacOS/MicroManager -petTry /someone/elses.glb -petFolder /a/scratch/folder
+```
+
+It is a best guess, not a retargeting tool: feet are not pinned to the floor, and fingers
+and faces do not move. A borrowed pet has the clips the built-in cat has (15 of the 30 on
+12 Dec 2026), and the app's own motion stands in for the rest. `.fbx` and `.vrm` are not
+read.
+
 **The model built into the app** is whatever is in `avatar/blender/export/octopus.usdz`
 and `octopus.clips.json` when the app is built: `project.yml` copies those two in. With no
 file picked on the Avatar page, that is the model the 3D avatar shows. So exporting
@@ -365,7 +454,7 @@ be tuned by is on this one page, from top to bottom:
   line under the slider says the time and the frame, to carry back to Blender, and where
   anything lands in the clip. Turn him as he turns to walk, send his eyes somewhere, look
   from above or straight on as the notch shows him. Drag in the picture to walk round him.
-- **Animations.** Any of the 24 clips. A greyed one is not in the model: the line under
+- **Animations.** Any of the 30 clips. A greyed one is not in the model: the line under
   the list says what plays in its place. A clip that plays once can be shown over any
   loop. Speed of this clip is how fast that one clip plays, from a tenth to four times.
 - **What shapes this animation.** The clip's own numbers, as sliders (below).
@@ -418,11 +507,26 @@ Every number there is, with its plain value:
   "sweep": 0.5,
   "sweepTime": 7,
   "tapShare": 0.3,
+  "toon": false,
+  "toonEdge": 0,
+  "toonShadow": "DCCCC0",
+  "toonSoft": 0.04,
   "turn": 52,
   "turnQuick": 0.2,
   "version": 1
 }
 ```
+
+`toon` turns on the two-tone light, the way a drawing is shaded: where he faces the main
+light his colours are as they are, where he turns away each colour is multiplied by
+`toonShadow` (six hex digits: the colour white takes on in the shadow), with a clean line
+between. The light comes from `lightAcross` and `lightDown` as seen from the front of the
+screen, so it stays put as he turns. `toonEdge` is where the shadow starts, from -1 (only
+what faces straight away) through 0 (what is side on) to 1 (all but what faces the light
+head on); `toonSoft` is how soft the line is. It is a few lines of shader on each of his
+materials (`avatar/Sources/AvatarKit/Toon.swift`); the app's two lights still apply under
+it. It needs a model whose normals are smooth, simple shapes: on a lumpy model every bump
+gets a speck of shadow. There is no slider for it in the Studio yet: edit the file.
 
 A speed set here is for trying a timing out. Once it is right, the cleaner fix is the
 clip's own length in Blender, with the speed back at 1.
@@ -472,7 +576,7 @@ renaming in Blender:
 
 - **Left eye, Right eye, Head.** Pick the bone from the model's own list.
 - **Faces.** Turn a model that looks the wrong way: a quarter turn either way, or half.
-- **Animations.** For each of the app's 24 clips, pick which of the model's own clips to
+- **Animations.** For each of the app's 30 clips, pick which of the model's own clips to
   play. A clip handed over this way no longer shows as a name the app does not know.
 
 These are kept in the same tuning file, under `rig`:
@@ -562,7 +666,11 @@ every action end to end on one timeline, and the clip list says where each one s
 ends. The app cuts them apart again. Two more things the script does that plain File,
 Export does not: it turns the model so that up is Y (SceneKit does not do that itself),
 and it writes a key on every frame (Blender leaves frames out, and SceneKit then starts
-each bone at a different moment).
+each bone at a different moment). Scales it writes again itself, every bone on every
+frame, from Blender's own numbers (`write_scales`): Blender's export leaves a frame's scale
+out while it has hardly changed, so a slow squash came out in steps, held for up to 11
+frames and then a jump. That made his idle breathing look laggy (Simon). USD keeps scales
+as half floats, good to about 0.001 near 1, a tenth of a point at the desk's size.
 
 ### Not tried yet
 
@@ -575,3 +683,338 @@ each bone at a different moment).
   Studio page is open.
 - **More than one armature, or constraints and drivers** that are not baked into keys.
 - **Any Blender but 5.1.** The script uses slotted actions, which came in with 4.4, so it will not run on anything older.
+
+## The cat blockout (first pass, desktop only)
+
+`avatar/blender/make_cat_blockout.py` builds `cat_blockout.blend`: a predicted rig for the
+humanoid cat manager, a generic blob body after the reference picture (round head, suit,
+tie, square glasses, no detail), and fifteen clips (nine the app uses now, six proposed), keyed pose to pose in an Animal Crossing
+style. Exported, it was `export/cat.usdz`; that name now holds the real cat (below), and the
+blockout's export is kept as `export/cat_blob.usdz` and `cat_blob.clips.json`. `export/preview/` has an
+MP4 of each clip, a reel of them all and a contact sheet. Run on Blender 5.2.3, exported,
+and read by `avatar-check` (9 of 24 clips, eyes found).
+
+`avatar/blender/make_office_scene.py` puts him on a desk in a small low-poly office (desk,
+monitor, keyboard, mug, plant, chair, window, poster, clock) and saves that as its own file,
+`office_test.blend`, for looking only. It is never exported. `export/preview/office/` has
+every clip drawn there in EEVEE, the reel and a contact sheet.
+
+Clips: `idle`, `walk`, `carry`, `watch`, `suspicious`, `scold` (`tap` on 13 and 22),
+`march` (`tap` on each footfall), `close` (one-paw bonk, `hit` on 13), `notice` (once,
+`hit` on 5). The other 15 fall back to stand-ins.
+
+**Six proposed clips, not in `ClipList` yet.** He is either in a call in the notch or
+out on the desk, never both, and he should be out on the desk more. The blockout has a
+clip for each way between the two, and four more for the desk. The app does not ask for
+them yet (`avatar-check` lists them as not on the list), and the names are a proposal for
+whoever adds the states:
+
+| Clip | Loop | Frames | What it is | Mark |
+|---|---|---|---|---|
+| `emerge` | no | 20 | Down out of the notch, in place. Starts stretched thin with his arms up, as if falling, lands with a big squash, bounces once and settles to rest | `hit` on the landing, frame 5 |
+| `retreat` | no | 15 | Back up into the notch, in place. From rest: crouch, hold, spring into a tall stretch with his arms up, and hold it. Ends stretched, not at rest | `hit` on the take-off, frame 8 |
+| `stroll` | yes | 40 | A relaxed slow walk, paws behind his back, head turning to look about. Faces the front, like `walk` | none |
+| `wait` | yes | 24 | Arms folded, weight on one leg, head tipped, a foot tapping twice a second, the tail tip flicking | `tap` on each foot tap, frames 8 and 20 |
+| `point` | no | 32 | "I'm watching you" for a paw with no fingers: paw up to his glasses, hold, thrust out at you, hold, back to rest | `hit` on the thrust, frame 14 |
+| `present` | no | 40 | Both paws come up and a report card pops out in front of him, facing you, a proud bounce, a hold, then it goes away | `hit` when the card is full size, frame 10 |
+
+`emerge` and `retreat` keep the `root` on the floor. The app moves him between the notch
+and the desk itself, times the drop to land on `emerge`'s hit and starts the rise on
+`retreat`'s hit. The desk view is about 80 points tall, so look at the clips small.
+
+The report card is part of the one mesh, on a bone of its own, `card`, under `chest`. At
+rest it is a tenth of its size and sits inside his chest, out of sight, so every other
+clip leaves it hidden with nothing keyed. `present` shows it by scaling `card` up ten.
+That way the export stays one mesh on one armature. A real model can do the same: build
+the card small inside the body, weight it to `card`, and scale the bone in the clip.
+
+The rig is called `Cat`, 24 bones. Name the real rig's bones the same and the clips play on
+it with no changes:
+
+| Bone | What it is |
+|---|---|
+| `root` | everything, on the floor. Hops and the whole-body squash are on it. Does not deform |
+| `hips`, `spine`, `chest`, `neck`, `head` | up the middle. The head is about half of him |
+| `eyeL`, `eyeR` | each pivots in the middle of its eyeball. Only scaled in clips, never turned |
+| `ear.L`, `ear.R` | from the top of the head out to the tip |
+| `tail_1`, `tail_2`, `tail_3` | from the hips out to the tip |
+| `upper_arm.L`, `paw.L` (and `.R`) | stubby arm, then the round paw. No fingers |
+| `thigh.L`, `shin.L`, `foot.L` (and `.R`) | short leg, then the foot pointing forward |
+| `card` | the report card, under `chest`. Only `present` uses it. A real model can leave it out |
+
+Every clip is written in plain words in the script (`fwd`, `out`, `turn`, `size`, `move`),
+so a pose can be changed there and the file made again, or the keys moved by hand in
+Blender. Making the file again writes over hand changes, so pick one way per clip.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_cat_blockout.py -- avatar/blender/cat_blockout.blend --force
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/export_avatar.py -- avatar/blender/export cat_blob
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/make_cat_blockout.py -- --preview avatar/blender/export/preview
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_blockout.blend -P avatar/blender/make_office_scene.py -- avatar/blender/office_test.blend --preview avatar/blender/export/preview/office
+```
+
+## The real cat (Mixamo rig)
+
+`avatar/blender/make_cat_real.py` builds `cat_real.blend` from Simon's model,
+`avatar/blender/source/cat_businessman.glb` (made in Tripo, auto-rigged with a 65-bone
+Mixamo skeleton, one skinned mesh of 5,670 points, one material with base colour,
+roughness-metal and normal textures). Exported, it is `export/cat.usdz`, `cat.clips.json`
+and `cat.tuning.json` (the lights and eye turns for his flat look, see below). His texture
+is `avatar/blender/textures/cat_flat.png` (made by the script, packed in the .blend and the
+USDZ too). `export/preview/real/` has every clip drawn in the office, the reel, a contact
+sheet, an `index.html` with 80 px copies and a look check at the top (Simon's picture beside
+the cat, drawn as the app draws him, by `make_look_check.py`, and his face in each
+expression), and `viewer.html`, a 3D viewer of `cat.glb` with every clip (three.js from a
+CDN, so it needs the internet).
+
+What the script does to the model, every time it runs:
+
+- **Facing and size.** It came in already facing the front view, Z up, feet on the floor,
+  0.98 tall, transforms clear. The script checks (toes point -Y, head above hips) and would
+  turn or scale it if not.
+- **Bone names.** The `mixamorig:` prefix is taken off: `Hips`, `Head`, `LeftArm`. The app
+  finds his head by the name `Head`, and USD has no `:` in names.
+- **Rest pose.** The model came in a T-pose. The arms are brought 58° down to his sides and
+  that is made the rest pose (the mesh is set in the pose, then the skeleton's rest moved to
+  it), so a bone a clip does not key hangs naturally and the app sizes him by his body.
+- **Arms by his sides.** Simon: his arms stood out from his body, as if he were posing.
+  Wherever a clip has them hanging by his sides (idle's free arm, the cigarette arm when it
+  is down, the walk and march swings, the start and end of notice, close, point, present,
+  emerge and retreat) they now hang in from the rest pose and a little forward (`HANG`, out
+  -0.1 and fwd 0.08 in the clip words), the paws against his jacket at his hips. The rest
+  pose itself is unchanged, so the poses made against it (carry, point, the cigarette) hold.
+  `hang_arms` does it: a blockout key with no twist, out 0 to 0.12 and a swing of at most
+  0.75 is an arm by his side, and keeps its swing. A clip that keys one arm and not the
+  other gets the other hung too; one that keys neither (blink, which plays over the others)
+  is left alone. Checked over every frame of every clip: the forearms and paws clear his
+  body by 0.003 to 0.008 where they hang and swing. On the way down from point and up into
+  present the paws now go round his belly, not through it (an extra key each). What still
+  touches him is on purpose and was there before: scold's paw on his hip, watch, stroll
+  and suspicious's paws behind his back, close's bonk in front of him, and the paw at his
+  mouth for a drag.
+- **Shorter arms.** Simon found the arms too long. Upper arm and forearm are cut to 80% of
+  their length (`ARM_LENGTH`), skin and bones together, each squashed along itself only, and
+  that is made the rest pose. Shoulder to wrist goes from 0.205 to 0.164; the paw keeps its
+  size and the shoulder stays put.
+- **The flat look.** Simon's picture (`Front-facing T-pose suit cat.png`) is flat colour:
+  big plain regions, each colour in two tones (three at most), crisp edges, no shine and no
+  light playing on it. Tripo painted its texture from that picture, so the regions are in it,
+  only soft and noisy. `flat_texture` (helpers in `flat_texture.py`) makes it flat, at
+  2048 px: each texel goes to Simon's palette, measured off the picture (`PALETTE`: fur
+  `#FEE5CC` / `#E5C3A5` / `#BA9B7F`, inner ears `#FDA97C`, suit `#525984` / `#444B73` /
+  `#303353` / `#22253C`, shirt `#EFEDEB` / `#CFCDCB`, tie `#D7342B` / `#B32B23`, ink
+  `#222222`), its family by its nearest colour in `SEEN`, its tone by how light it is
+  (`TONES`). The face Tripo painted on is painted out to fur, the front of his face is made
+  one plain fur plane as in the picture, the back of his suit (blotchy where Tripo made it
+  up) one dark navy. Then each texel takes the colour most texels round it have (smooth
+  edges), regions under 2,500 texels are taken in by the ones round them (buttons, tie,
+  shirt and inner ears are kept), and the gaps between UV islands are filled from the
+  islands so a small copy has no dark edges. A light clean-up after that: the fur's tones
+  are smoothed again more widely, only fur voting (`FUR_SMOOTHING`), and its patches under
+  6,000 texels go (`FUR_SPECK`), which takes the specks and ragged bits of shade off his
+  cheek tufts; and each cuff is cut straight across the forearm where the sleeve mostly
+  gives way to the paw (`straight_ends`). (The hems of his shorts were tried the same way
+  and left: Tripo painted the backs of his legs navy further down than the fronts, and the
+  cut came out too low.) One material, rough 1, metal 0, specular 0. The app's own lights
+  are even all round: `cat.tuning.json` has `light` 0 and `softLight` 1000, which shows each
+  texel's colour exactly. So the painted shading is the texture's, and the lumpy surface
+  Tripo made never shows, only its outline. (The first try coloured each facet and lit him:
+  every one of Tripo's small facets showed. Smoothing the surface was tried too, and
+  dropped: it melted the ears, paws and cheek tufts, which are crisp in the picture.) The
+  glTF seams (101 pieces) are welded back into one. The materials are marked `flat_look`.
+- **The light.** Simon wanted a real light on him too, so he looks less static: from the top
+  left of the screen, staying there as he turns. The tuning turns on the app's two-tone
+  light (`toon` true, `lightAcross` -50, `lightDown` 45, `toonShadow` `DCCCC0`, `toonEdge`
+  0, `toonSoft` 0.04; see the tuning file above). The shadow colour is his own lit fur
+  against its shade in the texture, so a shadow falls one shade down his palette, warm,
+  not grey. For it to fall in big clean shapes, which way each point faces (its normal) is
+  not taken from Tripo's lumpy surface but from simple shapes (`clean_normals`): a rounded
+  box fitted round his head, his body, each paw and each foot (`ROUNDNESS` 3: flat sides,
+  round corners), a tube down each arm and each leg, blended across the joins by his skin
+  weights. The ears keep their own crisp planes, lightly smoothed; the card keeps its flat
+  front; the ink on his face faces as his head does there. The surface itself is not
+  changed. With these numbers his face stays one plain cream when he faces you; the
+  shadow takes the far side of his head and body, and his face when he turns away from
+  the light. `make_look_check.py` and `make_office_scene.py` draw the same light (nodes
+  that do what the shader does, aimed from their camera), and `viewer.html` does it with
+  three.js's toon material and a light fixed to the camera (its numbers are copied at the
+  top of its script: keep them the same as the tuning). `preview/real/index.html` has a
+  lighting check at the top: poses with no light and with it, and a GIF of him walking
+  and turning under it. To go back to no light, set `toon` to false.
+- **The flat face.** Simon wants the glasses, eyes, nose and mouth flat, like a drawing, to
+  animate them the way drawings are (a blink is a dot squashed to a line). Tripo modelled
+  them as bumps. The bumps are smoothed back into his head (each point slides along the line
+  to the middle of his head to its neighbours' distance, the face round them held still),
+  and flat ink shapes, measured off the model, are laid on the head 3.5 thousandths in
+  front: eye dots, glasses with their arms round to the sides, nose, mouth. Each part has a
+  bone (below). **Simon's rules:** no brows, and the ω mouth is always there, whatever he
+  does, so he always reads as a cat; a gasp or talking only adds an open mouth hanging
+  under the middle of the ω. That open mouth is kept at a hundredth of its size inside his
+  head, round a bone just behind his face, and a clip shows it by scaling its bone by 100.
+- **Skin weights.** Tripo gave every head point about 5% on each shoulder (lifting an arm
+  pulled his face), the arms about 9% on `Head`, and the paws to finger bones the paws do not
+  have. The head now keeps only `Head` and `Neck`, the arms lose `Head`, `Neck` and the spine,
+  the jacket loses `Head`, the fingers go to the hand, at most four bones a point.
+- **Added bones.** `root` on the floor over `Hips` (no deform; hops and the squash are on it).
+  `card` under `Spine2` with the report card built small in his chest, as on the blockout.
+  `ear.L` and `ear.R`, weighted by distance up each ear. No tail: the model has none. And the
+  face, all under `Head`:
+
+  | Bone | What it holds |
+  |---|---|
+  | `eyeL`, `eyeR` | nothing itself. It turns from the middle of the bend of his face round the eye (16 hundredths behind it), so a turn slides the dot over his face. The app turns these to follow the pointer: `cat.tuning.json` has `lookAcross` 5.8 and `lookUp` 5.0 degrees, as far as a dot can go before it reaches his glasses |
+  | `pupil.L`, `pupil.R` | the eye dots, on the eye bones. A clip's eye sizes go here (squashed across and up, never in depth) |
+  | `glasses` | frames, bridge and the arms round to the sides |
+  | `mouth` | the line from his nose and the ω. Always shown: no clip hides or swaps it |
+  | `mouth.open` | an open mouth hanging under the middle of the ω, for a gasp or talking. Tucked away until a clip scales the bone by 100; its bone is at its top, so a bigger scale opens it downward |
+
+  His nose stays on `Head`.
+
+The bones, blockout to this rig (each turn is in the armature's axes and converted to the
+bone's own, so the clips are the same pose descriptions as the blockout's):
+
+| Blockout | Real cat |
+|---|---|
+| `root`, `hips`, `spine`, `neck`, `head` | `root`, `Hips`, `Spine`, `Neck`, `Head` |
+| `chest` | `Spine1` 40%, `Spine2` 60% |
+| `upper_arm.L` | `LeftShoulder` 20%, `LeftArm` 80% (and `.R` to `Right…`) |
+| `paw.L` | `LeftForeArm` |
+| `thigh.L`, `foot.L` | `LeftUpLeg`, `LeftFoot` |
+| `shin.L` | left out: his leg is one bone from hip to ankle, `LeftLeg` is a stub at the ankle |
+| `ear.L`, `card` | the same names, added. Ears take 70% of each turn |
+| (none) | `cigarette` (on `RightHand`), added for the smoking `idle` and `wait` only and tucked away like `card` until the clip scales it by 100. Two bones that bend nothing, only to say where the app's smoke goes: `cig_tip` (on `root`, keyed every frame to the cigarette's lit end) and `smoke_mouth` (on `Head`, at the corner of his mouth) |
+| `eyeL` | `pupil.L`: the eye sizes go to the dot. Its parent `eyeL` is left free for the app to turn |
+| `tail_1` … `tail_3` | left out |
+
+The clips are the blockout's, same names, frames, loops and marks, plus `blink` (once, 6
+frames), which the app plays by itself now and then, and with `idle` and `wait` made anew
+(below). The blockout's own idle is kept in the file as `_idle_plain`; the export leaves out
+names that start with `_`. Some clips have new
+arm numbers, because his head is twice as wide as the blockout's and his arms are short for
+it: the paw cannot reach his chin or glasses, and arms straight up go into his head. `point`
+(paw beside his glasses, then thrust at you), `close` (wind-up beside his head, bonk in
+front), `present` (paws together in front), `emerge` and `retreat` (arms up in a V). Those
+are in `FIXES` in the script, and were looked at again on the shorter arms. `FIXES` also
+gives clips a face: `notice` gasps (the mouth falls open under the ω from the pop until he
+lands), `scold` is cross all the way through (eyes narrowed to slits) and opens his mouth
+under the ω on each tap, and `present` squeezes his eyes half shut while he holds the card up.
+
+Simon went through every clip on 11 Dec 2026 and OK'd all but three, which `FIXES` now
+remakes to his notes. He does not like arms that bend at the elbow: arms stay stiff and swing
+as a whole, Animal Crossing style.
+
+- **`carry`**: both arms stiff and out wide in front (no elbow bend), paws about 0.54 apart,
+  as low and as far forward as his short arms go (0.33 to 0.40 up; his chin is at 0.5), no
+  lean back. The arms had been narrow and squeezed his body, then the thing held between
+  them went into his face, because the paws were nearly at his chin. A wide folder 0.16 tall
+  and 0.03 thick, its middle just under and in front of the paws, clears his head by 0.05 and
+  his body in every frame (checked against every point of him). The clip holds nothing: the
+  desk pet's show (`Show.swift`) draws the real file icon. Simon: over his head it made no
+  sense, his paws were in front of his tummy. So it sits in his paws now: the app finds the
+  middle of each paw (`LeftHandMiddle2`, `RightHandMiddle2`; `SceneAvatar.holdSpot`), and
+  the icon is 0.8 of their gap as he faces you (about 25 points at the 80-point size), a
+  little under them, upright, following them each frame as he bobs and turns. Turned to
+  walk, his near paw is at the paper's edge. He takes it down from where it was on the
+  desktop into his paws in 0.3 s, and drops it into the folder from there. A model without
+  those bones carries it on his head, as before.
+- **`close`**: Simon kept it over a bigger bonk. The paw now comes down out to his right
+  side, not across his tummy, so on the desk it lands on the window's close button beside
+  him and shows from the front. The bigger bonk is kept in the file as `_close_b`, not
+  exported: a deep crouch, a hop up (0.13 of his height) with both arms raised, then both
+  paws slammed down in front with a big squash. 30 frames, `hit` on 16.
+- **`walk`, `carry`, `march`** (`WALKS` in the script, to choose from): Simon found the
+  first walk too fast and bouncy, then a calm one too slow and flat, and picked between the
+  first and the middle. Built now is `between`: about 80% of the first bob and squash, the
+  first's frames (`walk` 24, `carry` 28, `march` 20), and the bounce sharp where each foot lands
+  (`sharpen_landings`: the landing key's handles twice as steep as a straight line, so he
+  drops into the step and springs out, like a ball). `stroll` he had OK'd, so it is as it was.
+- **`suspicious`**: `watch`'s body (standing straight, paws behind his back) with
+  suspicious's face and tilt: eyes narrowed, ears out flat, head tipped. No lean, no paw at
+  the chin.
+- **`idle`** is a smoke break now (Simon's idea; 192 frames, 8 s). A cigarette in his right
+  paw the whole time (white, a grey ring of ash, an orange lit end, 0.085 long). The whole
+  arm swings up stiff to his face while his head dips to meet it and his eyes half close;
+  the cigarette hangs from the paw at the corner of his mouth, down and out over his
+  shoulder, 60° below level, the lit end lowest (as Simon drew it). The arm comes down, his
+  chin goes up and a small mouth opens under the ω. Then he stands and breathes, with the old
+  idle's breath and ear flick, until the next drag. Down by his side (close in, like the
+  free arm) the cigarette points forward and down; it turns in his paw between the two (its own bone turns, the arm does
+  not bend). Checked over every frame: no part of the cigarette is inside him. It shows
+  wherever he idles (the notch, the desk, the Studio).
+
+  The smoke is not in the model. It was at first (flat ribbons on bones), and Simon said it
+  looked awful. Now the app makes it, with SceneKit's particles (`Smoke.swift` in AvatarKit).
+  Two kinds: a breath out of his mouth at each `puff`, and a thin stream from the lit end.
+  Simon wants smoke only when he breathes out, so the cat's tuning turns the stream off
+  (`smokeRate` 0). At `puff` (frame 46, the arm back down) many small faint puffs go out to
+  his left (your right) from the corner of his mouth, fast, a little down and toward you;
+  they slow, billow up with soft swirls (a noise field) and fade within about two seconds,
+  before they can settle into one round cloud. They are unseen at first, while still over
+  his face. The stream, when it is on, leaves the lit end slowly, speeds up as it rises,
+  curls, widens about six times and fades; at `drag` (frame 10, as the arm starts up) it
+  stops so no smoke goes over his face, and at `puff` it starts again. The clip only says
+  where and when: the bones `cig_tip` and `smoke_mouth`, and the two marks. Smoke shows only
+  while one of `smokeClips` plays; when another clip starts, what is in the air thins away.
+  It is the same size, in his own units, on the desk and in the notch.
+
+  It is on only when the tuning file says so (`"smoke": true`; the cat's does, with
+  `smokeRate` 0 and `smokeCurl` 0.45). The numbers, all optional, in the same tuning file:
+
+  - `smokeRate` (90): puffs a second in the stream from the lit end, 0 to 120. 0: no stream.
+  - `smokeRise` (0.14): how fast it rises, in his size a second.
+  - `smokeSize` (0.008): each puff as it leaves, in his size.
+  - `smokeOpacity` (0.18): how thick it looks at its thickest, 0 to 1.
+  - `smokeLife` (3): seconds each puff lasts.
+  - `smokeDrift` (-0.03): a draught, to your right each second; below 0, to your left.
+  - `smokeCurl` (0.3): how much it curls and breaks up, 0 to 1. Both kinds.
+  - `smokeColour` (`D8D5D1`): six hex digits. A warm light grey.
+  - `smokeClips` (`["idle", "wait"]`): the clips it rises in.
+  - `smokePuff` (0.6): how much he breathes out at `puff`, 0 for none. The breath's own
+    shape (how far it goes, how it billows) is fixed in `Smoke.swift`.
+  - Under `rig`: `smokeFrom` and `breathFrom`, other bones for the lit end and the mouth,
+    for a model made elsewhere. A named bone the model does not have is said in its notes.
+
+  On a very light wallpaper it is faint, as real smoke is on a white wall. `avatar-check`
+  says whether it is on and where it comes from.
+- **`wait`**: the same smoke break with the restless foot: the toe comes up and taps down
+  twice a second, a `tap` on each (every 12 frames from 8 to 188). No folded arms.
+
+`avatar-check` on the export: 10 of 24 clips (and six more the app has no state for yet: `emerge`, `point`, `present`, `retreat`, `stroll`, `wait`), eyes found, the
+dots move inside the lenses at the tuning's eye turns. `avatar-check` reads the tuning file
+next to the model, for the lights and how far the eyes turn, as the app does.
+
+**Still rough, and needs the model itself changed:**
+
+- **His outline is Tripo's.** Small notches round the cheeks and the top of his head, where
+  Simon's picture has long straight edges. The light does not show the surface's lumps
+  (its normals come from simple shapes), but the outline does. Smoothing softened the
+  ears and paws, so the fix is a cleaner surface: re-modelled, or a new Tripo export with
+  fewer faces.
+- **One cuff still has a notch** (his left, on the right of the screen): the sleeve's
+  opening is cut at a slant in the model there, so a straight cut in the texture cannot
+  hide it.
+- **The flat regions follow Tripo's painting.** Mostly clean; a few edges are ragged (the
+  sides of the cheeks, the cuffs), and the back and sides are what Tripo made up. The
+  script makes the texture afresh each time it runs, so a fix goes in its rules.
+
+- **The ears are low cones in the head surface.** Tipping them far creases the top of the
+  head. Edge loops at their base, or separate ears, would let them flop.
+- **No knees.** The leg bends only at the hip. Fine for this style; a knee needs the leg cut
+  into two bones and edges at the knee.
+- **Arms short for the head**, and shorter now. Paw-to-face gestures stop short of the face.
+- **The flat face is laid on the head as it stands at rest.** A part that moves a long way
+  over the face (the glasses jumping, say) would sink into the curve of his head; keep face
+  moves small, or turn parts from behind as the eyes do.
+- **A thin dark sliver hangs at the front of the jacket hem**, seen from the side. It is in the
+  model.
+- **The right hand's finger bones all sit at the wrist** (the auto-rig's fault). Harmless: the
+  fingers are weighted to the hand.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_cat_real.py -- avatar/blender/cat_real.blend --force
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/export_avatar.py -- avatar/blender/export cat
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/make_look_check.py -- avatar/blender/export/preview/real/look_check.png --reference "/Users/weng/Downloads/Front-facing T-pose suit cat.png"
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/export_glb.py -- avatar/blender/export/preview/real/cat.glb
+/Applications/Blender.app/Contents/MacOS/Blender -b avatar/blender/cat_real.blend -P avatar/blender/make_office_scene.py -- /tmp/office_real.blend --preview avatar/blender/export/preview/real
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P avatar/blender/make_preview_gifs.py -- avatar/blender/export/preview/real 480 12
+```

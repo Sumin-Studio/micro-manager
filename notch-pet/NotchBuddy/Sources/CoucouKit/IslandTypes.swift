@@ -15,6 +15,14 @@ enum IslandView: String, CaseIterable {
     case capture      // a screen capture just taken (⌃⌥X): paste, copy, annotate, ask Claude
     case convert      // Notch Pet: after a drop, convert the file (PNG/JPG/HEIC, PDF→text, MOV→GIF…)
     case textResult   // Notch Pet: a right-click text action (fix spelling, improve…) and its result
+    // Micro Manager: he calls you to tell you off. `incoming` rings, `call` is the call itself.
+    // Drawn by ManagerCallView in place of the usual header and card (see CallLayout).
+    case incoming, call
+}
+
+extension IslandView {
+    /// One of his call's two views.
+    var isCall: Bool { self == .incoming || self == .call }
 }
 
 // MARK: - Bot State
@@ -28,13 +36,16 @@ enum BotState: String, CaseIterable {
     // The manager: on duty, has noticed something, telling you off, coming over to
     // your window, shutting the tab.
     case watching, suspicious, scolding, marching, closing
+    // The manager out on the desk and calm: walking the floor, and arms crossed by your
+    // window after a close.
+    case strolling, waiting
 }
 
 extension BotState {
     /// The states by who uses them, in the order they are shown and documented.
     static let agentStates: [BotState] = [.idle, .working, .thinking, .searching, .approval, .question, .finished, .error, .ratelimit, .dizzy, .sleeping]
     static let deskStates: [BotState] = [.walking, .carrying]
-    static let managerStates: [BotState] = [.watching, .suspicious, .scolding, .marching, .closing]
+    static let managerStates: [BotState] = [.watching, .suspicious, .scolding, .marching, .closing, .strolling, .waiting]
 
     /// True for the telling-off states, which share the angry look.
     var isAngry: Bool { self == .scolding || self == .marching || self == .closing }
@@ -42,7 +53,7 @@ extension BotState {
     /// because doubt and anger have to read at a glance.
     var keepsOwnColour: Bool { isAngry || self == .suspicious }
     /// True while he is moving across the screen.
-    var isOnTheMove: Bool { self == .walking || self == .carrying || self == .marching }
+    var isOnTheMove: Bool { self == .walking || self == .carrying || self == .marching || self == .strolling }
 }
 
 // MARK: - Bot Emote
@@ -238,6 +249,11 @@ enum IslandConst {
         .greeting:  ViewLayout(height: 150, botX: 320, botY: 90,  botDiameter: 0,  agentMode: .none),
         // Screen capture: Mochi on the left (he just swallowed it), the image and what to do with it
         .capture:      ViewLayout(height: 160, botX: 58,  botY: nil, botDiameter: 52, agentMode: .none),
+        // His call: he sits in his picture, the small one while it rings, then the big one.
+        .incoming:  ViewLayout(height: CallLayout.ringSize.height, botX: CallLayout.photo.midX, botY: CallLayout.photo.midY + 2,
+                               botDiameter: CallLayout.photo.width * 0.78, agentMode: .none),
+        .call:      ViewLayout(height: CallLayout.callSize.height, botX: CallLayout.botCentre.x, botY: CallLayout.botCentre.y,
+                               botDiameter: CallLayout.botDiameter, agentMode: .none),
     ]
 
     // Project colors — keyed by lowercase display name or slug

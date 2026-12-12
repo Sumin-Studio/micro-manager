@@ -73,6 +73,9 @@ struct ModelReport {
     var from: String?
     var coverage: Coverage?
     var notes: [String] = []
+    /// Set for a model with no clip list of its own: it plays the built-in clips on its
+    /// own bones. One or two sentences on how its bones were matched.
+    var borrowing: String?
     /// Why it could not be read. Then the sphere is showing.
     var problem: String?
 
@@ -81,9 +84,19 @@ struct ModelReport {
         guard let url = SceneAvatar.modelURL() else { return nil }
         var report = ModelReport(file: url.lastPathComponent)
         do {
-            let model = try AvatarModel(contentsOf: url)
+            let model = try SceneAvatar.read(url)
             report.coverage = model.coverage
             report.notes = model.notes
+            if let borrowed = model.borrowed {
+                var words = "No clip list came with it, so he plays the built-in animations on its own bones. "
+                if borrowed.noBones {
+                    words += "It has no bones, so he moves in one piece."
+                } else {
+                    words += borrowed.match.summary
+                    if borrowed.inOnePiece { words += " With no bone for his hips, the whole of him moves in one piece." }
+                }
+                report.borrowing = words
+            }
             if let sheet = model.sheet {
                 var parts: [String] = []
                 if let source = sheet.source { parts.append(source) }

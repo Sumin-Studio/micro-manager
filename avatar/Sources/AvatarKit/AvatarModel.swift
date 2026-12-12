@@ -38,6 +38,8 @@ public final class AvatarModel {
     private let facing = SCNNode()
     private let exact: Bool
     private var clips: [String: [Player]] = [:]
+    /// Each clip as it was cut from the long animation, kept so that it can be lent.
+    private var cuts: [String: [(carrier: SCNNode, channels: [CAKeyframeAnimation])]] = [:]
     /// How long each clip is as it was animated, in seconds.
     private var lengths: [String: Double] = [:]
     /// Where things land in each clip.
@@ -78,6 +80,7 @@ public final class AvatarModel {
     }
 
     private var head: SCNNode?
+    private var smoke: Smoke?
     private let headFollow = Follow()
     private var headConstraint: SCNConstraint?
 
@@ -99,6 +102,24 @@ public final class AvatarModel {
     /// The clips as the model itself names them, before the rig hands any to the app's names.
     public private(set) var ownClips: [String] = []
 
+    /// Set for a model that plays another model's clips, because it has no clip list of
+    /// its own: where the clips came from, and which of its bones took which part.
+    public struct Borrowed: Equatable, Sendable {
+        /// The file the clips came from.
+        public var from: String
+        public var match: BoneMatch
+        /// It has no bones the app knows as his hips, so the whole of him moves in one piece.
+        public var inOnePiece: Bool
+        /// It has no bones at all.
+        public var noBones: Bool
+        /// The bone each part was given to, by the names the model uses.
+        public var bones: [Part: String]
+    }
+    public private(set) var borrowed: Borrowed?
+    /// How far to turn him so that he faces the front, when his bones say he faces away
+    /// and the rig has not turned him yet. Nil when there is nothing to suggest.
+    public private(set) var suggestedFacing: Double?
+
     /// Every bone in the model, by the name it has in Blender.
     public var boneNames: [String] {
         var names = Set<String>()
@@ -112,12 +133,26 @@ public final class AvatarModel {
     /// clips follow the scene's clock, not the wall clock, and do not fade in and out.
     ///
     /// The tuning is read from the file next to the model unless one is handed in.
-    public init(contentsOf url: URL, exact: Bool = false, tuning given: Tuning? = nil) throws {
+    ///
+    /// `borrowing` is the built-in model. A model with no clip list of its own plays that
+    /// one's clips, each on whichever of its bones is that part of him (see Borrow.swift).
+    /// `lenderTuning` is the built-in model's own tuning: which way it faces counts.
+    public init(
+        contentsOf url: URL, exact: Bool = false, tuning given: Tuning? = nil,
+        borrowing lender: URL? = nil, lenderTuning: Tuning? = nil
+    ) throws {
         self.url = url
         self.exact = exact
         let scene: SCNScene
         do {
-            scene = try SCNScene(url: url, options: [.checkConsistency: false])
+            if GLB.isGLB(url) {
+                // SceneKit cannot open a GLB, so it is read here (see GLB.swift).
+                let read = try GLB.read(contentsOf: url)
+                scene = read.scene
+                notes += read.notes
+            } else {
+                scene = try SCNScene(url: url, options: [.checkConsistency: false])
+            }
         } catch {
             throw Problem.cannotRead(error.localizedDescription)
         }
@@ -127,12 +162,20 @@ public final class AvatarModel {
         node.addChildNode(facing)
         facing.addChildNode(holder)
         try fit()
-        readSheet()
+        let borrows = lender != nil && lender?.standardizedFileURL != url.standardizedFileURL
+            && !FileManager.default.fileExists(atPath: ClipSheet.url(beside: url).path)
+        if !borrows { readSheet() }
         tuning = (given ?? Tuning.read(beside: url)).safe
         facing.eulerAngles = SCNVector3(0, tuning.rig.faces * .pi / 180, 0)
-        cutClips(exact: exact)
+        if borrows, let lender {
+            borrow(from: lender, tuning: lenderTuning)
+        } else {
+            cutClips(exact: exact)
+        }
         findEyes()
         findHead()
+        makeSmoke()
+        Toon.apply(tuning, under: holder)
     }
 
     // MARK: Size
@@ -232,30 +275,169 @@ public final class AvatarModel {
 
         for span in spans {
             let once = ClipList.oneShots.contains(span.name)
-            var players: [Player] = []
+            var tracks: [(carrier: SCNNode, channels: [CAKeyframeAnimation])] = []
             for (carrier, channels) in timelines {
                 let cut = channels.compactMap {
                     Self.cut($0, from: span.from, to: span.to, on: carrier, onlyWhatMoves: once)
                 }
-                guard !cut.isEmpty else { continue }
-                let group = CAAnimationGroup()
-                group.animations = cut
-                group.duration = span.to - span.from
-                let animation = SCNAnimation(caAnimation: group)
-                animation.repeatCount = once ? 1 : .greatestFiniteMagnitude
-                animation.isRemovedOnCompletion = once
-                animation.usesSceneTimeBase = exact
-                // The marks ride on one of the clip's animations, so each is told once.
-                if players.isEmpty, !exact {
-                    animation.animationEvents = span.marks.enumerated().map { tell(of: $1, number: $0, in: span.name) }
-                }
-                players.append(Player(node: carrier, key: "clip." + span.name, clip: span.name,
-                                      once: once, animation: animation))
+                if !cut.isEmpty { tracks.append((carrier, cut)) }
             }
-            clips[span.name] = players
-            lengths[span.name] = span.to - span.from
-            landings[span.name] = span.marks
+            cuts[span.name] = tracks
+            keep(span.name, length: span.to - span.from, marks: span.marks, tracks: tracks)
         }
+    }
+
+    /// Makes one clip ready to play: an animation for every node it moves.
+    private func keep(
+        _ name: String, length: Double, marks: [ClipSheet.Mark],
+        tracks: [(carrier: SCNNode, channels: [CAKeyframeAnimation])]
+    ) {
+        let once = ClipList.oneShots.contains(name)
+        var players: [Player] = []
+        for (carrier, channels) in tracks {
+            let group = CAAnimationGroup()
+            group.animations = channels
+            group.duration = length
+            let animation = SCNAnimation(caAnimation: group)
+            animation.repeatCount = once ? 1 : .greatestFiniteMagnitude
+            animation.isRemovedOnCompletion = once
+            animation.usesSceneTimeBase = exact
+            // The marks ride on one of the clip's animations, so each is told once.
+            if players.isEmpty, !exact {
+                animation.animationEvents = marks.enumerated().map { tell(of: $1, number: $0, in: name) }
+            }
+            players.append(Player(node: carrier, key: "clip." + name, clip: name, once: once, animation: animation))
+        }
+        clips[name] = players
+        lengths[name] = length
+        landings[name] = marks
+    }
+
+    // MARK: Borrowing
+
+    /// What was last lent by each model, so the built-in one is not read again for every
+    /// copy of him. Kept by the model's path, its rig and when its two files last changed.
+    private static var lentBefore: [String: (stamp: [Date?], lent: Lent)] = [:]
+
+    private static func lent(by lender: URL, tuning: Tuning?) throws -> Lent {
+        let rig = (tuning ?? Tuning.read(beside: lender)).safe.rig
+        let key = lender.standardizedFileURL.path + "|" + String(describing: rig)
+        let stamp = [lender, ClipSheet.url(beside: lender)].map {
+            (try? FileManager.default.attributesOfItem(atPath: $0.path))?[.modificationDate] as? Date
+        }
+        if let kept = lentBefore[key], kept.stamp == stamp { return kept.lent }
+        let lent = try AvatarModel(contentsOf: lender, exact: true, tuning: tuning).lend()
+        lentBefore[key] = (stamp, lent)
+        return lent
+    }
+
+    /// The model's clips as what each part of him does in his own space.
+    func lend() -> Lent {
+        let skeleton = Skeleton(under: holder, in: node)
+        var lent = Lent(from: url.lastPathComponent)
+        for part in Part.allCases { lent.directions[part] = skeleton.direction(of: part) }
+        for name in cuts.keys.sorted() {
+            var clip = Lent.Clip(name: name, length: lengths[name] ?? 0, marks: landings[name] ?? [])
+            for (carrier, channels) in cuts[name] ?? [] {
+                for channel in channels {
+                    guard let (bone, property) = Self.target(of: channel.keyPath, on: carrier),
+                          let part = skeleton.part(of: bone),
+                          let boxed = channel.values, let times = channel.keyTimes else { continue }
+                    let numbers = boxed.compactMap(Self.numbers)
+                    guard numbers.count == boxed.count, numbers.count == times.count else { continue }
+                    let rest = skeleton.rest(of: bone)
+                    let moments = times.map(\.doubleValue)
+                    switch property {
+                    case "orientation":
+                        guard numbers.allSatisfy({ $0.count == 4 }) else { continue }
+                        let atRest = bone.simdOrientation.inverse
+                        clip.turns[part] = .init(times: moments, values: numbers.map {
+                            let turn = simd_quatf(ix: Float($0[0]), iy: Float($0[1]), iz: Float($0[2]), r: Float($0[3]))
+                            return simd_normalize(rest.parentTurn * turn * atRest * rest.parentTurn.inverse)
+                        })
+                    case "position":
+                        guard numbers.allSatisfy({ $0.count >= 3 }) else { continue }
+                        let from = bone.simdPosition
+                        clip.moves[part] = .init(times: moments, values: numbers.map {
+                            let moved = simd_float3(Float($0[0]), Float($0[1]), Float($0[2])) - from
+                            return rest.parentTurn.act(moved) * rest.parentSize
+                        })
+                    case "scale":
+                        guard numbers.allSatisfy({ $0.count >= 3 }) else { continue }
+                        let from = bone.simdScale
+                        let axes = (0..<3).map { Borrow.nearestAxis(to: rest.turn.act(Borrow.unit($0))) }
+                        clip.sizes[part] = .init(times: moments, values: numbers.map {
+                            let grown = simd_float3(Float($0[0]), Float($0[1]), Float($0[2])) / from
+                            var along = simd_float3(repeating: 1)
+                            for axis in 0..<3 { along[axes[axis]] = grown[axis] }
+                            return along
+                        })
+                    default:
+                        continue
+                    }
+                }
+            }
+            lent.clips.append(clip)
+        }
+        return lent
+    }
+
+    /// Plays another model's clips on this one's bones.
+    private func borrow(from lender: URL, tuning lenderTuning: Tuning?) {
+        let lent: Lent
+        do {
+            lent = try Self.lent(by: lender, tuning: lenderTuning)
+        } catch {
+            notes.append("The built-in animations could not be read, so he has none to borrow. \(error.localizedDescription)")
+            readSheet()
+            cutClips(exact: exact)
+            return
+        }
+        // Whatever animation the file came with has no clip list, so nobody knows what it is.
+        var hadItsOwn = false
+        holder.enumerateHierarchy { carrier, _ in
+            if !carrier.animationKeys.isEmpty { hadItsOwn = true }
+            carrier.removeAllAnimations()
+        }
+        if hadItsOwn {
+            notes.append("The animation that came in the file is not used: with no clip list next to it, the app cannot tell what it is.")
+        }
+
+        var skeleton = Skeleton(under: holder, in: node)
+        let inOnePiece = skeleton.parts[.hips] == nil
+        if inOnePiece { skeleton.stand(wrap(), in: .hips) }
+        let seats = Borrow.seats(for: skeleton, under: holder, directions: lent.directions)
+        for clip in lent.clips {
+            let once = ClipList.oneShots.contains(clip.name)
+            let tracks = Borrow.tracks(clip, loops: !once, seats: seats).map { (carrier: $0.node, channels: $0.channels) }
+            // A clip that moves nothing he has is left out, so the app's own motion plays.
+            if !tracks.isEmpty { keep(clip.name, length: clip.length, marks: clip.marks, tracks: tracks) }
+        }
+
+        var bones: [Part: String] = [:]
+        for (part, index) in skeleton.match.found { bones[part] = skeleton.bones[index].name ?? "" }
+        borrowed = Borrowed(from: lent.from, match: skeleton.match, inOnePiece: inOnePiece,
+                            noBones: skeleton.bones.isEmpty, bones: bones)
+        if skeleton.match.backwards, tuning.rig.faces == 0 {
+            suggestedFacing = 180
+            notes.append("His left and right bones are on the wrong sides, so he is most likely facing away. Turn him round on the Studio page.")
+        }
+    }
+
+    /// Puts everything in the model inside one node that turns about the middle of his
+    /// feet, for a model that has to be moved in one piece.
+    private func wrap() -> SCNNode {
+        let (low, high) = holder.boundingBox
+        let feet = SCNVector3((low.x + high.x) / 2, low.y, (low.z + high.z) / 2)
+        let whole = SCNNode()
+        whole.name = "whole"
+        whole.position = feet
+        let inside = SCNNode()
+        inside.position = SCNVector3(-feet.x, -feet.y, -feet.z)
+        for child in holder.childNodes { inside.addChildNode(child) }
+        whole.addChildNode(inside)
+        holder.addChildNode(whole)
+        return whole
     }
 
     /// SceneKit calls this on its own thread as the clip passes the mark, so it only hands
@@ -289,6 +471,7 @@ public final class AvatarModel {
         if let last, now - last < 0.2 { return }
         if key == lastSaid, now - released < 0.2 { return }
         lastSaid = key
+        smoke?.mark(kind)
         onMark?(clip, kind)
     }
 
@@ -368,18 +551,20 @@ public final class AvatarModel {
         return zip(a, b).allSatisfy { abs($0 - $1) < 0.01 }
     }
 
+    /// The node a channel like "/head.position" moves, and which of its values.
+    private static func target(of keyPath: String?, on carrier: SCNNode) -> (node: SCNNode, property: String)? {
+        guard let keyPath else { return nil }
+        guard keyPath.hasPrefix("/") else { return (carrier, keyPath) }
+        guard let dot = keyPath.lastIndex(of: ".") else { return nil }
+        let path = keyPath[keyPath.index(after: keyPath.startIndex)..<dot]
+        guard let name = path.split(separator: "/").last,
+              let found = carrier.childNode(withName: String(name), recursively: true) else { return nil }
+        return (found, String(keyPath[keyPath.index(after: dot)...]))
+    }
+
     /// The value the node has with no animation at all, for a channel like "/head.position".
     private static func restValue(of keyPath: String?, on carrier: SCNNode) -> [Double]? {
-        guard var property = keyPath else { return nil }
-        var target = carrier
-        if property.hasPrefix("/") {
-            guard let dot = property.lastIndex(of: ".") else { return nil }
-            let path = property[property.index(after: property.startIndex)..<dot]
-            guard let name = path.split(separator: "/").last,
-                  let found = carrier.childNode(withName: String(name), recursively: true) else { return nil }
-            target = found
-            property = String(property[property.index(after: dot)...])
-        }
+        guard let (target, property) = target(of: keyPath, on: carrier) else { return nil }
         switch property {
         case "position":
             return [Double(target.position.x), Double(target.position.y), Double(target.position.z)]
@@ -413,6 +598,7 @@ public final class AvatarModel {
         }
         if let next { start(clips[next] ?? []) }
         playing = next
+        smoke?.playing(next)
         return next
     }
 
@@ -444,6 +630,8 @@ public final class AvatarModel {
             }
         }
         followWithHead()
+        if smoke == nil { makeSmoke() } else if !tuning.smoke { stopSmoke() } else { smoke?.apply(tuning) }
+        Toon.apply(tuning, under: holder)
     }
 
     /// How long a clip is as it was animated, in seconds. Nil when the model has no such clip.
@@ -570,10 +758,15 @@ public final class AvatarModel {
         return found
     }
 
+    /// The bone a borrowing model gave to a part, for a model whose names are not ours.
+    private func matchedBone(_ part: Part) -> SCNNode? {
+        borrowed?.bones[part].flatMap { bone($0) }
+    }
+
     private func findEyes() {
         let rig = tuning.rig
-        for (named, plain) in [(rig.eyeL, "eyel"), (rig.eyeR, "eyer")] {
-            guard let eye = part(named: named, plain: plain) else {
+        for (named, plain, matched) in [(rig.eyeL, "eyel", Part.eyeL), (rig.eyeR, "eyer", Part.eyeR)] {
+            guard let eye = part(named: named, plain: plain) ?? (named == nil ? matchedBone(matched) : nil) else {
                 if let named { notes.append("The rig says an eye is the bone “\(named)”, and the model has no bone of that name.") }
                 continue
             }
@@ -588,11 +781,41 @@ public final class AvatarModel {
     }
 
     private func findHead() {
-        head = part(named: tuning.rig.head, plain: "head")
+        head = part(named: tuning.rig.head, plain: "head") ?? (tuning.rig.head == nil ? matchedBone(.head) : nil)
         if head == nil, let named = tuning.rig.head {
             notes.append("The rig says his head is the bone “\(named)”, and the model has no bone of that name.")
         }
         followWithHead()
+    }
+
+    // MARK: Smoke
+
+    /// True when the model has real smoke and it is rising now.
+    public var smokes: Bool { smoke?.isRising ?? false }
+    /// True when the tuning turns smoke on and the model has a lit end for it.
+    public var hasSmoke: Bool { smoke != nil }
+
+    /// Makes the smoke when the tuning turns it on and the model has a lit end for it.
+    private func makeSmoke() {
+        guard tuning.smoke else { return }
+        let rig = tuning.rig
+        let tip = part(named: rig.smokeFrom ?? "cig_tip", plain: "")
+        if tip == nil, let named = rig.smokeFrom {
+            let note = "The rig says smoke comes from the bone “\(named)”, and the model has no bone of that name."
+            if !notes.contains(note) { notes.append(note) }
+        }
+        smoke = Smoke(tip: tip, mouth: part(named: rig.breathFrom ?? "smoke_mouth", plain: ""), under: node, tuning: tuning)
+        smoke?.playing(playing)
+    }
+
+    /// Tells the smoke of a mark, as the clip would: "drag" holds the stream while the
+    /// cigarette is at his mouth, "puff" breathes out and lets it rise again. For pictures,
+    /// where an exact model is not told of marks.
+    public func smokeMark(_ kind: String) { smoke?.mark(kind) }
+
+    private func stopSmoke() {
+        smoke?.remove()
+        smoke = nil
     }
 
     /// Puts the follower on his head when the tuning asks for it, and takes it off when

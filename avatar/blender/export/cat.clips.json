@@ -1,0 +1,151 @@
+{
+  "blender": "5.2.3 LTS",
+  "clips": {
+    "blink": {
+      "end": 7,
+      "start": 1
+    },
+    "carry": {
+      "end": 38,
+      "start": 10
+    },
+    "close": {
+      "end": 65,
+      "marks": {
+        "hit": [
+          53
+        ]
+      },
+      "start": 41
+    },
+    "emerge": {
+      "end": 88,
+      "marks": {
+        "hit": [
+          72
+        ]
+      },
+      "start": 68
+    },
+    "idle": {
+      "end": 283,
+      "marks": {
+        "drag": [
+          100
+        ],
+        "puff": [
+          136
+        ]
+      },
+      "start": 91
+    },
+    "march": {
+      "end": 306,
+      "marks": {
+        "tap": [
+          291,
+          301
+        ]
+      },
+      "start": 286
+    },
+    "notice": {
+      "end": 329,
+      "marks": {
+        "hit": [
+          313
+        ]
+      },
+      "start": 309
+    },
+    "point": {
+      "end": 364,
+      "marks": {
+        "hit": [
+          345
+        ]
+      },
+      "start": 332
+    },
+    "present": {
+      "end": 407,
+      "marks": {
+        "hit": [
+          376
+        ]
+      },
+      "start": 367
+    },
+    "retreat": {
+      "end": 425,
+      "marks": {
+        "hit": [
+          417
+        ]
+      },
+      "start": 410
+    },
+    "scold": {
+      "end": 458,
+      "marks": {
+        "tap": [
+          440,
+          449
+        ]
+      },
+      "start": 428
+    },
+    "stroll": {
+      "end": 501,
+      "start": 461
+    },
+    "suspicious": {
+      "end": 552,
+      "start": 504
+    },
+    "wait": {
+      "end": 747,
+      "marks": {
+        "drag": [
+          564
+        ],
+        "puff": [
+          600
+        ],
+        "tap": [
+          562,
+          574,
+          586,
+          598,
+          610,
+          622,
+          634,
+          646,
+          658,
+          670,
+          682,
+          694,
+          706,
+          718,
+          730,
+          742
+        ]
+      },
+      "start": 555
+    },
+    "walk": {
+      "end": 774,
+      "start": 750
+    },
+    "watch": {
+      "end": 825,
+      "start": 777
+    }
+  },
+  "exported": "2026-12-13T00:18:48+13:00",
+  "first": 0,
+  "fps": 24.0,
+  "last": 825,
+  "source": "cat_real.blend",
+  "version": 1
+}

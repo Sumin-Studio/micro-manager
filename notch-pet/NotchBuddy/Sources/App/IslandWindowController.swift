@@ -148,14 +148,18 @@ final class IslandWindowController: NSWindowController {
         }
 
         container.addSubview(hosting)    // z-bottom: SwiftUI + mouse events
-        container.addSubview(dropView)   // z-top: drag only (hitTest→nil, transparent to mouse)
+        // Files dropped on the notch open the fork's upload panel. Not without the classic UI.
+        if Features.classic {
+            container.addSubview(dropView)   // z-top: drag only (hitTest→nil, transparent to mouse)
+        }
         panel.contentView = container
 
         startPolling()
         observeScreenForPolling()
         startKeyMonitor()
         startLocalKeyMonitor()
-        startHotKeys()
+        // The global shortcuts open the fork's panels.
+        if Features.classic { startHotKeys() }
         wireFSM()
 
         // Make panel key whenever the prompt/chat view becomes active
@@ -235,7 +239,8 @@ final class IslandWindowController: NSWindowController {
             self?.fsm.homeToPetitDelay = delay
         }
         openOnHoverSubscription = state.$openOnHover.sink { [weak self] on in
-            self?.fsm.openOnHover = on
+            // Hover opens the fork's home, and there is none without the classic UI.
+            self?.fsm.openOnHover = on && Features.classic
         }
 
         fsm.onTransition = { [weak self] from, to in
@@ -292,10 +297,16 @@ final class IslandWindowController: NSWindowController {
         }
 
         // An approval, or an email prepared by voice, stays open until I click.
+        // So does his call, until it is over.
         fsm.isHeldOpen = { AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil
-                           || (AppState.shared.view == .prompt && AppState.shared.stateOverride == .thinking) }
+                           || (AppState.shared.view == .prompt && AppState.shared.stateOverride == .thinking)
+                           || ManagerCall.shared.holdsTheIsland }
         // While the manager is cross he stays in the compact island, so the telling-off is seen.
-        fsm.staysPetit = { AppState.shared.managerState?.keepsOwnColour == true }
+        // And he stays in it for as long as he is in his office, watching (`ManagerHost.refresh`).
+        fsm.staysPetit = {
+            guard let look = AppState.shared.managerState else { return false }
+            return look.keepsOwnColour || !Features.classic
+        }
 
     }
 
@@ -393,7 +404,8 @@ final class IslandWindowController: NSWindowController {
             if fsm.state == .coucou {
                 NotificationCenter.default.post(name: .greetingHover, object: nil)
             }
-            fsm.mouseEntered()
+            // Without the fork's home there is nothing to peek at: a resting notch stays as it is.
+            if Features.classic || fsm.state != .hidden { fsm.mouseEntered() }
         }
         if !inIsland && previouslyInIsland {
             fsm.mouseLeft()
@@ -503,13 +515,34 @@ final class IslandWindowController: NSWindowController {
         switch m { case .hidden: return 0; case .compact: return 1; case .expanded: return 2 }
     }
 
+    /// How long the island takes to shrink.
+    static let foldTime: TimeInterval = 0.34
+    /// Goes up with each fold of a call, so an old fold's timer does nothing.
+    private var foldTurn = 0
+
     func setMode(_ mode: IslandMode) {
         let prev = state.mode
         guard mode != prev else { return }
         let shrinking = modeLevel(mode) < modeLevel(prev)
         let anim: Animation = shrinking
-            ? .timingCurve(0.45, 0, 0.2, 1, duration: 0.34)
+            ? .timingCurve(0.45, 0, 0.2, 1, duration: Self.foldTime)
             : .spring(response: 0.5, dampingFraction: 0.72)
+        // His call folds away looking like his call, not like the black island with him
+        // in it: said before the size changes, so the view never draws a frame between.
+        if prev == .expanded, state.view.isCall {
+            foldTurn += 1
+            let mine = foldTurn
+            state.callFolding = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.foldTime + 0.03) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.foldTurn == mine else { return }
+                    withAnimation(.easeOut(duration: 0.12)) { self.state.callFolding = false }
+                }
+            }
+        } else if state.callFolding {
+            foldTurn += 1
+            state.callFolding = false
+        }
         withAnimation(anim) { state.mode = mode }
         if mode == .expanded { SoundEngine.shared.play("open") }
         if prev == .expanded {
@@ -534,10 +567,25 @@ final class IslandWindowController: NSWindowController {
         guard fsm.isHeldOpen?() != true || keepsApprovalPending else { return }
         if !keepsApprovalPending { state.isPinned = false }
         finishedPinTimer?.cancel()
+        // His call goes straight back into the notch: no stop at the small black island on
+        // the way. If he stays up there to watch, `ManagerHost.callOver` shows him after.
+        if !Features.classic, state.mode == .expanded, state.view.isCall {
+            fsm.folded()
+            setMode(.hidden)
+            window?.resignKey()
+            return
+        }
         // Keep the FSM in step with what is on screen (home/coucou → petit now).
         fsm.collapse()
         setMode(.compact)
         window?.resignKey()
+    }
+
+    /// The bare notch, now. Only for an island that is resting compact: an open call stays.
+    func rest() {
+        guard !Features.classic, state.mode == .compact, fsm.isHeldOpen?() != true else { return }
+        fsm.hiddenExternally()
+        setMode(.hidden)
     }
 
     // MARK: - Global hot keys (Carbon)
@@ -624,7 +672,9 @@ final class IslandWindowController: NSWindowController {
     @discardableResult
     private func handleIslandKey(_ event: NSEvent) -> Bool {
         let raw = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        let cmd = raw == .command
+        // The fork's shortcuts are part of its UI, which is off. The island only takes keys
+        // now for the settings page's "add a site", and those go to the box.
+        let cmd = raw == .command && Features.classic
 
         // ⌘→ — next pill
         if cmd && event.keyCode == 124 { cyclePill(by: +1); return true }
@@ -776,9 +826,21 @@ final class IslandWindowController: NSWindowController {
             }
         }
 
+        // A box in the island wants typing (the settings page's "add a site"): a panel
+        // that does not activate never becomes key by itself.
+        NotificationCenter.default.addObserver(forName: .islandTakeKeys, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.islandPanel.makeKey() }
+        }
+
         // Collapse requests from views (OK button, etc.)
         NotificationCenter.default.addObserver(forName: .islandCollapse, object: nil, queue: .main) { [weak self] _ in
             self?.collapse()
+        }
+
+        // He has left the notch for the desk, so the island has nothing to show: straight
+        // back to the bare notch, without waiting out the compact island's minute.
+        NotificationCenter.default.addObserver(forName: .islandRest, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rest() }
         }
 
         // .botDizzy — posted by BotEngine.slap() on 3rd hit; show confused view + recover after 3.3s
@@ -813,7 +875,9 @@ final class IslandWindowController: NSWindowController {
                 guard self.isBotHit(event.locationInWindow) else { return }
                 // Notch Mochi is invisible when on desktop — no drag, no slap
                 guard !self.state.mochiOnDesktop else { return }
-                self.attachDragStart = NSEvent.mouseLocation
+                // Dragging him out of the notch puts the fork's desktop pet out. Ours gets to
+                // the desk by himself, so there is no drag without the classic UI.
+                if Features.classic { self.attachDragStart = NSEvent.mouseLocation }
                 // Post slap only when expanded
                 guard self.state.mode == .expanded else { return }
                 NotificationCenter.default.post(name: .triggerSlap, object: nil)
@@ -875,7 +939,10 @@ final class IslandWindowController: NSWindowController {
                     finishDrag()
                 } else {
                     self.attachDragStart = nil
-                    if hadPendingClick && self.state.mode != .expanded {
+                    if hadPendingClick && self.state.mode != .expanded && !Features.classic {
+                        // A click on the notch calls him. There is no home panel to open.
+                        ManagerHost.shared.callMe()
+                    } else if hadPendingClick && self.state.mode != .expanded {
                         if self.fsm.state == .home {
                             // FSM already thinks it's open (e.g. the view folded it): just reopen.
                             self.expand(to: self.defaultView())
@@ -1142,7 +1209,8 @@ final class IslandWindowController: NSWindowController {
     private func handleDizzy() {
         let prevView = state.view
         state.stateOverride = .dizzy
-        expand(to: .confused)
+        // Poked in the middle of his call he gets dizzy where he is: the call stays.
+        if !prevView.isCall { expand(to: .confused) }
         confusedRecoveryTimer?.cancel()
         let recovery = DispatchWorkItem { [weak self] in
             guard let self else { return }
@@ -1320,6 +1388,8 @@ extension Notification.Name {
     static let botMorphTo       = Notification.Name("notchBuddy.botMorphTo")
     static let islandAction     = Notification.Name("notchBuddy.islandAction")
     static let islandCollapse      = Notification.Name("notchBuddy.islandCollapse")
+    static let islandRest          = Notification.Name("notchBuddy.islandRest")
+    static let islandTakeKeys      = Notification.Name("notchBuddy.islandTakeKeys")
     static let islandSendMessage   = Notification.Name("notchBuddy.islandSendMessage")
     static let islandNewConversation = Notification.Name("notchBuddy.islandNewConversation")
     static let islandToggleDiff           = Notification.Name("notchBuddy.islandToggleDiff")
@@ -1350,6 +1420,8 @@ func islandSize(mode: IslandMode, view: IslandView,
         if view == .question, let h = QuestionLayout.height {
             return (IslandConst.expandedWidth, h)
         }
+        // His call rings in a narrower pill, then opens out to the full width.
+        if view == .incoming { return (CallLayout.ringSize.width, layout.height) }
         return (IslandConst.expandedWidth, layout.height)
     }
 }
