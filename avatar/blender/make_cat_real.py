@@ -66,7 +66,11 @@ ARMS_DOWN = math.radians(58)
 # hanging by his sides they come in from there and a little forward, the paws resting
 # against his jacket at his hips (`hang_arms`). The rest pose stays as it is, so the
 # poses made against it (carry, point, the cigarette) still hold.
-HANG = dict(fwd=0.08, out=-0.1)
+# Then (12 Dec 2026) the free arm was "cut off": hung that tight (fwd 0.08, out -0.1) the
+# paw slipped behind the jacket's flare at his hip, and Simon asked "is it tucked ? why".
+# So the paw now rests on the outside of his jacket, a little forward: in from the 0.08
+# out he found too posed, and seen from the front all the way down.
+HANG = dict(fwd=0.2, out=0.04)
 # Simon: the arms are too long. Upper arm and forearm are cut to this share of their
 # length, the paw stays the size it is, and the shoulder stays where it is.
 ARM_LENGTH = 0.8
