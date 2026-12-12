@@ -121,4 +121,3 @@ How each is drawn:
 - On the desk the answers are inside the bubble, not in their own card as in 13:152.
 - The office backdrop is two plain colours until the Blender scene is made.
 - The settings page (the call's second tab) has no Figma frame: it is made from the system's colours and type, with three tokens and two parts of its own (above). It wants a design.
-- The user's own pet model (a GLB) is not on the settings page yet.

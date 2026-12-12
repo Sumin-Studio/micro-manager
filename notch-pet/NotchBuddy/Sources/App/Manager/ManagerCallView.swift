@@ -467,7 +467,8 @@ private struct TypingDots: View {
 
 /// The second tab: the app's settings. The user (12 Dec 2026): "This screen for the
 /// settings is where the configurations should be ... It's an actual settings page for you
-/// to configure this app." Today's hours, the banned sites, and what macOS lets him see.
+/// to configure this app." Your pet (the cat, or a 3D model of your own), today's hours,
+/// the banned sites, and what macOS lets him see.
 /// Every change is kept as it is made: there is nothing to save. (It used to list made-up
 /// facts about the call, "Muted by the host" and so on, with nothing to change.)
 private struct CallSettings: View {
@@ -475,6 +476,8 @@ private struct CallSettings: View {
     @ObservedObject private var host = ManagerHost.shared
     @State private var adding = ""
     @State private var sights: [ManagerHost.Sight] = []
+    @State private var pet = PetPicker.picked
+    @State private var petTrouble: String?
     @FocusState private var typing: Bool
     /// A picture cannot draw a scrolling view, so there the rows are drawn bare.
     @Environment(\.islandPicture) private var picture
@@ -492,6 +495,45 @@ private struct CallSettings: View {
 
     private var rows: some View {
         VStack(alignment: .leading, spacing: Cosy.Space.settingGap) {
+            setting("Your pet") {
+                CosyFlow {
+                    Button("Cat") {
+                        guard !host.practice else { return }
+                        PetPicker.useCat()
+                        pet = nil
+                        petTrouble = nil
+                        call.stay()
+                    }
+                    .buttonStyle(CosyChipStyle(strong: pet == nil))
+                    if let pet {
+                        // The one in use: nothing to press.
+                        Text(pet)
+                            .font(Cosy.Words.small)
+                            .foregroundColor(Cosy.Colour.tagInk)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(maxWidth: 150)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .padding(Cosy.Space.chipPad)
+                            .background(Capsule().fill(Cosy.Colour.tag))
+                    }
+                    Button("Upload your own") {
+                        guard !host.practice else { return }
+                        call.stay()
+                        PetPicker.upload { trouble in
+                            petTrouble = trouble
+                            pet = PetPicker.picked
+                            call.stay()
+                        }
+                    }
+                    .buttonStyle(CosyChipStyle())
+                }
+                if let petTrouble {
+                    Text(petTrouble)
+                        .font(Cosy.Words.small)
+                        .foregroundColor(Cosy.Colour.mark)
+                }
+            }
             setting("Working today") {
                 Text(today)
                     .font(Cosy.Words.line)

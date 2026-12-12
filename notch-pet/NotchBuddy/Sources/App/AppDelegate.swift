@@ -19,6 +19,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             IslandRenderer.picturesThenQuit(in: folder, only: UserDefaults.standard.string(forKey: "islandPicturesOnly"))
             return
         }
+        // For makers: take a model as "Upload your own" would, into a folder, and quit.
+        if let model = UserDefaults.standard.string(forKey: "petTry"), !model.isEmpty,
+           let folder = UserDefaults.standard.string(forKey: "petFolder"), !folder.isEmpty {
+            NSApp.setActivationPolicy(.prohibited)
+            PetPicker.tryOutThenQuit(model, in: folder)
+            return
+        }
         // Ignore SIGPIPE — prevents crash when nb-hook closes socket before we write response
         signal(SIGPIPE, SIG_IGN)
         // Warm up Keychain cache on main thread BEFORE any poller or view touches it

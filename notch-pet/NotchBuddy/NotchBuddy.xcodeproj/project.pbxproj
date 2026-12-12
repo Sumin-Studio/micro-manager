@@ -93,6 +93,7 @@
 		B747D7CE4680EBC8D0AA123E /* TextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C514BC18DCE88FC34A45E29 /* TextAction.swift */; };
 		B8FA5CD3C0FFCBDDEE995A5B /* OctopusKit in Frameworks */ = {isa = PBXBuildFile; productRef = 64626C7BFF9208B49DCACC98 /* OctopusKit */; };
 		B95E6E56FB914891C8B81BD9 /* DeskAvatarCharacter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5C2F4EC9580AD2B3865F5A5 /* DeskAvatarCharacter.swift */; };
+		BA532A50CC7DD9F77D08EF74 /* PetPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1A88585B5C2BBEB2DC5AF9 /* PetPicker.swift */; };
 		BA65FC4A40F7227837C26214 /* DesktopMochiLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = C086E1932F86B9C2B559BE03 /* DesktopMochiLogic.swift */; };
 		BB74F82C59821BAE22922E37 /* StartPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9B5DC87D2801AE9682CAC77 /* StartPage.swift */; };
 		BDD8A210DD6D9DA2D15BC5EE /* PillCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C64C4C5D705CE486221B74 /* PillCatalog.swift */; };
@@ -244,6 +245,7 @@
 		D797CC384B5BC70D34F121BC /* ChatMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMarkdown.swift; sourceTree = "<group>"; };
 		D8212018F09EA1E96FBD63CD /* IslandStateMachine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandStateMachine.swift; sourceTree = "<group>"; };
 		D8F971C087B8D843BC297578 /* AvatarRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarRenderer.swift; sourceTree = "<group>"; };
+		DD1A88585B5C2BBEB2DC5AF9 /* PetPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetPicker.swift; sourceTree = "<group>"; };
 		E4BD592AC93870C8F2195A9D /* TextResultCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextResultCardView.swift; sourceTree = "<group>"; };
 		E84E5D91129352E8A1D32AA4 /* MochiOutfitDrawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MochiOutfitDrawing.swift; sourceTree = "<group>"; };
 		E91B733ADC638E14E9BB6EFA /* WindowContextCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowContextCapture.swift; sourceTree = "<group>"; };
@@ -462,6 +464,7 @@
 				93066CB59A56BFC04579ED03 /* AvatarSettingsView.swift */,
 				5DEF7CB3F334AAFDFDCC2A55 /* LegacyMochiAvatar.swift */,
 				7297AB92D6BA627CC73DA5C7 /* ModelWatch.swift */,
+				DD1A88585B5C2BBEB2DC5AF9 /* PetPicker.swift */,
 				4EE21B8316EB87437077CA5D /* PlaceholderAvatar.swift */,
 				68E094971C1DF67B27FE7BEA /* SceneAvatar.swift */,
 				410B810AAD36EEBD365FA334 /* StudioStage.swift */,
@@ -750,6 +753,7 @@
 				06BF5FD95E03010CAFDBF2D0 /* NotchBuddyApp.swift in Sources */,
 				4FA8210363BBFDD132749AB4 /* NotchTheme.swift in Sources */,
 				FBAB6BA1906C7D64CEC3AD2D /* PermissionsPage.swift in Sources */,
+				BA532A50CC7DD9F77D08EF74 /* PetPicker.swift in Sources */,
 				BDD8A210DD6D9DA2D15BC5EE /* PillCatalog.swift in Sources */,
 				07EC91820A69E8BF11EC778D /* PillColors.swift in Sources */,
 				B43ED72DC305F4A70A391094 /* PillSessionRegistry.swift in Sources */,

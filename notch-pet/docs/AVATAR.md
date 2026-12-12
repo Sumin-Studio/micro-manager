@@ -387,7 +387,9 @@ It prints the same list the Avatar page shows and draws four moments of every cl
 
 ### A model somebody else made
 
-Any USDZ or GLB can be picked on the Avatar page, not only one made with our export. A
+Any GLB or USDZ can be the pet, not only one made with our export: "Upload your own"
+on the call's Settings tab (`PetPicker`), which copies the file into
+`Application Support/NotchBuddy/Pets` and never writes next to yours. A
 model with no `.clips.json` next to it has no clips the app knows, so it borrows the
 built-in model's: every clip is played on the other model's own bones.
 
@@ -417,22 +419,24 @@ built-in model's: every clip is played on the other model's own bones.
 - **A model that faces away** is turned round once, as it is picked, when the bones named
   left are on its right. After that which way he faces is the Studio page's to say.
 
-The Avatar page says how many parts were matched and which had no bone. To see it
-without the app, give `avatar-check` the built-in model to borrow from:
+To see how many parts were matched and which had no bone, without the app, give
+`avatar-check` the built-in model to borrow from. It draws a picture of every clip:
 
 ```bash
-cd avatar && swift run avatar-check /someone/elses.glb /folder/for/pictures --borrow blender/export/octopus.usdz
+cd avatar && swift run avatar-check /someone/elses.glb /folder/for/pictures --borrow blender/export/cat.usdz
 ```
 
-To watch it move in a browser, with nothing on the desktop:
+To have the app itself take a model as "Upload your own" would, with nothing on screen
+and nothing saved (the log gets a `pet:` line with what it read):
 
 ```bash
-cd preview && swift run preview /someone/elses.glb --borrow ../avatar/blender/export/octopus.usdz
+MicroManager.app/Contents/MacOS/MicroManager -petTry /someone/elses.glb -petFolder /a/scratch/folder
 ```
 
 It is a best guess, not a retargeting tool: feet are not pinned to the floor, and fingers
-and faces do not move. Only what SceneKit reads can be picked, which means USDZ (and
-`.usdc`, `.dae`, `.obj`, `.scn`), not `.glb`, `.fbx` or `.vrm`.
+and faces do not move. A borrowed pet has the clips the built-in cat has (15 of the 30 on
+12 Dec 2026), and the app's own motion stands in for the rest. `.fbx` and `.vrm` are not
+read.
 
 **The model built into the app** is whatever is in `avatar/blender/export/octopus.usdz`
 and `octopus.clips.json` when the app is built: `project.yml` copies those two in. With no
