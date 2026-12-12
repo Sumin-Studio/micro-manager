@@ -189,7 +189,10 @@ case "$MODE" in
     ditto "$BUILT" "$DIST/$APP_NAME/$APP_NAME.app"
     cp "$ROOT/scripts/install-from-zip.sh" "$DIST/$APP_NAME/install.sh"
     chmod +x "$DIST/$APP_NAME/install.sh"
-    ( cd "$DIST" && rm -f "$APP_NAME.zip" && ditto -c -k --keepParent "$APP_NAME" "$APP_NAME.zip" )
+    # --norsrc: without it every file gets a "._" twin in the zip (macOS marks built files
+    # with an extended attribute). Plain unzip writes those twins out as real files inside
+    # the app, and the app's signature no longer checks until something tidies them away.
+    ( cd "$DIST" && rm -f "$APP_NAME.zip" && ditto -c -k --norsrc --keepParent "$APP_NAME" "$APP_NAME.zip" )
     forget "$DIST/$APP_NAME/$APP_NAME.app"
     rm -rf "$DIST/$APP_NAME"
     forget "$BUILT"

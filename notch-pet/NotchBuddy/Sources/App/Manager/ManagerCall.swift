@@ -155,7 +155,14 @@ final class ManagerCall: ObservableObject {
         let waiting = whenPickedUp
         whenPickedUp = []
         // The island takes a moment to open out before he gets going.
-        after(0.35) { waiting.forEach { $0() } }
+        after(0.35) { [weak self] in
+            // Seen once on the installed app (12 Dec 2026): a call picked up in the same
+            // moment it rang (one you asked for, his goodbye before the office) went
+            // through with the island still on the ringing card, his line never shown.
+            // Why is not known. So the island is told again, now that it has opened out.
+            if let self, self.call?.phase == .live { self.open(.call) }
+            waiting.forEach { $0() }
+        }
     }
 
     func decline() { pickUp(.declined) }

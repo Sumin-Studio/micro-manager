@@ -59,20 +59,17 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
 
     private lazy var view: SCNView = {
         let v = SCNView(frame: .zero)
-        v.scene = stage.scene
-        v.pointOfView = stage.camera
         v.backgroundColor = .clear
         v.allowsCameraControl = false
         v.antialiasingMode = .multisampling4X
         v.autoenablesDefaultLighting = false
-        v.isPlaying = showing
-        v.rendersContinuously = showing
         v.preferredFramesPerSecond = 60
+        put(showing, on: v)
         return v
     }()
 
-    /// Whether anybody can see this copy of him. A SceneKit view left playing draws 60 times
-    /// a second whether or not it is on screen: with one copy in the notch and one on the
+    /// Whether anybody can see this copy of him. A SceneKit view goes on drawing 60 times
+    /// a second whether or not it is on screen. With one copy in the notch and one on the
     /// desk, both always drawing, he cost a fifth of a processor core just standing there.
     /// So a copy that is not shown is stopped, and in his office nothing of him is drawn.
     private var showing = true
@@ -81,6 +78,27 @@ final class SceneAvatar: AvatarRendererBase, AvatarRenderer {
         guard on != showing else { return }
         showing = on
         guard built else { return }
+        // On the next turn, not now: this is called from inside SwiftUI's own update (the
+        // host's onChange), and that is no place to swap a scene. Whatever was asked for
+        // last by then is what happens.
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.put(self.showing, on: self.view)
+            }
+        }
+    }
+
+    /// Starts or stops a view. Stopping it means taking the scene off it. Nothing less
+    /// works: a view told to stop playing, even with its scene paused, draws every frame
+    /// for as long as the scene has a particle system in it, and his smoke is one (measured
+    /// with the real cat, off screen: 181 frames in 3 seconds stopped, none with the scene
+    /// off). And an empty view left playing still costs, so it is stopped as well. The
+    /// scene goes back on in one frame, with his clip where it would have been.
+    private func put(_ on: Bool, on view: SCNView) {
+        guard on != (view.scene != nil) else { return }
+        view.scene = on ? stage.scene : nil
+        if on { view.pointOfView = stage.camera }
         view.isPlaying = on
         view.rendersContinuously = on
     }
