@@ -182,6 +182,9 @@ final class DeskPetHost: ObservableObject {
     /// Where he is on the screen while he is out on the desk. Nil while he is away.
     var whereHeIs: NSRect? { summon?.whereHeIs }
 
+    /// Where his body is on the screen while he is out: him, not the whole of his view.
+    var whereHisBodyIs: NSRect? { summon?.whereHisBodyIs }
+
     /// Change his pose and his words while he is out. `choices` go under the words.
     func strike(_ pose: CharacterView.Pose, saying line: String?, choices: [String] = []) {
         summon?.strike(pose, saying: line, choices: choices)

@@ -614,7 +614,8 @@ struct Effect: Codable, Equatable {
         case .march:        // the rumble of something coming
             e.words = "ゴゴゴゴ"; e.place = .sides; e.upright = true
             e.lines = false; e.reach = 0.5; e.wash = 0; e.shake = 0.5
-            e.size = 0.07; e.tilt = 6; e.seconds = 1.8; e.talk = 1.2
+            // The smallest of them: the user found this one "way too big" (12 Dec 2026).
+            e.size = 0.055; e.tilt = 6; e.seconds = 1.8; e.talk = 1.2
             e.dress(.mustard, .bark)
         case .count:        // the number is put in as it counts
             e.words = "3"
@@ -666,14 +667,18 @@ final class EffectBook: ObservableObject {
     private var saves = false
 
     /// How big every effect is next to him: the height everything in it is a share of, as
-    /// so many times the room he takes (see `EffectArt.unit`). Small keeps the words round
-    /// him. Kept with the app's other settings, not in the effects file.
+    /// so many times half his height (see `EffectArt.unit`). Small keeps the words round
+    /// him. Kept with the app's other settings, not in the effects file. It was 9 by
+    /// this measure until the user saw it on his 240 point cat: "the big text [is] just a
+    /// bit too big ... They're almost like little micro reactions" (12 Dec 2026).
     @Published var scale = EffectBook.plainScale {
         didSet { if saves, scale != oldValue { UserDefaults.standard.set(scale, forKey: Self.scaleKey) } }
     }
-    static let plainScale = 6.0
+    static let plainScale = 4.0
     static let scaleRange = 2.0...30.0
-    private static let scaleKey = "effectScale"
+    /// A new name, since the measure changed: a number kept under the old one ("effectScale")
+    /// was so many times the room round him, and would be wrong here.
+    private static let scaleKey = "effectScaleOfHim"
 
     /// The anger marks by his head while he is cross. Kept in the same file as the
     /// effects, under this name, and like them only what you changed.

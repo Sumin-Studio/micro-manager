@@ -434,10 +434,10 @@ private struct StudioEffects: View {
 
     private var effect: Effect { book[moment] }
 
-    /// An effect's height is so many times the room he takes, and that room is this share
-    /// of his own size (see `EffectOverlay`): out on the desk he is 80 points, so 36.
-    private static let him = 0.45
-    private static let body = 36.0
+    /// An effect's height is so many times half his own height (see `EffectOverlay`): out
+    /// on the desk he is 144 points tall, so 72.
+    private static let him = 0.5
+    private static let body = 72.0
 
     private func change(_ edit: (inout Effect) -> Void) {
         var next = effect

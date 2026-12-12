@@ -70,10 +70,10 @@ final class EffectOverlay {
     private func followHim() {
         following?.invalidate()
         following = nil
-        guard DeskPetHost.shared.whereHeIs != nil else { return }
+        guard DeskPetHost.shared.whereHisBodyIs != nil else { return }
         let clock = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, let panel = self.panel, let desk = DeskPetHost.shared.whereHeIs else { return }
+                guard let self, let panel = self.panel, let desk = DeskPetHost.shared.whereHisBodyIs else { return }
                 self.play.focus = CGPoint(x: desk.midX - panel.frame.minX, y: panel.frame.maxY - desk.midY)
             }
         }
@@ -114,15 +114,20 @@ final class EffectOverlay {
         var screen = main
         let notch = max(main.safeAreaInsets.top, 30)
         var middle = NSPoint(x: main.frame.midX, y: main.frame.maxY - notch / 2)
-        var body = notch * 0.9
-        if let desk = DeskPetHost.shared.whereHeIs {
+        // `body` is half his own height, wherever he is: the words sit against him, and
+        // their size is a share of it (`EffectArt.unit`). It used to be the room round
+        // him, half as much again, which left the words far off: the user (12 Dec 2026),
+        // "It should be a lot closer to the actual model itself. It's very detached".
+        var body = notch * 0.5
+        if let desk = DeskPetHost.shared.whereHisBodyIs {
             middle = NSPoint(x: desk.midX, y: desk.midY)
-            body = max(desk.width, desk.height) * 0.45
+            body = max(desk.width, desk.height) / 2
             screen = NSScreen.screens.first { $0.frame.contains(middle) } ?? main
         } else if let picture = Self.inHisCall(on: main) {
             // In his call he sits in his picture, a little way under the notch, and bigger.
+            // He fills the middle 0.6 of his view there, as on the desk.
             middle = NSPoint(x: picture.midX, y: picture.midY)
-            body = picture.height * 0.9
+            body = picture.height * 0.3
         }
         let panel = self.panel ?? make()
         panel.setFrame(screen.frame, display: false)
@@ -180,6 +185,7 @@ final class EffectOverlay {
         if let trying { effect = effect.with(trying) }
         let still = EffectStill(effect: effect, time: time, saying: saying,
                                 avatar: onDesk ? EffectStill.desk : EffectStill.notch,
+                                room: onDesk ? EffectStill.onDesk : EffectStill.inNotch,
                                 scale: scale ?? EffectBook.shared.scale,
                                 marks: EffectBook.shared.marks, cross: EffectBook.shared.marks.count(for: moment))
             .frame(width: 1280, height: 800)

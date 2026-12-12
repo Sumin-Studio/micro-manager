@@ -578,6 +578,15 @@ public final class Summon {
         return stage.window.convertToScreen(stage.sprite.frame)
     }
 
+    /// Where his body is on the screen while he is out: the part of his view he fills
+    /// (`CharacterView.bodyRect`), not the whole view. Nil while he is away.
+    public var whereHisBodyIs: NSRect? {
+        guard stage.isShowing else { return nil }
+        let view = stage.sprite.frame, body = stage.sprite.bodyRect
+        return stage.window.convertToScreen(NSRect(x: view.minX + body.minX, y: view.minY + body.minY,
+                                                   width: body.width, height: body.height))
+    }
+
     /// Where the middle of him is when he stands on the Dock line, in screen coordinates.
     /// For a host that wants him to land on the floor.
     public var floorHeight: CGFloat {

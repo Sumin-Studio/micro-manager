@@ -122,6 +122,7 @@
 		E623483D4C9E235423C32669 /* ChatPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0023D425439D030449614052 /* ChatPage.swift */; };
 		E776C7D1DE5C62EA8D4BA3E3 /* FileDropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3232F258523DD8D09B670363 /* FileDropView.swift */; };
 		E807D698D6BD64CAC7C60174 /* TextResultCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4BD592AC93870C8F2195A9D /* TextResultCardView.swift */; };
+		ECD3F7D199B50E0E7F5D1E66 /* EffectPictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C37099798FCC9B128657A91 /* EffectPictures.swift */; };
 		EDD55EB38206FD5023C91452 /* ManagerCallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95B17C8D1A80F0CFAAE823F6 /* ManagerCallView.swift */; };
 		EE3AB10544113500486A9684 /* ColorHex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ACB4350729C6513824D1ADF /* ColorHex.swift */; };
 		F06EE0A97CB77096A337AA8B /* sounds in Resources */ = {isa = PBXBuildFile; fileRef = C066E2B991AA4F56B2724263 /* sounds */; };
@@ -156,6 +157,7 @@
 		251ACDB660D62C64794B8F82 /* PermissionsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsPage.swift; sourceTree = "<group>"; };
 		26CBF0D968BFB1AB0E36B18F /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
 		2BDFD88101D980F4AB28215D /* TextServicesProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextServicesProvider.swift; sourceTree = "<group>"; };
+		2C37099798FCC9B128657A91 /* EffectPictures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectPictures.swift; sourceTree = "<group>"; };
 		2F09EFA651DDA6FC531EB35A /* ClaudeCLI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCLI.swift; sourceTree = "<group>"; };
 		30B3DBC60674FEBF1D5C09EC /* StudioMore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioMore.swift; sourceTree = "<group>"; };
 		3232F258523DD8D09B670363 /* FileDropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileDropView.swift; sourceTree = "<group>"; };
@@ -312,6 +314,7 @@
 				9990C0ADCF3EBE3569BE9AE7 /* Effect.swift */,
 				D1281BF6B7F7BAF2741C3E1B /* EffectArt.swift */,
 				C489FEE01145034829A456F2 /* EffectOverlay.swift */,
+				2C37099798FCC9B128657A91 /* EffectPictures.swift */,
 			);
 			path = Effects;
 			sourceTree = "<group>";
@@ -715,6 +718,7 @@
 				2E61B63B67F96D522F524489 /* Effect.swift in Sources */,
 				28CCDBF721DB4DA6A3332B10 /* EffectArt.swift in Sources */,
 				D4154DA79A1281FAC9718712 /* EffectOverlay.swift in Sources */,
+				ECD3F7D199B50E0E7F5D1E66 /* EffectPictures.swift in Sources */,
 				54B05C63B8B33F901863BBE8 /* Features.swift in Sources */,
 				E37DE6A4994B504272468787 /* FileConverter.swift in Sources */,
 				E776C7D1DE5C62EA8D4BA3E3 /* FileDropView.swift in Sources */,

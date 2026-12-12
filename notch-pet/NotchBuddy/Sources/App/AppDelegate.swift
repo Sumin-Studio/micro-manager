@@ -19,6 +19,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             IslandRenderer.picturesThenQuit(in: folder, only: UserDefaults.standard.string(forKey: "islandPicturesOnly"))
             return
         }
+        // For makers: draw every effect round the real cat into pictures and quit.
+        if let folder = UserDefaults.standard.string(forKey: "effectPictures"), !folder.isEmpty {
+            NSApp.setActivationPolicy(.prohibited)
+            EffectPictures.drawThenQuit(in: folder)
+            return
+        }
         // For makers: take a model as "Upload your own" would, into a folder, and quit.
         if let model = UserDefaults.standard.string(forKey: "petTry"), !model.isEmpty,
            let folder = UserDefaults.standard.string(forKey: "petFolder"), !folder.isEmpty {

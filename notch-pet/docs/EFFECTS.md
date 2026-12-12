@@ -7,11 +7,30 @@ how to change it.
 **It is his size, and it stays round him.** The words belong next to the mascot while he
 walks about and does his thing: they do not appear over the screen. So an effect takes
 its size from him and not from the screen. Everything in it (the words, how far it
-spreads, the spark, the shake) is a share of one height, and that height is 6 times the
-room he takes, which is 2.7 times his own size ("All of them", at the top of His
-effects). The bang's letters come out about half as tall as he is, 41 points when he is
-out on the desk. The burst, the flash and the impact frames are held to him and his
-words together, so a hit is a burst round him and not the whole screen going white.
+spreads, the spark, the shake) is a share of one height, and that height is 4 times half
+his own height, which is twice his size ("All of them", at the top of His effects). The
+bang's letters come out about a fifth as tall as he is, 32 points when he is out on the
+desk at 144 points tall. In the notch, where he is a few points tall, the height is held
+at 170 points so the words can still be read (`EffectArt.least`). The burst, the flash
+and the impact frames are held to him and his words together, so a hit is a burst round
+him and not the whole screen going white.
+
+**They are little reactions, against him.** The user, seeing them on his 240 point cat
+(12 Dec 2026): "the big text [is] just a bit too big, especially when it's marching
+menacingly. That one is way too big, and they're next to the head. It should be a lot
+closer to the actual model itself. It's very detached and very far away. They're almost
+like little micro reactions." Before that the height was 9 times half his height, a word
+by him started half a body away from him, and the rumble's letters stood two and a half
+bodies out on either side. Now a word over him starts at the tips of his ears, a word
+under him at his feet, and the rumble's letters stand at his flanks (`EffectArt.tuckOver`,
+`tuckUnder`, `flank`). `EffectOverlay` measures him, not his view: half his height on the
+desk and in his call picture.
+
+To check: `MicroManager.app/Contents/MacOS/MicroManager -effectPictures /a/folder` draws
+every effect round the real cat at his desk size into three sheets and quits, with
+nothing on screen: `effects-low.png` (he is low, so the words go over him),
+`effects-high.png` (he is high, by a tab, so they go under him) and `effects-notch.png`.
+`-effectPicturesScale 6` tries another size.
 The user asked for this after seeing them on screen: "they're quite big ... these words
 should be around the mascot ... It's actually anchored to the app itself."
 
@@ -323,8 +342,8 @@ into `count`. A time below 0 draws the dimming before a hit: `&at=-0.3` is three
 a second into the wind-up. The impact frames are at 0, 0.045 and 0.09.
 
 The picture is a 1280 by 800 screen with him about as big as he is on one, so it shows
-how big the effect is on a screen. `&scale=12` draws it with "All of them" at that many
-times the room he takes (6 is as it comes), for that one picture.
+how big the effect is on a screen. `&scale=8` draws it with "All of them" at that many
+times half his height (4 is as it comes), for that one picture.
 
 `&try=` draws the picture with some values put in, by the names the file has, and saves
 nothing. A colour goes in without its #:
